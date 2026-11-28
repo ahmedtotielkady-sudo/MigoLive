@@ -178,10 +178,15 @@
       await loadSocketClient();
       const socket = window.io(origin, {
         auth: { token: currentToken() },
-        transports: ["websocket", "polling"],
+        // Railway/mobile WebViews can stall a websocket-first handshake.
+        // Start with HTTP polling (reliable through the proxy), then upgrade to
+        // websocket; explicitly allow Socket.IO to try the next transport.
+        transports: ["polling", "websocket"],
+        tryAllTransports: true,
+        upgrade: true,
         reconnection: true,
         reconnectionAttempts: 8,
-        timeout: 12000
+        timeout: 20000
       });
       pendingSocket = socket;
       await new Promise((resolve, reject) => {
