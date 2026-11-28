@@ -571,7 +571,7 @@
           const prior = DB.rooms.find((x) => Number(x.id) === localId);
           const ownerKey = Object.keys(DB.users).find((k) => Number(DB.users[k].uid) === Number(r.ownerUid)) || '';
           const room = prior || { id: localId, seats: Array(25).fill(null), chat: [], online: [] };
-          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, serverBacked: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, pass: '', isPrivate: r.isPrivate });
+          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, pass: '', isPrivate: r.isPrivate });
           if (!Array.isArray(room.seats)) room.seats = Array(25).fill(null);
           return room;
         });
@@ -588,7 +588,7 @@
           const data = await api('/rooms', { method: 'POST', body: JSON.stringify({ name, capacity: 25 }) });
           const r = data.room;
           const key = Object.keys(DB.users).find((k) => Number(DB.users[k].uid) === Number(r.ownerUid)) || me;
-          DB.rooms.unshift({ id: Number(r.id), name: r.name, owner: key, serverBacked: true, serverId: r.id, seats: Array(25).fill(null), chat: [], online: [] });
+          DB.rooms.unshift({ id: Number(r.id), name: r.name, owner: key, serverBacked: true, serverManaged: true, serverId: r.id, seats: Array(25).fill(null), chat: [], online: [] });
           save();
           nav('room-' + r.id);
         } catch (e) { toast(e.message || 'تعذر إنشاء الغرفة'); }

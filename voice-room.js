@@ -138,6 +138,7 @@
       const next = [];
       for (const peer of data.online) {
         const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
+        if (peer.isOwner === true) room.owner = key;
         if (!next.includes(key)) next.push(key);
       }
       const selfKey = localKeyForUid(session.uid);
@@ -193,6 +194,7 @@
       socket.on("room:peer-joined", data => {
         if (!room || !data || !data.uid) return;
         const key = localKeyForUid(data.uid, data.displayName, data.isOwner);
+        if (data.isOwner === true) room.owner = key;
         room.online = room.online || [];
         if (!room.online.includes(key)) room.online.push(key);
         renderRoom(document.querySelector("#room-float-panel"));
@@ -204,6 +206,7 @@
       room.online = [];
       for (const peer of initialOnline) {
         const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
+        if (peer.isOwner === true) room.owner = key;
         if (!room.online.includes(key)) room.online.push(key);
       }
       const selfKey = localKeyForUid(joined.uid, "", joined.isOwner);
@@ -269,10 +272,12 @@
           room.online = [];
           const currentOnline = Array.isArray(response.online) ? response.online : (response.peers || []);
           for (const peer of currentOnline) {
-            const key = localKeyForUid(peer.uid, peer.displayName);
+            const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
+            if (peer.isOwner === true) room.owner = key;
             if (!room.online.includes(key)) room.online.push(key);
           }
           const selfKey = localKeyForUid(response.uid, "", response.isOwner);
+          if (response.isOwner === true) room.owner = selfKey;
           if (!room.online.includes(selfKey)) room.online.push(selfKey);
           renderRoom(document.querySelector("#room-float-panel"));
         });
