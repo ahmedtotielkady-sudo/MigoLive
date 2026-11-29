@@ -50,11 +50,18 @@ router.get("/", async (req, res, next) => {
     const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 30));
     const status = ["active", "banned"].includes(String(req.query.status || ""))
       ? String(req.query.status) : "";
-    const q = String(req.query.q || "").trim().slice(0, 80);
+    // Accept Arabic-Indic and Persian numerals as well as Western digits.
+    // Owner searches often come from phones configured with an Arabic keyboard.
+    const rawQuery = String(req.query.q || "").normalize("NFKC").trim().slice(0, 80);
+    const q = rawQuery
+      .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i, "")
+      .trim();
     const filter = {};
     if (status) filter.status = status;
     if (q) {
-      const numericUid = /^\d{1,10}$/.test(q) ? Number(q) : null;
+      const numericUid = /^\\d{1,10}$/.test(q) ? Number(q) : null;
       const regex = new RegExp(escapeRegex(q), "i");
       filter.$or = [
         { username: regex },
