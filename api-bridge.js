@@ -493,6 +493,15 @@
     return data;
   }
 
+  // Read-only wallet bridge used by room and main-game launchers.
+  window.MigoWallet = Object.freeze({
+    refresh: refreshWallet,
+    balance: () => {
+      const user = typeof me !== 'undefined' && me ? DB.users[me] : null;
+      return user && Number.isSafeInteger(Number(user.coins)) ? Number(user.coins) : 0;
+    }
+  });
+
   // The server is authoritative for incoming transfers and owner/agency credits.
   // Refresh while the app is foregrounded so a recipient sees newly received coins
   // without signing out or reopening the wallet. Pause polling while a game is open.
@@ -763,13 +772,16 @@
       return;
     }
     try {
+      const payload = request.payload && typeof request.payload === 'object' ? request.payload : {};
+      const readOnlyState = request.action === 'state' || request.action === 'wallet' ||
+        (String(request.gameId) === 'feast-of-fortune' && request.action === 'spin' && payload.state === true);
       const options = (request.action === 'wallet' || request.action === 'state') ? { method: 'GET' } : {
         method: 'POST',
-        body: JSON.stringify(request.payload && typeof request.payload === 'object' ? request.payload : {})
+        body: JSON.stringify(payload)
       };
-      if (request.action !== 'state' && request.action !== 'wallet') options.headers = { 'Idempotency-Key': requestId };
+      if (!readOnlyState) options.headers = { 'Idempotency-Key': requestId };
       const rawResult = await api(endpoint, options);
-      const result = validateGameServerResult(String(request.gameId), String(request.action), rawResult);
+      const result = validateGameServerResult(String(request.gameId), readOnlyState ? 'state' : String(request.action), rawResult);
       if (result && Number.isFinite(Number(result.coins))) {
         const coins = applyServerWalletCoins(result.coins);
         window.dispatchEvent(new CustomEvent('migo:wallet-updated', {
