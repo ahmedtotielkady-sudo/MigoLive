@@ -27,3 +27,23 @@ test("concurrent game round duplicates recover only the committed matching round
   assert.equal((route.match(/error && error.code === 11000/g) || []).length, 4);
   assert.ok(route.includes("تعذر تأكيد نتيجة الجولة"));
 });
+
+test("duplicate-key replay returns valid quoted game IDs for every route", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
+  for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior"]) {
+    assert.ok(route.includes('gameId: "' + gameId + '", ...replay'));
+  }
+  assert.ok(!route.includes("gameId: wheel-animals"));
+  assert.ok(!route.includes("gameId: fruit-luck"));
+  assert.ok(!route.includes("gameId: big-warrior"));
+});
+
+test("Fruit Luck is listed in the Games section and in-room game picker", () => {
+  const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
+  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
+  const game = fs.readFileSync(path.resolve(root, "..", "games", "fruit-luck.html"), "utf8");
+  assert.ok(launcher.includes('name:"وليمة الحظ",url:"games/fruit-luck.html"'));
+  assert.ok(launcher.includes('g.name==="وليمة الحظ"'));
+  assert.ok(bridge.includes("'fruit-luck:spin': '/games/fruit-luck/spin'"));
+  assert.ok(game.includes('migoGameCall("fruit-luck","spin"'));
+});
