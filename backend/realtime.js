@@ -453,9 +453,13 @@ async function seatSnapshot(room) {
         const roomCode = socket.data.roomCode;
         const ctx = roomCode && await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
-        if (!ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        // Controllers may clear their own seat; an assigned speaker may also
+        // release only their own seat, never another member's seat.
         const room = await Room.findOneAndUpdate(
-          { roomCode, status: "open" },
+          {
+            roomCode, status: "open",
+            ...(ctx.isController ? {} : { speakerSeats: { $elemMatch: { userId: ctx.user._id } } })
+          },
           { $pull: { speakerSeats: { userId: ctx.user._id } } },
           { new: true }
         );
