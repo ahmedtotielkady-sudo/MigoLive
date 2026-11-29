@@ -79,3 +79,13 @@ test("only room owner and appointed host can control exactly 24 speaker seats", 
   assert.match(realtime, /seat < 1 \|\| seat > 24\) continue/);
   assert.match(realtime, /host:set-account/);
 });
+
+test("leaving room clears stale host privileges and broadcasts the new host state", () => {
+  const route = fs.readFileSync(path.join(root, "backend/routes/rooms.js"), "utf8");
+  const client = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.match(route, /const wasHost = String\(room\.hostUser \|\| ""\) === req\.auth\.sub/);
+  assert.match(route, /if \(wasHost\) room\.hostUser = null/);
+  assert.match(route, /String\(room\.hostUser \|\| ""\) === String\(nextOwnerId\)/);
+  assert.match(route, /emit\("room:host-account", \{[\s\S]*?uid: room\.hostUser[\s\S]*?: null/);
+  assert.match(client, /room\.host = data\.uid \? localKeyForUid\(data\.uid, "مضيف الغرفة"\) : null/);
+});
