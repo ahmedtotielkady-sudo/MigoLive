@@ -233,6 +233,30 @@ router.post("/owner", async (req, res, next) => {
   } finally { await session.endSession(); }
 });
 
+router.delete("/owner/:agencyId", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let deleted;
+    await session.withTransaction(async () => {
+      const actor = await requireOwner(req.auth.sub, session);
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency) throw httpError(404, "الوكالة غير موجودة أو تم حذفها بالفعل");
+      const agencyId = agency._id;
+      const snapshot = { agencyCode: agency.agencyCode, name: agency.name, type: agency.type, managerUserId: String(agency.managerUserId) };
+      await AgencyMembership.deleteMany({ agencyId }).session(session);
+      await AgencyLedger.deleteMany({ agencyId }).session(session);
+      await HostAgencyTransfer.deleteMany({ $or: [{ fromAgencyId: agencyId }, { toAgencyId: agencyId }] }).session(session);
+      await Agency.deleteOne({ _id: agencyId }).session(session);
+      await audit(session, actor, "agency.permanently_deleted", "agency", agencyId, req.body && req.body.reason || "حذف نهائي للوكالة", snapshot);
+      deleted = snapshot;
+    });
+    return res.json({ ok: true, deleted: true, agency: deleted, message: "تم حذف الوكالة نهائيًا" });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حذف الوكالة نهائيًا" });
+  } finally { await session.endSession(); }
+});
+
 router.patch("/owner/:agencyId", async (req, res, next) => {
   const session = await mongoose.startSession();
   try {
