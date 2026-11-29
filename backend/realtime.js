@@ -398,7 +398,7 @@ async function seatSnapshot(room) {
       try {
         const roomCode = socket.data.roomCode;
         const seat = Number(payload.seat);
-        if (!roomCode || !Number.isInteger(seat) || seat < 1 || seat > 25) {
+        if (!roomCode || !Number.isInteger(seat) || seat < 1 || seat > 24) {
           return ack({ ok: false, error: "INVALID_SEAT" });
         }
         const ctx = await memberContext(socket, roomCode);
@@ -452,6 +452,7 @@ async function seatSnapshot(room) {
         const roomCode = socket.data.roomCode;
         const ctx = roomCode && await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
+        if (!ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
         const room = await Room.findOneAndUpdate(
           { roomCode, status: "open" },
           { $pull: { speakerSeats: { userId: ctx.user._id } } },
@@ -476,7 +477,8 @@ async function seatSnapshot(room) {
         const room = await Room.findOne({ roomCode, status: "open" }).select("owner speakerSeats").lean();
         if (!room) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
         const isOwner = String(room.owner) === String(ctx.user._id);
-        const hasSeat = (room.speakerSeats || []).some(s => String(s.userId) === String(ctx.user._id));
+        const isHost = String(room.hostUser || "") === String(ctx.user._id);
+        const hasSeat = isHost || (room.speakerSeats || []).some(s => String(s.userId) === String(ctx.user._id));
         const muted = mutedUsers.get(String(roomCode) + ":" + socket.auth.sub) === true;
         if (payload.enabled === true && !isOwner && !hasSeat) {
           return ack({ ok: false, error: "SPEAKER_SEAT_REQUIRED" });
@@ -539,7 +541,7 @@ async function seatSnapshot(room) {
       try {
         const roomCode = socket.data.roomCode;
         const ctx = roomCode && await memberContext(socket, roomCode);
-        if (!ctx || (!ctx.isOwner && !ctx.isAdmin)) return ack({ ok: false, error: "FORBIDDEN" });
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
         const targetUid = Number(payload.uid);
         if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_TARGET" });
         const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
