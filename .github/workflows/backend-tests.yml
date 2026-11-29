@@ -5,6 +5,7 @@ on:
     branches:
       - feature/global-phone-registration-2026-11-20
       - hotfix/game-control-api-production-2026-11-19
+      - feature/owner-control-unified-rooms-realtime
   pull_request:
     paths:
       - "backend/**"
