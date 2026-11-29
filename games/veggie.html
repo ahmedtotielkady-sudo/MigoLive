@@ -157,7 +157,7 @@ async function placeBet(i){
   busy=true;
   try{
     var key="vg_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,12);
-    var data=await api("/api/games/veggie/bet",{method:"POST",headers:{"idempotency-key":key},body:JSON.stringify({index:i,amount:chip})});
+    var data=await api("/games/veggie/bet",{method:"POST",headers:{"idempotency-key":key},body:JSON.stringify({index:i,amount:chip})});
     coins=Number(data.coins)||0;bets=Array.isArray(data.bets)?data.bets:bets;betRound=Number(data.roundId);
     if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
     render();
@@ -178,7 +178,7 @@ async function settle(r,live){
   var api=window.parent&&window.parent.migoApi,staked=bets.reduce(function(a,b){return a+b},0);
   try{
     if(typeof api!=="function")throw new Error("اتصال الخادم غير متاح");
-    var data=await api("/api/games/veggie/settle",{method:"POST",body:JSON.stringify({roundId:String(r)})});
+    var data=await api("/games/veggie/settle",{method:"POST",body:JSON.stringify({roundId:String(r)})});
     coins=Number(data.coins)||0;var win=Number(data.payout)||0;
     lastWin=win;lastStaked=Number(data.bet)||staked;today+=win-lastStaked;
     var o=data.outcome||outcomeFor(r);hist.push(o.type==="group"?o.group:String(o.i));
@@ -227,7 +227,7 @@ document.addEventListener("visibilitychange",sync);
 $("helpBtn").addEventListener("click",function(){$("modal").classList.add("show")});
 $("closeM").addEventListener("click",function(){$("modal").classList.remove("show")});
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("modal").classList.remove("show")});
-window.addEventListener("message",function(e){if(e.source!==window.parent||!e.data)return;if(e.data.t==="bal"){coins=Math.max(0,Number(e.data.v)||0);render()}else if(e.data.t==="get"){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")api("/api/wallet").then(function(d){coins=Math.max(0,Number(d.coins)||0);render()}).catch(function(){})}});
+window.addEventListener("message",function(e){if(e.source!==window.parent||!e.data)return;if(e.data.t==="bal"){coins=Math.max(0,Number(e.data.v)||0);render()}else if(e.data.t==="get"){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")api("/wallet").then(function(d){coins=Math.max(0,Number(d.coins)||0);render()}).catch(function(){})}});
 build();render();
 (function(){var c=clock();settledRound=c.o>=BET_TIME+SPIN_TIME?c.r:c.r-1;sync();loop()})();
 })();
