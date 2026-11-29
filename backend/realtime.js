@@ -323,6 +323,77 @@ async function seatSnapshot(room) {
       });
     }
 
+    // Only the room owner may appoint or replace the dedicated room host account.
+    socket.on("host:set-account", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socket.data.roomCode;
+        const ctx = roomCode && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isOwner) return ack({ ok: false, error: "FORBIDDEN" });
+        const targetUid = Number(payload.uid);
+        if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
+        const target = await User.findOne({ uid: targetUid, status: "active" }).select("_id uid").lean();
+        if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) {
+          return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
+        }
+        await Room.updateOne({ _id: ctx.room._id }, { $set: { hostUser: target._id } });
+        emitRoom(roomCode, "room:host-account", { uid: targetUid });
+        return ack({ ok: true, hostUid: targetUid });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
+    // The owner or appointed host may place any room member in one of 24 speaker seats.
+    socket.on("seat:assign", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socket.data.roomCode;
+        const ctx = roomCode && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        const seat = Number(payload.seat);
+        const targetUid = Number(payload.uid);
+        if (!Number.isInteger(seat) || seat < 1 || seat > 24 ||
+            !Number.isSafeInteger(targetUid) || targetUid < 1) {
+          return ack({ ok: false, error: "INVALID_SEAT" });
+        }
+        const target = await User.findOne({ uid: targetUid, status: "active" }).select("_id uid").lean();
+        if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) {
+          return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
+        }
+        const updated = await Room.findOneAndUpdate(
+          { _id: ctx.room._id, status: "open",
+            speakerSeats: { $not: { $elemMatch: { seat, userId: { $ne: target._id } } } } },
+          [{ $set: { speakerSeats: { $concatArrays: [
+            { $filter: { input: { $ifNull: ["$speakerSeats", []] }, as: "speaker",
+              cond: { $and: [
+                { $ne: ["$speaker.userId", target._id] },
+                { $ne: ["$speaker.seat", seat] }
+              ] } } },
+            [{ seat, userId: target._id }]
+          ] } } }],
+          { new: true }
+        );
+        if (!updated) return ack({ ok: false, error: "SEAT_OCCUPIED" });
+        emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updated) });
+        return ack({ ok: true, seats: await seatSnapshot(updated) });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
+    socket.on("seat:remove", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socket.data.roomCode;
+        const ctx = roomCode && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        const targetUid = Number(payload.uid);
+        if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
+        const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
+        if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
+        const updated = await Room.findOneAndUpdate({ _id: ctx.room._id }, { $pull: { speakerSeats: { userId: target._id } } }, { new: true });
+        await releaseMic(roomCode, target._id);
+        await livekitRevoke(roomCode, target._id);
+        emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updated) });
+        emitRoom(roomCode, "mic:state", { uid: targetUid, enabled: false });
+        return ack({ ok: true });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
     socket.on("seat:take", async (payload = {}, ack = () => {}) => {
       try {
         const roomCode = socket.data.roomCode;
