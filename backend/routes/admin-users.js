@@ -23,7 +23,15 @@ router.use(async (req, res, next) => {
   }
 });
 
-function normalizeSearchDigits(value) {\n  return String(value || "").normalize("NFKC")\n    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))\n    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))\n    .replace(/[\\s\\u00a0\\u200e\\u200f]/g, "")\n    .replace(/^(?:id|رقم|معرف)[:：#-]?/i, "");\n}\n\nfunction escapeRegex(value) {
+function normalizeSearchDigits(value) {
+  return String(value || "").normalize("NFKC")
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[\\s\\u00a0\\u200e\\u200f]/g, "")
+    .replace(/^(?:id|رقم|معرف)[:：#-]?/i, "");
+}
+
+function escapeRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
