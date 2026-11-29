@@ -23,7 +23,7 @@ router.get("/", async (req, res, next) => {
   try {
     const rooms = await Room.find({ status: "open" })
       .select("roomCode name description owner hostUser members capacity isPrivate status createdAt")
-      .populate("owner", "uid displayName")
+      .populate("owner", "uid displayName").populate("hostUser", "uid displayName")
       .sort({ updatedAt: -1 }).limit(100).lean();
     return res.json({ ok: true, rooms: rooms.map(r => roomView(r, req.auth.sub)) });
   } catch (error) { return next(error); }
