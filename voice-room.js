@@ -607,10 +607,7 @@
     const style = document.createElement("style");
     style.id = "migo-concert-room-theme-v944";
     style.textContent = `
-      body.inroom { background:#070609!important;color:#fff!important; }
-      #room-float:not(.minimized) { background:#070609!important; }
-      #room-float:not(.minimized) #room-float-panel {
-        position:relative!important;isolation:isolate!important;overflow-x:hidden!important;
+      body.inroom #room-float-panel {
         background:
           radial-gradient(ellipse at 50% 24%,rgba(255,190,30,.22),transparent 29%),
           radial-gradient(ellipse at 12% 43%,rgba(157,32,255,.32),transparent 27%),
@@ -618,7 +615,7 @@
           linear-gradient(180deg,#09070a 0%,#18101c 54%,#08070a 100%)!important;
         color:#fff!important;
       }
-      #room-float:not(.minimized) #room-float-panel:before {
+      body.inroom #room-float-panel:before {
         content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
         background:
           radial-gradient(ellipse at 50% 88%,rgba(255,255,255,.11),transparent 25%),
@@ -628,107 +625,108 @@
           linear-gradient(72deg,transparent 0 74%,rgba(129,63,255,.14) 78%,transparent 83% 100%),
           linear-gradient(180deg,transparent 0 72%,rgba(0,0,0,.38) 100%);
       }
-      #room-float-panel > *:not(.room-compose) { position:relative;z-index:1; }
-      #room-float-panel .mygo-room-top {
+      body.inroom #room-float-panel > * {position:relative;z-index:1}
+      body.inroom .mygo-room-top {
         display:flex!important;align-items:center!important;gap:7px!important;
         min-height:54px!important;height:auto!important;padding:7px 9px!important;
         border:0!important;border-radius:0!important;background:rgba(0,0,0,.58)!important;
         box-shadow:none!important;backdrop-filter:blur(9px)!important;
       }
-      #room-float-panel .room-close,#room-float-panel .room-top-action {
+      body.inroom .room-close,body.inroom .room-top-action {
         width:38px!important;height:38px!important;flex:0 0 38px!important;
         border:0!important;border-radius:50%!important;background:rgba(255,255,255,.15)!important;
         color:#fff!important;font-size:21px!important;box-shadow:0 3px 12px #0008!important;
       }
-      #room-float-panel .room-title-card {
+      body.inroom .room-title-card {
         min-width:0!important;max-width:none!important;flex:1 1 auto!important;
         border:0!important;border-radius:12px!important;
         background:linear-gradient(100deg,rgba(40,37,34,.94),rgba(74,60,38,.78))!important;
         box-shadow:none!important;color:#fff!important;
       }
-      #room-float-panel .room-title-name {color:#fff!important;font-size:13px!important}
-      #room-float-panel .room-title-meta {color:#eee!important;font-size:10px!important}
-      #room-float-panel .room-vip-badge {
+      body.inroom .room-title-name {color:#fff!important;font-size:13px!important}
+      body.inroom .room-title-meta {color:#eee!important;font-size:10px!important}
+      body.inroom .room-vip-badge {
         flex:0 0 auto!important;background:linear-gradient(135deg,#f5c83e,#a76b12)!important;
         color:#241400!important;border:1px solid #ffe58a!important;font-weight:900!important;
       }
-      #room-float-panel .mygo-room-stage {
+      body.inroom .mygo-room-stage {
         display:flex!important;align-items:center!important;justify-content:center!important;
         min-height:148px!important;height:148px!important;margin:4px 0 8px!important;
         border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
       }
-      #room-float-panel .mygo-room-host {color:#fff!important;text-shadow:0 2px 8px #000!important}
-      #room-float-panel .host-mic-seat {
+      body.inroom .mygo-room-host {color:#fff!important;text-shadow:0 2px 8px #000!important}
+      body.inroom .host-mic-seat {
         border:3px solid #f4d05e!important;
         box-shadow:0 0 0 4px rgba(255,204,72,.18),0 0 25px rgba(255,194,45,.7)!important;
       }
-      #room-float-panel .host-mic-label {color:#fff!important}
-      #room-float-panel .rbg {
+      body.inroom .host-mic-label {color:#fff!important}
+      body.inroom .rbg {
         margin:0!important;padding:10px 4px 14px!important;border:0!important;
         border-radius:0!important;background:rgba(0,0,0,.17)!important;box-shadow:none!important;
       }
-      #room-float-panel .seats,#room-float-panel .seats.many {
+      body.inroom .seats {
         display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
         gap:14px 3px!important;width:100%!important;max-height:43dvh!important;
         overflow-y:auto!important;overflow-x:hidden!important;padding:10px 2px 14px!important;
         align-content:start!important;
       }
-      #room-float-panel .seats .seat {
+      body.inroom .seat {
         min-width:0!important;width:100%!important;display:flex!important;
         flex-direction:column!important;align-items:center!important;gap:4px!important;
         color:#fff!important;text-shadow:0 2px 5px #000!important;font-size:10px!important;
         background:transparent!important;border:0!important;
       }
-      #room-float-panel .seats .seat .av {
+      body.inroom .seat .av {
         width:clamp(40px,11vw,60px)!important;height:clamp(40px,11vw,60px)!important;
         border:2px solid #72d8ed!important;border-radius:50%!important;
         background:linear-gradient(145deg,#45434b,#16141b)!important;
         box-shadow:0 0 0 4px rgba(78,208,238,.15),0 5px 15px #000b!important;
       }
-      #room-float-panel .seats .seat.on .av,#room-float-panel .seats .seat.talk .av {
+      body.inroom .seat.on .av,body.inroom .seat.talk .av {
         border-color:#ffce55!important;
         box-shadow:0 0 0 4px rgba(255,207,82,.2),0 0 20px rgba(255,199,62,.75)!important;
       }
-      #room-float-panel .seats .seat .av img {
+      body.inroom .seat .av img {
         width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;
       }
-      #room-float-panel .chat {
+      body.inroom .chat {
         min-height:110px!important;max-height:29dvh!important;padding:10px!important;
         border:0!important;border-radius:0!important;background:rgba(0,0,0,.30)!important;color:#fff!important;
       }
-      #room-float-panel .chat .bb {
+      body.inroom .msg {align-items:flex-start!important;gap:7px!important}
+      body.inroom .msg .bb {
         border:2px solid rgba(255,87,190,.9)!important;border-radius:18px!important;
         background:linear-gradient(135deg,rgba(28,12,23,.90),rgba(18,10,20,.82))!important;
         box-shadow:0 0 10px rgba(255,65,190,.28),inset 0 0 12px rgba(255,255,255,.05)!important;
         color:#fff!important;
       }
-      #room-float-panel .room-compose {
+      body.inroom .room-compose {
         position:fixed!important;left:0!important;right:0!important;bottom:0!important;
         width:100%!important;max-width:none!important;transform:none!important;
         padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;
         background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.96))!important;
         border:0!important;backdrop-filter:blur(12px)!important;z-index:999!important;
       }
-      #room-float-panel .room-compose .row {gap:6px!important;align-items:center!important}
-      #room-float-panel .room-compose button {
+      body.inroom .room-compose .row {gap:6px!important;align-items:center!important}
+      body.inroom .room-compose button {
         width:42px!important;min-width:42px!important;flex:0 0 42px!important;height:42px!important;
         border:1px solid rgba(255,255,255,.18)!important;border-radius:50%!important;
         background:rgba(255,255,255,.18)!important;color:#fff!important;box-shadow:0 3px 10px #0008!important;
       }
-      #room-float-panel .room-compose #gift {order:1!important}
-      #room-float-panel .room-compose #roomGames {order:2!important}
-      #room-float-panel .room-compose #emo {order:3!important}
-      #room-float-panel .room-compose #inviteRoom {order:4!important}
-      #room-float-panel .room-compose #mi {
+      body.inroom .room-compose #gift {order:1!important}
+      body.inroom .room-compose #roomGames {order:2!important}
+      body.inroom .room-compose #emo {order:3!important}
+      body.inroom .room-compose #inviteRoom {order:4!important}
+      body.inroom .room-compose #mi {
         min-width:0!important;flex:1 1 auto!important;width:auto!important;order:5!important;
         border:1px solid #d8a94b!important;border-radius:24px!important;
         background:rgba(18,14,24,.94)!important;color:#fff!important;
       }
-      #room-float-panel .room-compose #mi::placeholder {color:#ddd!important}
-      #room-float-panel .room-compose #sd {order:6!important;background:#8c35df!important}
-      #room-float-panel .room-compose #mic {order:7!important}
+      body.inroom .room-compose #mi::placeholder {color:#ddd!important}
+      body.inroom .room-compose #sd {order:6!important;background:#8c35df!important}
+      body.inroom .room-compose #mic {order:7!important}
       @media(max-width:390px) {
-        #room-float-panel .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
+        body.inroom .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
       }
     `;
     document.head.appendChild(style);
