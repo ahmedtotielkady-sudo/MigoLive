@@ -848,17 +848,46 @@
   }
 
   function openGlobalAnnouncementDialog() {
-    const message = prompt('اكتب الرسالة التي ستصل إلى جميع مستخدمي ميجو لايف (حتى 500 حرف):');
-    if (message === null) return;
-    const clean = String(message).trim();
-    if (!clean || clean.length > 500) { alert('الرسالة مطلوبة وبحد أقصى 500 حرف'); return; }
-    api('/announcements/owner', {
-      method: 'POST',
-      body: JSON.stringify({ message: clean })
-    }).then(() => {
-      if (typeof toast === 'function') toast('تم إرسال الرسالة العامة وحفظها للمستخدمين غير المتصلين');
-      else alert('تم إرسال الرسالة العامة');
-    }).catch(error => alert(error.message || 'تعذر إرسال الرسالة العامة'));
+    const existing=document.getElementById('migo-announcement-admin');
+    if(existing){existing.remove();return;}
+    const root=document.createElement('section');root.id='migo-announcement-admin';root.dir='rtl';
+    root.style.cssText='position:fixed;inset:0;z-index:2147483004;background:#100827;color:#fff;overflow:auto;padding:20px 15px;font-family:system-ui,sans-serif';
+    root.innerHTML='<div style="max-width:620px;margin:auto"><header style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:18px"><b style="font-size:21px;color:#f4d48b">الرسائل العامة</b><button id="ga-close" style="background:#28134b;color:#fff;border:1px solid #6940a6;border-radius:10px;padding:10px">إغلاق ✕</button></header><div style="background:#1b1034;border:1px solid #6940a6;border-radius:16px;padding:14px"><label for="ga-message" style="display:block;margin-bottom:8px;color:#f4d48b">رسالة جديدة لجميع المستخدمين (حتى 500 حرف)</label><textarea id="ga-message" maxlength="500" rows="4" style="width:100%;box-sizing:border-box;background:#100827;color:#fff;border:1px solid #6940a6;border-radius:10px;padding:12px;font:inherit"></textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px"><small id="ga-count" style="color:#c7b5e9">0 / 500</small><button id="ga-send" style="background:#a87922;color:#160d25;border:0;border-radius:10px;padding:11px 18px;font-weight:800">إرسال للجميع</button></div></div><h3 style="color:#f4d48b;margin:22px 0 10px">الرسائل المنشورة</h3><div id="ga-status" style="color:#c7b5e9;margin:8px 0">جارٍ تحميل الرسائل…</div><div id="ga-list"></div></div>';
+    document.body.append(root);
+    const box=root.querySelector('#ga-message'),count=root.querySelector('#ga-count'),send=root.querySelector('#ga-send'),list=root.querySelector('#ga-list'),status=root.querySelector('#ga-status');
+    const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    box.addEventListener('input',()=>count.textContent=box.value.length+' / 500');
+    root.querySelector('#ga-close').onclick=()=>root.remove();
+    async function load(){
+      status.textContent='جارٍ تحميل الرسائل…';list.innerHTML='';
+      try{
+        const data=await api('/announcements/owner');
+        const rows=Array.isArray(data.announcements)?data.announcements:[];
+        status.textContent='عدد الرسائل المنشورة: '+rows.length;
+        if(!rows.length){list.innerHTML='<p style="color:#c7b5e9">لا توجد رسائل منشورة حاليًا.</p>';return;}
+        rows.forEach(item=>{
+          const card=document.createElement('article');card.style.cssText='background:#1b1034;border:1px solid #55328a;border-radius:13px;padding:13px;margin:9px 0';
+          const date=item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'';
+          card.innerHTML='<div style="white-space:pre-wrap;line-height:1.7">'+esc(item.message)+'</div><small style="display:block;color:#c7b5e9;margin:8px 0">'+esc(date)+'</small><button data-delete style="background:#641b32;color:#fff;border:1px solid #a93c5d;border-radius:9px;padding:9px 13px">حذف الرسالة</button>';
+          card.querySelector('[data-delete]').onclick=async event=>{
+            if(!confirm('هل تريد حذف هذه الرسالة العامة من سجل الرسائل؟'))return;
+            const button=event.currentTarget;button.disabled=true;button.textContent='جارٍ الحذف…';
+            try{await api('/announcements/owner/'+encodeURIComponent(item.id),{method:'DELETE'});card.remove();status.textContent='تم تحديث قائمة الرسائل';}
+            catch(error){button.disabled=false;button.textContent='حذف الرسالة';alert(error.message||'تعذر حذف الرسالة');}
+          };
+          list.append(card);
+        });
+      }catch(error){status.textContent=error.message||'تعذر تحميل الرسائل';}
+    }
+    send.onclick=async()=>{
+      const message=String(box.value||'').trim();
+      if(!message||message.length>500){alert('اكتب رسالة من حرف واحد إلى 500 حرف');return;}
+      send.disabled=true;send.textContent='جارٍ الإرسال…';
+      try{await api('/announcements/owner',{method:'POST',body:JSON.stringify({message})});box.value='';count.textContent='0 / 500';if(typeof toast==='function')toast('تم إرسال الرسالة العامة لجميع المستخدمين');await load();}
+      catch(error){alert(error.message||'تعذر إرسال الرسالة');}
+      finally{send.disabled=false;send.textContent='إرسال للجميع';}
+    };
+    load();
   }
 
   function openAgencyManagement() {
