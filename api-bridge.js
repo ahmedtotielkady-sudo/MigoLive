@@ -865,7 +865,7 @@
     if (document.getElementById('migo-agency-admin')) return;
     const root=document.createElement('section');root.id='migo-agency-admin';root.dir='rtl';
     root.style.cssText='position:fixed;inset:0;z-index:2147483001;background:#100827;color:#fff;overflow:auto;padding:18px 14px 36px;font-family:system-ui,sans-serif';
-    root.innerHTML='<style>#migo-agency-admin *{box-sizing:border-box}#migo-agency-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-agency-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-agency-admin button{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:10px;font-weight:700}#migo-agency-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-agency-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.9}#migo-agency-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}</style><header class="h"><b class="t">إدارة الوكالات</b><div style="display:flex;gap:7px"><button id="ag-refresh">تحديث</button><button id="ag-close">إغلاق ✕</button></div></header><div id="ag-stats">جارٍ تحميل الوكالات…</div><div id="ag-list"></div>';
+    root.innerHTML='<style>#migo-agency-admin *{box-sizing:border-box}#migo-agency-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-agency-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-agency-admin button{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:10px;font-weight:700}#migo-agency-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-agency-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.9}#migo-agency-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}</style><header class="h"><b class="t">إدارة الوكالات</b><div style="display:flex;gap:7px"><button id="ag-create">＋ إنشاء وكالة</button><button id="ag-refresh">تحديث</button><button id="ag-close">إغلاق ✕</button></div></header><div id="ag-stats">جارٍ تحميل الوكالات…</div><div id="ag-list"></div>';
     document.body.append(root);
     const list=root.querySelector('#ag-list'),stats=root.querySelector('#ag-stats');
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -905,6 +905,26 @@
         });
       }catch(error){stats.textContent=error.message||'تعذر تحميل الوكالات'}
     }
+    root.querySelector('#ag-create').onclick=async()=>{
+      const type=prompt('نوع الوكالة: اكتب recharge لوكالة شحن أو host لوكالة مضيفين','recharge');
+      if(type===null)return;
+      const normalizedType=type.trim().toLowerCase();
+      if(!['recharge','host'].includes(normalizedType)){alert('نوع الوكالة غير صحيح');return}
+      const name=prompt('اسم الوكالة الجديدة:');
+      if(name===null||name.trim().length<2){if(name!==null)alert('اسم الوكالة يجب أن يكون حرفين على الأقل');return}
+      const rawUid=prompt('رقم المستخدم الذي سيكون مدير الوكالة:');
+      if(rawUid===null)return;
+      const managerUid=Number(String(rawUid).replace(/[٠-٩۰-۹]/g,d=> '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(d)%10).trim());
+      if(!Number.isSafeInteger(managerUid)||managerUid<1){alert('رقم المدير غير صحيح');return}
+      if(!confirm('تأكيد إنشاء وكالة '+(normalizedType==='host'?'مضيفين':'شحن')+' باسم '+name.trim()+' وربطها بالمدير ID '+managerUid+'؟'))return;
+      const button=root.querySelector('#ag-create');button.disabled=true;button.textContent='جارٍ الإنشاء…';
+      try{
+        const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type:normalizedType,name:name.trim(),managerUid})});
+        alert('تم إنشاء الوكالة بنجاح. كود الوكالة: '+(result.agency&&result.agency.agencyCode||''));
+        await load();
+      }catch(error){alert(error.message||'تعذر إنشاء الوكالة')}
+      finally{button.disabled=false;button.textContent='＋ إنشاء وكالة'}
+    };
     root.querySelector('#ag-close').onclick=()=>root.remove();
     root.querySelector('#ag-refresh').onclick=load;
     load();
@@ -968,15 +988,6 @@
               const bytes=new Uint8Array(20);if(!window.crypto||!window.crypto.getRandomValues){alert('تعذر تأمين العملية');return}window.crypto.getRandomValues(bytes);
               const key='owner-credit-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
               try{const result=await api('/wallet/admin/credit',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({targetUid:Number(u.uid),amount,description:'شحن من لوحة المالك'})});alert('تم الشحن. الرصيد الحالي: '+fmt(result.coins));load(true)}catch(e){alert(e.message||'تعذر شحن العملات')}
-            });
-            add('إنشاء وكالة',async()=>{
-              const type=prompt('نوع الوكالة: اكتب recharge لوكالة شحن أو host لوكالة مضيفين','recharge');
-              if(type===null)return;
-              if(!['recharge','host'].includes(type.trim())){alert('نوع الوكالة غير صحيح');return}
-              const name=prompt('اسم الوكالة:');
-              if(name===null||name.trim().length<2)return;
-              if(!confirm('تأكيد إنشاء وكالة '+(type.trim()==='host'?'مضيفين':'شحن')+' وربطها بالمستخدم '+u.uid+'؟'))return;
-              try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type:type.trim(),name:name.trim(),managerUid:Number(u.uid)})});alert('تم إنشاء الوكالة: '+(result.agency&&result.agency.agencyCode||''));load(true)}catch(e){alert(e.message||'تعذر إنشاء الوكالة')}
             });
             add('تعديل الاسم',async()=>{const v=prompt('اسم العرض الجديد:',u.displayName||'');if(v===null)return;try{await api('/admin/users/'+u.uid,{method:'PATCH',body:JSON.stringify({displayName:v})});load(true)}catch(e){alert(e.message)}});
             add(u.role==='admin'?'إلغاء المشرف':'جعله مشرفاً',async()=>{if(!confirm('تأكيد تغيير صلاحية العضو؟'))return;try{await api('/admin/users/'+u.uid,{method:'PATCH',body:JSON.stringify({role:u.role==='admin'?'user':'admin'})});load(true)}catch(e){alert(e.message)}});
