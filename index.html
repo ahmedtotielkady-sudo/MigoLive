@@ -590,7 +590,7 @@ let DB={users:{},log:[],hosts:[],msgs:[],rooms:[
  {id:104,name:'دردشة حرة',seats:Array(8).fill(null),chat:[]}]};
 try{const s=localStorage.getItem('mygo');if(s)DB=JSON.parse(s)}catch(e){}
 DB.agencies=DB.agencies||[];DB.joins=DB.joins||[];DB.agencyApplications=DB.agencyApplications||[];DB.topups=DB.topups||[];DB.countryRequests=DB.countryRequests||[];DB.settings=DB.settings||{wallet:''};
-const SEATMAX=25;
+const SEATMAX=24;
 const okImg=x=>typeof x==='string'&&/^data:image\//.test(x);
 function normRoom(r){r.seats=Array.isArray(r.seats)?r.seats:[];if(!r.v2){while(r.seats.length<SEATMAX)r.seats.push(null);r.v2=1}else{if(r.seats.length>SEATMAX)r.seats=r.seats.slice(0,SEATMAX);while(r.seats.length<SEATMAX)r.seats.push(null)}
   ['muted','lock','smute','admins','hosts','kicked','members','ok','chat','online'].forEach(k=>{r[k]=r[k]||[]});r.vipMin=r.vipMin||0;
@@ -1724,5 +1724,133 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 @media(min-width:430px){.owner-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <script src="api-bridge.js"></script>
+
+<style id="migo-concert-room-redesign-v1">
+/* Migo Live concert-room visual refresh. Presentation only: room/socket/audio handlers remain untouched. */
+body.inroom #room-float-panel{
+  background:
+    radial-gradient(ellipse at 50% 22%,rgba(115,66,32,.32),transparent 38%),
+    radial-gradient(ellipse at 12% 34%,rgba(123,48,220,.34),transparent 34%),
+    radial-gradient(ellipse at 88% 38%,rgba(28,119,194,.24),transparent 32%),
+    linear-gradient(180deg,#08080d 0%,#170d25 48%,#090812 100%) !important;
+}
+body.inroom .mygo-room-top{
+  min-height:58px!important;height:auto!important;padding:7px 8px!important;
+  border:1px solid rgba(246,207,105,.52)!important;border-radius:16px!important;
+  background:linear-gradient(100deg,rgba(9,8,18,.94),rgba(40,25,48,.88))!important;
+  box-shadow:0 5px 24px #0008,inset 0 1px #ffffff20!important;
+}
+body.inroom .mygo-room-stage{
+  height:142px!important;margin:5px 0 8px!important;position:relative!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  overflow:hidden!important;border:1px solid rgba(246,207,105,.28)!important;
+  border-radius:18px!important;
+  background:
+    radial-gradient(ellipse at 50% 100%,rgba(255,179,53,.22),transparent 50%),
+    radial-gradient(ellipse at 12% 20%,rgba(255,216,91,.26),transparent 30%),
+    radial-gradient(ellipse at 88% 18%,rgba(150,77,255,.3),transparent 32%),
+    linear-gradient(110deg,rgba(12,10,22,.8),rgba(43,21,57,.74),rgba(10,9,19,.84))!important;
+  box-shadow:inset 0 0 36px #0008,0 8px 24px #0005!important;
+}
+body.inroom .mygo-room-stage:before,
+body.inroom .mygo-room-stage:after{
+  content:"";position:absolute;top:-30%;width:42%;height:150%;pointer-events:none;
+  opacity:.55;filter:blur(9px);transform-origin:top center;
+}
+body.inroom .mygo-room-stage:before{
+  left:5%;background:linear-gradient(180deg,rgba(255,214,94,.42),transparent 72%);
+  transform:rotate(24deg);
+}
+body.inroom .mygo-room-stage:after{
+  right:5%;background:linear-gradient(180deg,rgba(170,92,255,.38),transparent 72%);
+  transform:rotate(-24deg);
+}
+body.inroom .mygo-room-host{position:relative;z-index:1!important;gap:7px!important}
+body.inroom .host-mic-seat{
+  width:76px!important;height:76px!important;font-size:32px!important;
+  border:4px solid #f4d27d!important;
+  background:radial-gradient(circle at 35% 25%,#8d65b4,#251638 72%)!important;
+  box-shadow:0 0 0 5px #f4d27d24,0 0 28px #f3bf5b66,0 8px 22px #0009!important;
+}
+body.inroom .host-mic-label{
+  padding:5px 18px!important;border:1px solid #e9c46d!important;
+  border-radius:24px!important;background:linear-gradient(100deg,#29143d,#59315f)!important;
+  color:#ffe7a2!important;font-size:14px!important;text-shadow:none!important;
+}
+body.inroom .rbg{
+  position:relative!important;isolation:isolate!important;overflow:hidden!important;
+  min-height:350px!important;padding:12px 8px!important;margin:8px 0 12px!important;
+  border:1px solid rgba(246,207,105,.42)!important;border-radius:22px!important;
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(139,74,193,.2),transparent 54%),
+    linear-gradient(180deg,rgba(22,13,34,.96),rgba(9,8,18,.94))!important;
+  box-shadow:inset 0 0 42px #0008,0 10px 26px #0006!important;
+}
+body.inroom .rbg:before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+  background:
+    radial-gradient(circle at 10% 16%,#f5d16b 0 2px,transparent 3px),
+    radial-gradient(circle at 88% 25%,#a56bff 0 2px,transparent 3px),
+    radial-gradient(circle at 20% 76%,#ffb64c 0 2px,transparent 3px),
+    radial-gradient(circle at 78% 84%,#7c9dff 0 2px,transparent 3px);
+}
+body.inroom .seats,body.inroom .seats.many{
+  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  gap:14px 3px!important;width:100%!important;max-height:52dvh!important;
+  overflow-y:auto!important;overflow-x:hidden!important;align-content:start!important;
+  padding:8px 2px 12px!important;
+}
+body.inroom .seats .seat{
+  min-width:0!important;width:100%!important;padding:0!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  gap:5px!important;color:#fff!important;font-size:10px!important;
+  line-height:1.25!important;text-shadow:0 2px 5px #000!important;
+}
+body.inroom .seats .seat .av{
+  width:clamp(38px,11vw,54px)!important;height:clamp(38px,11vw,54px)!important;
+  border:2px solid rgba(245,210,126,.9)!important;border-radius:50%!important;
+  background:radial-gradient(circle at 35% 25%,#77519b,#21132f 78%)!important;
+  box-shadow:0 0 0 3px rgba(246,207,105,.12),0 5px 12px #0009!important;
+  font-size:19px!important;position:relative!important;
+}
+body.inroom .seats .seat.on .av{
+  border:3px solid #f5cf72!important;
+  box-shadow:0 0 0 3px #f5cf7233,0 0 18px #b77aff77,0 5px 12px #0009!important;
+}
+body.inroom .seats .seat.talk .av{
+  outline:3px solid #a3e635!important;outline-offset:3px!important;
+}
+body.inroom .seats .seat .av img{
+  width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;
+}
+body.inroom #ch{
+  border:1px solid rgba(246,207,105,.22)!important;border-radius:16px!important;
+  background:rgba(10,8,18,.66)!important;color:#fff!important;
+  max-height:20dvh!important;min-height:70px!important;
+}
+body.inroom .room-compose{
+  background:linear-gradient(180deg,rgba(10,8,18,.15),rgba(10,8,18,.97) 30%)!important;
+  border-top:1px solid rgba(246,207,105,.35)!important;
+}
+body.inroom .room-compose #mi{
+  background:rgba(35,22,48,.94)!important;border:1px solid rgba(246,207,105,.55)!important;
+  color:#fff!important;border-radius:22px!important;
+}
+body.inroom .room-compose button{
+  border:1px solid rgba(246,207,105,.55)!important;
+  background:linear-gradient(145deg,#48256a,#21152f)!important;
+  box-shadow:0 2px 9px #0008!important;color:#fff!important;
+}
+@media(max-width:360px){
+  body.inroom .seats,body.inroom .seats.many{gap:11px 1px!important;padding-inline:0!important}
+  body.inroom .seats .seat{font-size:9px!important}
+  body.inroom .seats .seat .av{width:36px!important;height:36px!important}
+}
+@media(prefers-reduced-motion:no-preference){
+  body.inroom .host-mic-seat.talking{animation:migo-host-pulse 1.25s ease-in-out infinite alternate}
+  @keyframes migo-host-pulse{from{filter:brightness(1)}to{filter:brightness(1.3);box-shadow:0 0 0 5px #a3e63555,0 0 28px #a3e635!important}}
+}
+</style>
+
 </body>
 </html>

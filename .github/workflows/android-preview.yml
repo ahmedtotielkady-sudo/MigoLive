@@ -7,6 +7,8 @@ on:
       - android-preview
       - feature/agency-owner-approval
       - feature/permanent-dark-server-wallet
+      - feature/migo-room-concert-redesign
+      # Build this branch's 24-seat concert-room preview on every push.
       - fix/registration-username-min-3-max-24
       - feature/global-phone-registration-ui-2026-11-20
       - feature/signup-dark-wallet-integration-2026-11-20
