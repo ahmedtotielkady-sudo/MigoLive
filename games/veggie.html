@@ -233,7 +233,14 @@ window.parent.addEventListener("migo:veggie-bet-update",function(e){window.dispa
 window.parent.addEventListener("migo:veggie-round-result",function(e){window.dispatchEvent(new CustomEvent("migo:veggie-round-result",{detail:e.detail}))});
 window.addEventListener("message",function(e){if(e.source!==window.parent||!e.data)return;if(e.data.t==="bal"){coins=Math.max(0,Number(e.data.v)||0);render()}else if(e.data.t==="get"){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")api("/wallet").then(function(d){coins=Math.max(0,Number(d.coins)||0);render()}).catch(function(){})}});
 build();render();
-(function(){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")api("/games/veggie/state").then(function(d){if(Array.isArray(d.publicBets)){publicBets=d.publicBets;render()}}).catch(function(){});})();
+(function(){
+  async function refreshSharedRound(){
+    var api=window.parent&&window.parent.migoApi;if(typeof api!=="function")return;
+    try{var d=await api("/games/veggie/state");if(Array.isArray(d.publicBets)){publicBets=d.publicBets;render()}}
+    catch(_){}
+  }
+  refreshSharedRound();setInterval(refreshSharedRound,2000);
+})();
 (function(){var c=clock();settledRound=c.o>=BET_TIME+SPIN_TIME?c.r:c.r-1;sync();loop()})();
 })();
 </script>
