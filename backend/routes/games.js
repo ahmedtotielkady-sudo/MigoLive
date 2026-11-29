@@ -220,6 +220,15 @@ router.post("/fruit-luck/state", async (req, res) => {
 });
 
 router.post("/fruit-luck/spin", async (req, res) => {
+  if (req.body && req.body.state === true) {
+    try {
+      const user = await User.findById(req.auth.sub).select("coins").lean();
+      if (!user) return res.status(404).json({ ok: false, message: "الحساب غير موجود" });
+      return res.json({ ok: true, gameId: "fruit-luck", coins: Number(user.coins) || 0, ...fruitLuck.state(Date.now()) });
+    } catch (error) {
+      return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل حالة اللعبة" });
+    }
+  }
   const roundNumber = Number(req.body && req.body.round);
   const bets = req.body && req.body.bets;
   const userId = String(req.auth.sub);
