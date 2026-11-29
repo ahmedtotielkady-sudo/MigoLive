@@ -6,6 +6,7 @@ on:
       - feature/global-phone-registration-2026-11-20
       - hotfix/game-control-api-production-2026-11-19
       - feature/owner-control-unified-rooms-realtime
+      - fix/global-owner-search-recharge-sync
   pull_request:
     paths:
       - "backend/**"

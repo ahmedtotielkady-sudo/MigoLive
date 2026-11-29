@@ -848,24 +848,53 @@
   }
 
   function openGlobalAnnouncementDialog() {
-    const message = prompt('اكتب الرسالة التي ستصل إلى جميع مستخدمي ميجو لايف (حتى 500 حرف):');
-    if (message === null) return;
-    const clean = String(message).trim();
-    if (!clean || clean.length > 500) { alert('الرسالة مطلوبة وبحد أقصى 500 حرف'); return; }
-    api('/announcements/owner', {
-      method: 'POST',
-      body: JSON.stringify({ message: clean })
-    }).then(() => {
-      if (typeof toast === 'function') toast('تم إرسال الرسالة العامة وحفظها للمستخدمين غير المتصلين');
-      else alert('تم إرسال الرسالة العامة');
-    }).catch(error => alert(error.message || 'تعذر إرسال الرسالة العامة'));
+    const existing=document.getElementById('migo-announcement-admin');
+    if(existing){existing.remove();return;}
+    const root=document.createElement('section');root.id='migo-announcement-admin';root.dir='rtl';
+    root.style.cssText='position:fixed;inset:0;z-index:2147483004;background:#100827;color:#fff;overflow:auto;padding:20px 15px;font-family:system-ui,sans-serif';
+    root.innerHTML='<div style="max-width:620px;margin:auto"><header style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:18px"><b style="font-size:21px;color:#f4d48b">الرسائل العامة</b><button id="ga-close" style="background:#28134b;color:#fff;border:1px solid #6940a6;border-radius:10px;padding:10px">إغلاق ✕</button></header><div style="background:#1b1034;border:1px solid #6940a6;border-radius:16px;padding:14px"><label for="ga-message" style="display:block;margin-bottom:8px;color:#f4d48b">رسالة جديدة لجميع المستخدمين (حتى 500 حرف)</label><textarea id="ga-message" maxlength="500" rows="4" style="width:100%;box-sizing:border-box;background:#100827;color:#fff;border:1px solid #6940a6;border-radius:10px;padding:12px;font:inherit"></textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px"><small id="ga-count" style="color:#c7b5e9">0 / 500</small><button id="ga-send" style="background:#a87922;color:#160d25;border:0;border-radius:10px;padding:11px 18px;font-weight:800">إرسال للجميع</button></div></div><h3 style="color:#f4d48b;margin:22px 0 10px">الرسائل المنشورة</h3><div id="ga-status" style="color:#c7b5e9;margin:8px 0">جارٍ تحميل الرسائل…</div><div id="ga-list"></div></div>';
+    document.body.append(root);
+    const box=root.querySelector('#ga-message'),count=root.querySelector('#ga-count'),send=root.querySelector('#ga-send'),list=root.querySelector('#ga-list'),status=root.querySelector('#ga-status');
+    const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    box.addEventListener('input',()=>count.textContent=box.value.length+' / 500');
+    root.querySelector('#ga-close').onclick=()=>root.remove();
+    async function load(){
+      status.textContent='جارٍ تحميل الرسائل…';list.innerHTML='';
+      try{
+        const data=await api('/announcements/owner');
+        const rows=Array.isArray(data.announcements)?data.announcements:[];
+        status.textContent='عدد الرسائل المنشورة: '+rows.length;
+        if(!rows.length){list.innerHTML='<p style="color:#c7b5e9">لا توجد رسائل منشورة حاليًا.</p>';return;}
+        rows.forEach(item=>{
+          const card=document.createElement('article');card.style.cssText='background:#1b1034;border:1px solid #55328a;border-radius:13px;padding:13px;margin:9px 0';
+          const date=item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'';
+          card.innerHTML='<div style="white-space:pre-wrap;line-height:1.7">'+esc(item.message)+'</div><small style="display:block;color:#c7b5e9;margin:8px 0">'+esc(date)+'</small><button data-delete style="background:#641b32;color:#fff;border:1px solid #a93c5d;border-radius:9px;padding:9px 13px">حذف الرسالة</button>';
+          card.querySelector('[data-delete]').onclick=async event=>{
+            if(!confirm('هل تريد حذف هذه الرسالة العامة من سجل الرسائل؟'))return;
+            const button=event.currentTarget;button.disabled=true;button.textContent='جارٍ الحذف…';
+            try{await api('/announcements/owner/'+encodeURIComponent(item.id),{method:'DELETE'});card.remove();status.textContent='تم تحديث قائمة الرسائل';}
+            catch(error){button.disabled=false;button.textContent='حذف الرسالة';alert(error.message||'تعذر حذف الرسالة');}
+          };
+          list.append(card);
+        });
+      }catch(error){status.textContent=error.message||'تعذر تحميل الرسائل';}
+    }
+    send.onclick=async()=>{
+      const message=String(box.value||'').trim();
+      if(!message||message.length>500){alert('اكتب رسالة من حرف واحد إلى 500 حرف');return;}
+      send.disabled=true;send.textContent='جارٍ الإرسال…';
+      try{await api('/announcements/owner',{method:'POST',body:JSON.stringify({message})});box.value='';count.textContent='0 / 500';if(typeof toast==='function')toast('تم إرسال الرسالة العامة لجميع المستخدمين');await load();}
+      catch(error){alert(error.message||'تعذر إرسال الرسالة');}
+      finally{send.disabled=false;send.textContent='إرسال للجميع';}
+    };
+    load();
   }
 
   function openAgencyManagement() {
     if (document.getElementById('migo-agency-admin')) return;
     const root=document.createElement('section');root.id='migo-agency-admin';root.dir='rtl';
     root.style.cssText='position:fixed;inset:0;z-index:2147483001;background:#100827;color:#fff;overflow:auto;padding:18px 14px 36px;font-family:system-ui,sans-serif';
-    root.innerHTML='<style>#migo-agency-admin *{box-sizing:border-box}#migo-agency-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-agency-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-agency-admin button{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:10px;font-weight:700}#migo-agency-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-agency-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.9}#migo-agency-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}</style><header class="h"><b class="t">إدارة الوكالات</b><div style="display:flex;gap:7px"><button id="ag-refresh">تحديث</button><button id="ag-close">إغلاق ✕</button></div></header><div id="ag-stats">جارٍ تحميل الوكالات…</div><div id="ag-list"></div>';
+    root.innerHTML='<style>#migo-agency-admin *{box-sizing:border-box}#migo-agency-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-agency-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-agency-admin button{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:10px;font-weight:700}#migo-agency-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-agency-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.9}#migo-agency-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}</style><header class="h"><b class="t">إدارة الوكالات</b><div style="display:flex;gap:7px"><button id="ag-create">＋ إنشاء وكالة</button><button id="ag-refresh">تحديث</button><button id="ag-close">إغلاق ✕</button></div></header><div id="ag-stats">جارٍ تحميل الوكالات…</div><div id="ag-list"></div>';
     document.body.append(root);
     const list=root.querySelector('#ag-list'),stats=root.querySelector('#ag-stats');
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -905,6 +934,26 @@
         });
       }catch(error){stats.textContent=error.message||'تعذر تحميل الوكالات'}
     }
+    root.querySelector('#ag-create').onclick=async()=>{
+      const type=prompt('نوع الوكالة: اكتب recharge لوكالة شحن أو host لوكالة مضيفين','recharge');
+      if(type===null)return;
+      const normalizedType=type.trim().toLowerCase();
+      if(!['recharge','host'].includes(normalizedType)){alert('نوع الوكالة غير صحيح');return}
+      const name=prompt('اسم الوكالة الجديدة:');
+      if(name===null||name.trim().length<2){if(name!==null)alert('اسم الوكالة يجب أن يكون حرفين على الأقل');return}
+      const rawUid=prompt('رقم المستخدم الذي سيكون مدير الوكالة:');
+      if(rawUid===null)return;
+      const managerUid=Number(String(rawUid).replace(/[٠-٩۰-۹]/g,d=> '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(d)%10).trim());
+      if(!Number.isSafeInteger(managerUid)||managerUid<1){alert('رقم المدير غير صحيح');return}
+      if(!confirm('تأكيد إنشاء وكالة '+(normalizedType==='host'?'مضيفين':'شحن')+' باسم '+name.trim()+' وربطها بالمدير ID '+managerUid+'؟'))return;
+      const button=root.querySelector('#ag-create');button.disabled=true;button.textContent='جارٍ الإنشاء…';
+      try{
+        const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type:normalizedType,name:name.trim(),managerUid})});
+        alert('تم إنشاء الوكالة بنجاح. كود الوكالة: '+(result.agency&&result.agency.agencyCode||''));
+        await load();
+      }catch(error){alert(error.message||'تعذر إنشاء الوكالة')}
+      finally{button.disabled=false;button.textContent='＋ إنشاء وكالة'}
+    };
     root.querySelector('#ag-close').onclick=()=>root.remove();
     root.querySelector('#ag-refresh').onclick=load;
     load();
@@ -953,10 +1002,11 @@
     document.body.append(root);
     const list=root.querySelector('#ma-list'),stats=root.querySelector('#ma-stats'),more=root.querySelector('#ma-more');
     let page=1,total=0,busy=false,q='';
+    const normalizeSearchDigits=value=>String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i,'').trim();
     const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fmt=n=>Number(n||0).toLocaleString('ar-EG');
     async function load(reset){if(busy)return;busy=true;more.disabled=true;if(reset){page=1;list.innerHTML='';stats.textContent='جارٍ تحميل الأعضاء…'}
-      try{const p=new URLSearchParams({page:String(page),limit:'30',q,status:root.querySelector('#ma-status').value});const d=await api('/admin/users?'+p);
+      try{const p=new URLSearchParams({page:String(page),limit:'30',q:normalizeSearchDigits(q),status:root.querySelector('#ma-status').value});const d=await api('/admin/users?'+p);
         total=Number(d.total||0);(d.users||[]).forEach(u=>{const c=document.createElement('article');c.className='card';c.innerHTML='<b>'+esc(u.displayName)+'</b><div class="meta">ID: '+esc(u.uid)+' · @'+esc(u.username)+'<br>الرصيد: '+fmt(u.coins)+' عملة · '+(u.status==='banned'?'محظور':'نشط')+' · '+(u.role==='admin'?'مشرف':'عضو')+'</div>';
           if(u.role!=='owner'){const a=document.createElement('div');a.className='actions';const add=(label,fn,cl='')=>{const b=document.createElement('button');b.textContent=label;if(cl)b.classList.add(cl);b.onclick=fn;a.append(b)};
             add('إضافة عملات',async()=>{
@@ -968,15 +1018,6 @@
               const key='owner-credit-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
               try{const result=await api('/wallet/admin/credit',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({targetUid:Number(u.uid),amount,description:'شحن من لوحة المالك'})});alert('تم الشحن. الرصيد الحالي: '+fmt(result.coins));load(true)}catch(e){alert(e.message||'تعذر شحن العملات')}
             });
-            add('إنشاء وكالة',async()=>{
-              const type=prompt('نوع الوكالة: اكتب recharge لوكالة شحن أو host لوكالة مضيفين','recharge');
-              if(type===null)return;
-              if(!['recharge','host'].includes(type.trim())){alert('نوع الوكالة غير صحيح');return}
-              const name=prompt('اسم الوكالة:');
-              if(name===null||name.trim().length<2)return;
-              if(!confirm('تأكيد إنشاء وكالة '+(type.trim()==='host'?'مضيفين':'شحن')+' وربطها بالمستخدم '+u.uid+'؟'))return;
-              try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type:type.trim(),name:name.trim(),managerUid:Number(u.uid)})});alert('تم إنشاء الوكالة: '+(result.agency&&result.agency.agencyCode||''));load(true)}catch(e){alert(e.message||'تعذر إنشاء الوكالة')}
-            });
             add('تعديل الاسم',async()=>{const v=prompt('اسم العرض الجديد:',u.displayName||'');if(v===null)return;try{await api('/admin/users/'+u.uid,{method:'PATCH',body:JSON.stringify({displayName:v})});load(true)}catch(e){alert(e.message)}});
             add(u.role==='admin'?'إلغاء المشرف':'جعله مشرفاً',async()=>{if(!confirm('تأكيد تغيير صلاحية العضو؟'))return;try{await api('/admin/users/'+u.uid,{method:'PATCH',body:JSON.stringify({role:u.role==='admin'?'user':'admin'})});load(true)}catch(e){alert(e.message)}});
             add('تسجيل خروج',async()=>{if(!confirm('إنهاء جلسة العضو على جميع الأجهزة؟'))return;try{await api('/admin/users/'+u.uid+'/logout',{method:'POST',body:'{}'});alert('تم إنهاء الجلسة')}catch(e){alert(e.message)}});
@@ -985,8 +1026,8 @@
           list.append(c)});
         stats.textContent='إجمالي الأعضاء: '+fmt(total)+' · المعروض: '+fmt(list.children.length);more.style.display=list.children.length<total?'block':'none';page++;
       }catch(e){stats.textContent=e.message||'تعذر تحميل الأعضاء';if(!list.children.length)list.textContent='تأكد من تسجيل الدخول بحساب المالك ونشر تحديث إدارة الأعضاء.';more.style.display='none'}finally{busy=false;more.disabled=false}}
-    root.querySelector('#ma-close').onclick=()=>root.remove();root.querySelector('#ma-agencies').onclick=openAgencyManagement;root.querySelector('#ma-audit').onclick=openOwnerAuditLog;root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
-    let timer;root.querySelector('#ma-q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{q=e.target.value.trim();load(true)},300)};load(true);
+    root.querySelector('#ma-close').onclick=()=>root.remove();window.addEventListener('migo:member-updated',()=>{if(root.isConnected)load(true)});root.querySelector('#ma-agencies').onclick=openAgencyManagement;root.querySelector('#ma-audit').onclick=openOwnerAuditLog;root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
+    let timer;root.querySelector('#ma-q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{q=e.target.value.trim();load(true)},250)};root.querySelector('#ma-close').onclick=()=>{clearTimeout(timer);root.remove()};load(true);
   }
   document.addEventListener('click',event=>{if(event.target.closest('#migo-member-admin'))return;let n=event.target;for(let i=0;n&&i<7;i++,n=n.parentElement){const t=String(n.innerText||n.textContent||'').replace(/[›❯>]/g,'').trim();if(t==='الأعضاء'||(t.startsWith('الأعضاء')&&t.length<45)){event.preventDefault();event.stopImmediatePropagation();openMemberManagement();return}}},true);
 
@@ -1156,6 +1197,8 @@
   // Authenticated live updates from the API. Reconnects re-read canonical data.
   (function installOwnerLiveSync(){
     if(window.__migoLiveSyncInstalled)return;window.__migoLiveSyncInstalled=true;
+    // Reconcile shared recharge/payment settings periodically if a realtime packet is missed.
+    setInterval(()=>{if(token())refreshSharedSettings().catch(()=>{})},30000);
     const script=document.createElement('script');
     script.src=API.replace(/\/api$/,'')+'/socket.io/socket.io.js';script.async=true;
     script.onload=()=>{
@@ -1175,6 +1218,7 @@
           }
         });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
+        socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         const seenAnnouncementIds = new Set((()=>{try{return JSON.parse(localStorage.getItem('migo_seen_announcement_ids_v1')||'[]')}catch(_){return []}})());
         function showAnnouncement(payload){
           if(!payload||!payload.id||seenAnnouncementIds.has(String(payload.id)))return;
@@ -1194,6 +1238,12 @@
           }catch(error){console.warn('Announcement sync pending:',error.message)}
         }
         socket.on('owner:announcement',showAnnouncement);
+        socket.on('owner:announcement-deleted',payload=>{
+          const id=String(payload&&payload.id||'');if(!id)return;
+          seenAnnouncementIds.delete(id);
+          try{localStorage.setItem('migo_seen_announcement_ids_v1',JSON.stringify([...seenAnnouncementIds]));}catch(_){}
+          window.dispatchEvent(new CustomEvent('migo:announcement-deleted',{detail:{id}}));
+        });
         socket.on('owner:policy-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:policy-updated',{detail:payload||{}}));if(payload&&payload.kind==='app-update'&&typeof checkMandatoryUpdate==='function')checkMandatoryUpdate();if(payload&&payload.kind==='game-control')window.dispatchEvent(new Event('migo:games-updated'));});
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
