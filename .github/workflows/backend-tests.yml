@@ -5,6 +5,9 @@ on:
     branches:
       - feature/global-phone-registration-2026-11-20
       - hotfix/game-control-api-production-2026-11-19
+      - feature/owner-control-unified-rooms-realtime
+      - fix/global-owner-search-recharge-sync
+      - fix/owner-dashboard-global-user-totals
   pull_request:
     paths:
       - "backend/**"
@@ -28,6 +31,15 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm install --no-audit --no-fund
+      - name: Validate changed JavaScript files
+        run: |
+          node --check api-bridge.js
+          node --check voice-room.js
+          node --check backend/server.js
+          node --check backend/realtime.js
+          node --check backend/routes/agencies.js
+          node --check backend/routes/announcements.js
+          node --check backend/models/Announcement.js
       - name: Run backend tests
         working-directory: backend
         run: npm test

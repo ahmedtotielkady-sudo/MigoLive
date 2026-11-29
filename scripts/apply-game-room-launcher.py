@@ -67,6 +67,7 @@ js = r"""
   {name:"سلوت 777",url:"slot-777.html"},
   {name:"المحارب الكبير",url:"games/big-warrior.html"},
   {name:"فواكه الحظ",url:"games/fruit-luck.html"},
+  {name:"وليمة الحظ",url:"games/feast-of-fortune.html"},
  ];
  const uniqueGames = [...new Map(games.map(g=>[g.url,g])).values()];
  const cleanText=()=>{
@@ -84,7 +85,7 @@ js = r"""
    picker=document.createElement("div");picker.id="migo-game-picker";picker.hidden=true;
    picker.innerHTML='<div class="migo-picker-card"><div class="migo-picker-title">الألعاب</div><div class="migo-picker-grid"></div><button class="migo-picker-close" type="button">إغلاق</button></div>';
    const grid=picker.querySelector(".migo-picker-grid");
-   const visuals={"عجلة الحيوانات":["🐯","اختر حيوانك"],"عاصفة المحيط":["🌊","سلوت 5×6"],"سلوت 777":["🎰","سلوت 3×5"],"المحارب الكبير":["🦁","الأسد ضد النمر · رصيد المحفظة"],"فواكه الحظ":["🍉","عجلة الفواكه · رصيد المحفظة"]};
+   const visuals={"عجلة الحيوانات":["🐯","اختر حيوانك"],"عاصفة المحيط":["🌊","سلوت 5×6"],"سلوت 777":["🎰","سلوت 3×5"],"المحارب الكبير":["🦁","الأسد ضد النمر · رصيد المحفظة"],"فواكه الحظ":["🍉","عجلة الفواكه · رصيد المحفظة"],"وليمة الحظ":["🍽️","اختيارات الطعام · رصيد المحفظة"]};
    uniqueGames.forEach(g=>{const v=visuals[g.name]||["🎮",""];const b=document.createElement("button");b.type="button";b.className="migo-game-card";b.innerHTML='<span class="migo-game-icon">'+v[0]+'</span><span class="migo-game-name"></span><span class="migo-game-desc"></span>';b.querySelector(".migo-game-name").textContent=g.name;b.querySelector(".migo-game-desc").textContent=v[1];b.addEventListener("click",()=>openGame(g));grid.appendChild(b)});
    picker.querySelector(".migo-picker-close").onclick=()=>picker.hidden=true;
    document.body.appendChild(picker);
@@ -158,7 +159,7 @@ js = r"""
     (g.name==="عاصفة المحيط"&&/slot-ocean-storm/.test(raw))||
     (g.name==="سلوت 777"&&/slot-777/.test(raw))||
     (g.name==="المحارب الكبير"&&/big-warrior/.test(raw))||
-    (g.name==="فواكه الحظ"&&/fruit-luck/.test(raw))||
+    (g.name==="وليمة الحظ"&&/fruit-luck/.test(raw))||
     (g.name==="خضار"&&/veggie/.test(raw)))||null;
  }
  function bindGamesEverywhere(){
@@ -228,7 +229,16 @@ html = html.replace(
     1
 )
 
+# Keep the game title consistent in the Games section and inside the room picker.
+html = html.replace("فواكه الحظ", "وليمة الحظ")
 p.write_text(html, encoding="utf-8")
+
+fruit = Path("games/fruit-luck.html")
+if not fruit.is_file():
+    raise SystemExit("games/fruit-luck.html is missing")
+fruit_html = fruit.read_text(encoding="utf-8")
+fruit_html = fruit_html.replace("فواكه الحظ", "وليمة الحظ")
+fruit.write_text(fruit_html, encoding="utf-8")
 
 # Slightly compact the warrior game's controls and fighter cards without changing artwork.
 warrior = Path("games/big-warrior.html")

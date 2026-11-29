@@ -191,7 +191,7 @@
         tryAllTransports: true,
         upgrade: true,
         reconnection: true,
-        reconnectionAttempts: 8,
+        reconnectionAttempts: Infinity,
         timeout: 20000
       });
       pendingSocket = socket;
@@ -202,6 +202,20 @@
       });
       // Subscribe before room:join: the server may broadcast peer-joined immediately
       // after its acknowledgement, so registering listeners afterwards loses fast joins.
+      socket.on("room:roster", data => {
+        if (!room || !data || !Array.isArray(data.online)) return;
+        const next = [];
+        for (const peer of data.online) {
+          if (!peer || !peer.uid) continue;
+          const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
+          if (peer.isOwner === true) room.owner = key;
+          if (peer.isHost === true) room.host = key;
+          if (!next.includes(key)) next.push(key);
+        }
+        room.online = next;
+        refreshMicManagerRoster();
+        renderRoom(document.querySelector("#room-float-panel"));
+      });
       socket.on("room:peer-joined", data => {
         if (!room || !data || !data.uid) return;
         const key = localKeyForUid(data.uid, data.displayName, data.isOwner);
@@ -979,23 +993,23 @@
         body.inroom #room-float-panel .seats,
         body.inroom #room-float-panel .seats.many {
           grid-template-columns:repeat(6,minmax(0,1fr))!important;
-          gap:clamp(12px,3vw,20px) 4px!important;
+          gap:clamp(8px,2vw,12px) 3px!important;
           max-height:45dvh!important;
           overflow-x:hidden!important;
-          padding:9px 3px 14px!important;
+          padding:6px 2px 10px!important;
         }
         body.inroom #room-float-panel .seat {
-          gap:5px!important;
+          gap:4px!important;
           color:#ffe7a0!important;
           text-shadow:0 2px 5px #000!important;
         }
         body.inroom #room-float-panel .seat .av {
-          width:clamp(46px,12.5vw,72px)!important;
-          height:clamp(46px,12.5vw,72px)!important;
-          border:3px solid #f5d36d!important;
+          width:clamp(32px,9vw,34px)!important;
+          height:clamp(32px,9vw,34px)!important;
+          border:2px solid #f5d36d!important;
           border-radius:50%!important;
           background:radial-gradient(circle at 35% 25%,#9a60d5,#482071 70%,#211032)!important;
-          box-shadow:0 0 0 4px rgba(255,212,103,.13),0 0 15px rgba(255,204,75,.38)!important;
+          box-shadow:0 0 0 2px rgba(255,212,103,.12),0 0 9px rgba(255,204,75,.3)!important;
         }
         body.inroom #room-float-panel .seat.on .av,
         body.inroom #room-float-panel .seat.talk .av {
@@ -1011,8 +1025,8 @@
           border-radius:14px!important;
           background:rgba(19,9,31,.92)!important;
           color:#ffe9a6!important;
-          font-size:10px!important;
-          line-height:1.2!important;
+          font-size:9px!important;
+          line-height:1.15!important;
         }
         body.inroom .chat {
           background:rgba(11,6,22,.5)!important;

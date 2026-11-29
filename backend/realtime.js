@@ -233,10 +233,14 @@ async function seatSnapshot(room) {
           try {
             // Another device/tab for this account may still be in the old room.
             // Do not revoke its LiveKit participant or remove its shared speaker seat.
-            const remainingSockets = await io.in("room:" + previous).fetchSockets();
-            const sameUserStillPresent = remainingSockets.some(
-              peer => String(peer.auth?.sub) === String(socket.auth.sub)
-            );
+            // MongoDB presence is shared across API replicas; the local Socket.IO
+            // adapter cannot see sockets connected to another Railway replica.
+            const sameUserStillPresent = await RoomPresence.exists({
+              roomCode: Number(previous),
+              userId: socket.auth.sub,
+              socketId: { $ne: socket.id },
+              expiresAt: { $gt: new Date() }
+            });
             if (!sameUserStillPresent) {
               await livekitRemove(previous, socket.auth.sub);
               const previousRoom = await Room.findOneAndUpdate(
@@ -284,6 +288,9 @@ async function seatSnapshot(room) {
         }
         const online = [...onlineByUser.values()];
         const peers = online.filter(peer => Number(peer.uid) !== Number(ctx.user.uid));
+        // Full roster snapshots make every client converge on the same room membership,
+        // even if an individual peer-joined event was missed during a reconnect.
+        emitRoom(roomCode, "room:roster", { roomCode, online });
         /* Keep Socket.IO room membership for same-process signaling; MongoDB presence
            is the cross-replica source of truth for the visible online roster. */
         ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, seats: await seatSnapshot(ctx.room) });
@@ -594,12 +601,31 @@ async function seatSnapshot(room) {
         await releaseMic(roomCode, socket.auth.sub, socket.id);
         await RoomPresence.deleteOne({ roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id });
         try {
+          const currentRoom = await Room.findOne({ roomCode: Number(roomCode), status: "open" })
+            .select("members owner hostUser").lean();
+          if (currentRoom) {
+            const activeRows = await RoomPresence.find({
+              roomCode: Number(roomCode), expiresAt: { $gt: new Date() },
+              userId: { $in: currentRoom.members }
+            }).select("userId uid displayName").sort({ createdAt: 1 }).lean();
+            const byUser = new Map();
+            for (const row of activeRows) byUser.set(String(row.userId), {
+              uid: row.uid, displayName: String(row.displayName || ""),
+              isOwner: String(row.userId) === String(currentRoom.owner),
+              isHost: String(row.userId) === String(currentRoom.hostUser || "")
+            });
+            emitRoom(roomCode, "room:roster", { roomCode: Number(roomCode), online: [...byUser.values()] });
+          }
           // A socket disconnect is not the same as the account leaving the room:
           // keep the shared LiveKit participant and seat while another socket remains.
-          const remainingSockets = await io.in("room:" + roomCode).fetchSockets();
-          const sameUserStillPresent = remainingSockets.some(
-            peer => String(peer.auth?.sub) === String(socket.auth.sub)
-          );
+          // Check the shared presence collection rather than local Socket.IO sockets:
+          // another device may be connected to a different API replica.
+          const sameUserStillPresent = await RoomPresence.exists({
+            roomCode: Number(roomCode),
+            userId: socket.auth.sub,
+            socketId: { $ne: socket.id },
+            expiresAt: { $gt: new Date() }
+          });
           if (!sameUserStillPresent) {
             await livekitRemove(roomCode, socket.auth.sub);
             emitRoom(roomCode, "room:peer-left", { socketId: socket.id, uid: socket.auth.uid });

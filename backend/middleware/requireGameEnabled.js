@@ -8,6 +8,7 @@ const ROUTE_GAME = [
   [/^\/(?:wheel-animals)\//, "wheel-animals"],
   [/^\/(?:cleopatra-gold)\//, "cleopatra-gold"],
   [/^\/(?:fruit-luck)\//, "fruit-luck"],
+  [/^\/(?:feast-of-fortune)\//, "feast-of-fortune"],
   [/^\/(?:rocket-crash)\//, "rocket-crash"],
   [/^\/(?:big-warrior)\//, "big-warrior"],
   [/^\/(?:veggie)\//, "veggie"]

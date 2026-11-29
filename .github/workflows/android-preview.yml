@@ -17,6 +17,17 @@ on:
       - feature/signup-dark-wallet-integration-2026-11-20
       - feature/owner-version-device-controls-2026-11-26
       - feat/livekit-client-room-audio
+      - feature/owner-control-unified-rooms-realtime
+      - fix/global-owner-search-recharge-sync
+      - fix/owner-dashboard-global-user-totals
+  pull_request:
+    paths:
+      - "android/**"
+      - "index.html"
+      - "api-bridge.js"
+      - "voice-room.js"
+      - "scripts/**"
+      - ".github/workflows/android-preview.yml"
   workflow_dispatch:
 
 permissions:

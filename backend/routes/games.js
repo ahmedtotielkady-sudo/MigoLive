@@ -192,7 +192,7 @@ router.post("/wheel-animals/spin", async (req, res) => {
     if (error && error.code === 11000) {
       try {
         const replay = await recoverDuplicateRound(key, req.auth.sub, "wheel-animals", requestHash);
-        if (replay) return res.json({ ok: true, gameId: wheel-animals, ...replay });
+        if (replay) return res.json({ ok: true, gameId: "wheel-animals", ...replay });
         return res.status(409).json({ ok: false, message: "معرّف الجولة مستخدم لطلب مختلف" });
       } catch (_) {
         return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة بنفس المعرّف" });
@@ -243,13 +243,13 @@ router.post("/fruit-luck/spin", async (req, res) => {
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
         from: user._id, amount: game.totalBet, type: "game_bet",
-        description: "رهان فواكه الحظ", idempotencyKey: key + "_bet"
+        description: "رهان وليمة الحظ", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
         user.coins += game.payout;
         await WalletTransaction.create([{
           to: user._id, amount: game.payout, type: "game_reward",
-          description: "مكسب فواكه الحظ", idempotencyKey: key + "_win"
+          description: "مكسب وليمة الحظ", idempotencyKey: key + "_win"
         }], { session });
       }
       await user.save({ session });
@@ -270,7 +270,7 @@ router.post("/fruit-luck/spin", async (req, res) => {
     if (error && error.code === 11000) {
       try {
         const replay = await recoverDuplicateRound(key, req.auth.sub, "fruit-luck", requestHash);
-        if (replay) return res.json({ ok: true, gameId: fruit-luck, ...replay });
+        if (replay) return res.json({ ok: true, gameId: "fruit-luck", ...replay });
         return res.status(409).json({ ok: false, message: "معرّف الجولة مستخدم لطلب مختلف" });
       } catch (_) {
         return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة بنفس المعرّف" });
@@ -349,7 +349,7 @@ router.post("/big-warrior/fight", async (req, res) => {
     if (error && error.code === 11000) {
       try {
         const replay = await recoverDuplicateRound(key, req.auth.sub, "big-warrior", requestHash);
-        if (replay) return res.json({ ok: true, gameId: big-warrior, ...replay });
+        if (replay) return res.json({ ok: true, gameId: "big-warrior", ...replay });
         return res.status(409).json({ ok: false, message: "معرّف الجولة مستخدم لطلب مختلف" });
       } catch (_) {
         return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة بنفس المعرّف" });
