@@ -864,7 +864,7 @@
       body.inroom .seats,
       body.inroom .seats.many {
         display:grid!important;
-        grid-template-columns:repeat(5,minmax(0,1fr))!important;
+        grid-template-columns:repeat(6,minmax(0,1fr))!important;
         gap:clamp(12px,3vw,22px) 5px!important;
         max-height:42dvh!important;overflow-y:auto!important;
         padding:10px 4px 16px!important;
@@ -902,7 +902,7 @@
       body.inroom .room-compose #sd {background:linear-gradient(135deg,#ffb52e,#ed397c)!important}
       @media(max-width:390px) {
         body.inroom .seats,body.inroom .seats.many {
-          grid-template-columns:repeat(5,minmax(0,1fr))!important;
+          grid-template-columns:repeat(6,minmax(0,1fr))!important;
         }
       }
     `;
