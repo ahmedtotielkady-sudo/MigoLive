@@ -1221,6 +1221,8 @@
         window.migoLiveSocket=socket;
         const resync=()=>{if(typeof refreshWalletSafely==='function')refreshWalletSafely();refreshSharedSettings().catch(()=>{});syncAnnouncements();window.dispatchEvent(new Event('migo:live-sync'));};
         socket.on('connect',resync);
+        socket.on('veggie:bet-update',payload=>window.dispatchEvent(new CustomEvent('migo:veggie-bet-update',{detail:payload||{}})));
+        socket.on('veggie:round-result',payload=>window.dispatchEvent(new CustomEvent('migo:veggie-round-result',{detail:payload||{}})));
         socket.on('wallet:updated',payload=>{
           if(payload&&Number.isFinite(Number(payload.coins))){
             try{const uid=Number(payload.uid),key=Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===uid);if(key){DB.users[key].coins=Number(payload.coins);if(typeof save==='function')save();}}catch(_){}
