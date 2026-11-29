@@ -4,6 +4,7 @@ const roomSchema = new mongoose.Schema({
   roomCode: { type: Number, required: true, unique: true, index: true },
   name: { type: String, required: true, trim: true, minlength: 2, maxlength: 50 },
   owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+  hostUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
   description: { type: String, default: "", maxlength: 240 },
   isPrivate: { type: Boolean, default: false },
   passwordHash: { type: String, default: "" },
