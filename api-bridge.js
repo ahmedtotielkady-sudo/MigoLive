@@ -746,8 +746,10 @@
          typeof o.animal !== 'string' || !o.animal)) {
       throw new Error('الحيوان الفائز غير محدد بشكل صحيح من الخادم');
     }
-    if (gameId === 'fruit-luck' && !['m', '77', 'o'].includes(o.result)) {
-      throw new Error('رمز نتيجة الفواكه غير صحيح');
+    if (gameId === 'fruit-luck' &&
+        !((o.type === 'single' && Number.isInteger(Number(o.index)) && Number(o.index) >= 0 && Number(o.index) <= 7) ||
+          (o.type === 'group' && ['v', 'm'].includes(o.group)))) {
+      throw new Error('نتيجة وليمة الحظ غير صحيحة من الخادم');
     }
     if (gameId === 'big-warrior' && !['lion', 'tiger', 'draw'].includes(o.winner)) {
       throw new Error('الفائز في المحارب الكبير غير محدد من الخادم');
@@ -768,13 +770,17 @@
       return;
     }
     try {
+      const payload = request.payload && typeof request.payload === 'object' ? request.payload : {};
+      const readOnlyState = request.action === 'state' || request.action === 'wallet' ||
+        (String(request.gameId) === 'fruit-luck' && request.action === 'spin' && payload.state === true);
       const options = (request.action === 'wallet' || request.action === 'state') ? { method: 'GET' } : {
         method: 'POST',
-        body: JSON.stringify(request.payload && typeof request.payload === 'object' ? request.payload : {})
+        body: JSON.stringify(payload)
       };
-      if (request.action !== 'state' && request.action !== 'wallet') options.headers = { 'Idempotency-Key': requestId };
+      if (!readOnlyState) options.headers = { 'Idempotency-Key': requestId };
       const rawResult = await api(endpoint, options);
-      const result = validateGameServerResult(String(request.gameId), String(request.action), rawResult);
+      const validationAction = readOnlyState ? 'state' : String(request.action);
+      const result = validateGameServerResult(String(request.gameId), validationAction, rawResult);
       if (result && Number.isFinite(Number(result.coins))) {
         const coins = applyServerWalletCoins(result.coins);
         window.dispatchEvent(new CustomEvent('migo:wallet-updated', {

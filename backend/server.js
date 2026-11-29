@@ -64,7 +64,7 @@ app.use("/api/games", (req, res, next) => {
     const coins = body && Number(body.coins);
     const userId = req.auth && req.auth.sub;
     // State polling is read-only; do not emit a wallet update on every poll.
-    if (Number.isSafeInteger(coins) && coins >= 0 && userId && !req.path.endsWith("/state")) {
+    if (Number.isSafeInteger(coins) && coins >= 0 && userId && !req.path.endsWith("/state") && !(req.body && req.body.state === true)) {
       const io = req.app.get("io");
       if (io) io.to("user:" + String(userId)).emit("wallet:updated", { coins });
     }
