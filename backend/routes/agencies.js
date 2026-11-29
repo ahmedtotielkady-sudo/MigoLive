@@ -555,6 +555,28 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
   } finally { await session.endSession(); }
 });
 
+
+// Public directory for authenticated users: always read active agencies from MongoDB,
+// so existing and newly registered accounts see the same current list.
+router.get("/discover", async (req, res) => {
+  try {
+    await activeActor(req.auth.sub);
+    const agencies = await Agency.find({ status: "active", type: { $in: ["host", "recharge"] } })
+      .select("_id agencyCode name type status packages createdAt")
+      .sort({ createdAt: -1 }).limit(500).lean();
+    return res.json({ ok: true, agencies: agencies.map(a => ({
+      id: String(a._id), agencyCode: a.agencyCode, name: a.name,
+      type: a.type, status: a.status,
+      packages: (a.packages || []).filter(p => p.active).map(p => ({
+        packageId: p.packageId, coins: p.coins, priceMinor: p.priceMinor, currency: p.currency
+      })),
+      createdAt: a.createdAt
+    })) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل الوكالات" });
+  }
+});
+
 router.get("/mine", async (req, res, next) => {
   try {
     await activeActor(req.auth.sub);
