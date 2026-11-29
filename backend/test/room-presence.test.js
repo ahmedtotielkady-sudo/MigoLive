@@ -64,12 +64,17 @@ test("only room owner and appointed host can control exactly 24 speaker seats", 
   assert.match(model, /hostUser: \{ type: mongoose\.Schema\.Types\.ObjectId, ref: "User", default: null/);
   assert.match(model, /speakerSeats:\s*\[\{[\s\S]*?max: 24/);
   assert.match(realtime, /isController:\s*String\(room\.owner\)[\s\S]*?String\(room\.hostUser/);
-  for (const event of ["seat:assign", "seat:remove", "seat:take", "seat:leave", "host:mute", "host:kick"]) {
+  for (const event of ["seat:assign", "seat:remove", "seat:take", "host:mute", "host:kick"]) {
     const start = realtime.indexOf('socket.on("' + event + '"');
     assert.notEqual(start, -1, event + " handler exists");
     const handler = realtime.slice(start, start + 1100);
     assert.match(handler, /ctx\.isController/, event + " checks controller permission");
   }
+  const leaveStart = realtime.indexOf('socket.on("seat:leave"');
+  assert.notEqual(leaveStart, -1, "seat:leave handler exists");
+  const leaveHandler = realtime.slice(leaveStart, leaveStart + 1300);
+  assert.match(leaveHandler, /ctx\.isController\s*\?\s*\{\}\s*:\s*\{\s*speakerSeats:\s*\{\s*\$elemMatch:\s*\{\s*userId:\s*ctx\.user\._id/);
+  assert.match(leaveHandler, /\$pull:\s*\{\s*speakerSeats:\s*\{\s*userId:\s*ctx\.user\._id/);
   assert.match(realtime, /seat < 1 \|\| seat > 24/);
   assert.match(realtime, /seat < 1 \|\| seat > 24\) continue/);
   assert.match(realtime, /host:set-account/);
