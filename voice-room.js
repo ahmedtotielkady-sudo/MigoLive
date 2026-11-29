@@ -607,95 +607,98 @@
     const style = document.createElement("style");
     style.id = "migo-concert-room-theme-v944";
     style.textContent = `
-      body.inroom, #room-float:not(.minimized) #room-float-panel {
-        background:#08070b!important;color:#fff!important;
-      }
+      body.inroom { background:#070609!important;color:#fff!important; }
+      #room-float:not(.minimized) { background:#070609!important; }
       #room-float:not(.minimized) #room-float-panel {
-        position:relative!important;isolation:isolate!important;overflow:hidden!important;
+        position:relative!important;isolation:isolate!important;overflow-x:hidden!important;
         background:
-          radial-gradient(ellipse at 50% 24%,rgba(255,191,32,.25),transparent 32%),
-          radial-gradient(ellipse at 10% 48%,rgba(158,28,255,.30),transparent 27%),
-          radial-gradient(ellipse at 88% 52%,rgba(36,112,255,.26),transparent 29%),
-          linear-gradient(180deg,#08080a 0%,#15101a 48%,#08070b 100%)!important;
+          radial-gradient(ellipse at 50% 24%,rgba(255,190,30,.22),transparent 29%),
+          radial-gradient(ellipse at 12% 43%,rgba(157,32,255,.32),transparent 27%),
+          radial-gradient(ellipse at 88% 48%,rgba(36,110,255,.25),transparent 30%),
+          linear-gradient(180deg,#09070a 0%,#18101c 54%,#08070a 100%)!important;
         color:#fff!important;
       }
       #room-float:not(.minimized) #room-float-panel:before {
-        content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+        content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
         background:
-          radial-gradient(ellipse at 50% 88%,rgba(255,255,255,.10),transparent 26%),
-          radial-gradient(ellipse at 18% 34%,rgba(255,210,54,.28),transparent 3%),
-          radial-gradient(ellipse at 82% 32%,rgba(113,48,255,.38),transparent 4%),
+          radial-gradient(ellipse at 50% 88%,rgba(255,255,255,.11),transparent 25%),
+          radial-gradient(ellipse at 18% 32%,rgba(255,210,54,.24),transparent 4%),
+          radial-gradient(ellipse at 82% 34%,rgba(113,48,255,.30),transparent 5%),
           linear-gradient(112deg,transparent 0 17%,rgba(255,218,69,.12) 18%,transparent 23% 100%),
           linear-gradient(72deg,transparent 0 74%,rgba(129,63,255,.14) 78%,transparent 83% 100%),
-          linear-gradient(180deg,transparent 0 72%,rgba(0,0,0,.35) 100%);
-        filter:saturate(1.2);
+          linear-gradient(180deg,transparent 0 72%,rgba(0,0,0,.38) 100%);
       }
+      #room-float-panel > * { position:relative;z-index:1; }
       #room-float-panel .mygo-room-top {
-        min-height:48px!important;height:auto!important;padding:5px 7px!important;
-        border:0!important;border-radius:0!important;background:rgba(0,0,0,.55)!important;
-        box-shadow:none!important;backdrop-filter:blur(8px)!important;
+        display:flex!important;align-items:center!important;gap:7px!important;
+        min-height:54px!important;height:auto!important;padding:7px 9px!important;
+        border:0!important;border-radius:0!important;background:rgba(0,0,0,.58)!important;
+        box-shadow:none!important;backdrop-filter:blur(9px)!important;
       }
       #room-float-panel .room-close,#room-float-panel .room-top-action {
-        width:36px!important;height:36px!important;flex-basis:36px!important;
-        border:0!important;border-radius:50%!important;background:rgba(255,255,255,.13)!important;
-        color:#fff!important;font-size:20px!important;
+        width:38px!important;height:38px!important;flex:0 0 38px!important;
+        border:0!important;border-radius:50%!important;background:rgba(255,255,255,.15)!important;
+        color:#fff!important;font-size:21px!important;box-shadow:0 3px 12px #0008!important;
       }
       #room-float-panel .room-title-card {
-        max-width:53%!important;border:0!important;border-radius:12px!important;
-        background:linear-gradient(100deg,rgba(35,35,35,.92),rgba(80,69,42,.78))!important;
+        min-width:0!important;max-width:none!important;flex:1 1 auto!important;
+        border:0!important;border-radius:12px!important;
+        background:linear-gradient(100deg,rgba(40,37,34,.94),rgba(74,60,38,.78))!important;
         box-shadow:none!important;color:#fff!important;
       }
+      #room-float-panel .room-title-name {color:#fff!important;font-size:13px!important}
+      #room-float-panel .room-title-meta {color:#eee!important;font-size:10px!important}
       #room-float-panel .room-vip-badge {
-        background:linear-gradient(135deg,#f5c83e,#a76b12)!important;
+        flex:0 0 auto!important;background:linear-gradient(135deg,#f5c83e,#a76b12)!important;
         color:#241400!important;border:1px solid #ffe58a!important;font-weight:900!important;
       }
       #room-float-panel .mygo-room-stage {
-        min-height:145px!important;height:145px!important;margin:4px 0 10px!important;
-        border:0!important;border-radius:0!important;background:transparent!important;
-        box-shadow:none!important;
+        display:flex!important;align-items:center!important;justify-content:center!important;
+        min-height:148px!important;height:148px!important;margin:4px 0 8px!important;
+        border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
       }
       #room-float-panel .mygo-room-host {color:#fff!important;text-shadow:0 2px 8px #000!important}
-      #room-float-panel .mygo-room-host .host-avatar,
-      #room-float-panel .mygo-room-stage .av {
+      #room-float-panel .host-mic-seat {
         border:3px solid #f4d05e!important;
         box-shadow:0 0 0 4px rgba(255,204,72,.18),0 0 25px rgba(255,194,45,.7)!important;
       }
-      #room-float-panel .host-crown {filter:drop-shadow(0 2px 5px #ffbf32)!important}
-      #room-float-panel .room-treasure {filter:drop-shadow(0 4px 10px #000)!important}
+      #room-float-panel .host-mic-label {color:#fff!important}
       #room-float-panel .rbg {
-        margin:0!important;padding:8px 4px 12px!important;border:0!important;
-        border-radius:0!important;background:rgba(0,0,0,.16)!important;box-shadow:none!important;
+        margin:0!important;padding:10px 4px 14px!important;border:0!important;
+        border-radius:0!important;background:rgba(0,0,0,.17)!important;box-shadow:none!important;
       }
       #room-float-panel .seats,#room-float-panel .seats.many {
         display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
-        gap:14px 3px!important;width:100%!important;max-height:42dvh!important;
-        overflow-y:auto!important;overflow-x:hidden!important;padding:8px 2px 12px!important;
+        gap:14px 3px!important;width:100%!important;max-height:43dvh!important;
+        overflow-y:auto!important;overflow-x:hidden!important;padding:10px 2px 14px!important;
         align-content:start!important;
       }
       #room-float-panel .seats .seat {
         min-width:0!important;width:100%!important;display:flex!important;
         flex-direction:column!important;align-items:center!important;gap:4px!important;
         color:#fff!important;text-shadow:0 2px 5px #000!important;font-size:10px!important;
+        background:transparent!important;border:0!important;
       }
       #room-float-panel .seats .seat .av {
-        width:clamp(38px,11vw,58px)!important;height:clamp(38px,11vw,58px)!important;
+        width:clamp(40px,11vw,60px)!important;height:clamp(40px,11vw,60px)!important;
         border:2px solid #72d8ed!important;border-radius:50%!important;
         background:linear-gradient(145deg,#45434b,#16141b)!important;
         box-shadow:0 0 0 4px rgba(78,208,238,.15),0 5px 15px #000b!important;
       }
-      #room-float-panel .seats .seat.on .av,
-      #room-float-panel .seats .seat.talk .av {
+      #room-float-panel .seats .seat.on .av,#room-float-panel .seats .seat.talk .av {
         border-color:#ffce55!important;
         box-shadow:0 0 0 4px rgba(255,207,82,.2),0 0 20px rgba(255,199,62,.75)!important;
       }
-      #room-float-panel .seats .seat .av img {width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
-      #room-float-panel #ch {
-        min-height:100px!important;max-height:28dvh!important;padding:10px!important;
-        border:0!important;border-radius:0!important;background:rgba(0,0,0,.28)!important;color:#fff!important;
+      #room-float-panel .seats .seat .av img {
+        width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;
       }
-      #room-float-panel #ch .bb {
+      #room-float-panel .chat {
+        min-height:110px!important;max-height:29dvh!important;padding:10px!important;
+        border:0!important;border-radius:0!important;background:rgba(0,0,0,.30)!important;color:#fff!important;
+      }
+      #room-float-panel .chat .bb {
         border:2px solid rgba(255,87,190,.9)!important;border-radius:18px!important;
-        background:linear-gradient(135deg,rgba(28,12,23,.88),rgba(18,10,20,.78))!important;
+        background:linear-gradient(135deg,rgba(28,12,23,.90),rgba(18,10,20,.82))!important;
         box-shadow:0 0 10px rgba(255,65,190,.28),inset 0 0 12px rgba(255,255,255,.05)!important;
         color:#fff!important;
       }
@@ -703,23 +706,28 @@
         position:fixed!important;left:0!important;right:0!important;bottom:0!important;
         width:100%!important;max-width:none!important;transform:none!important;
         padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;
-        background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.96))!important;
+        background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.96))!important;
         border:0!important;backdrop-filter:blur(12px)!important;z-index:999!important;
       }
       #room-float-panel .room-compose .row {gap:6px!important;align-items:center!important}
       #room-float-panel .room-compose button {
         width:42px!important;min-width:42px!important;flex:0 0 42px!important;height:42px!important;
         border:1px solid rgba(255,255,255,.18)!important;border-radius:50%!important;
-        background:rgba(255,255,255,.18)!important;color:#fff!important;
-        box-shadow:0 3px 10px #0008!important;
+        background:rgba(255,255,255,.18)!important;color:#fff!important;box-shadow:0 3px 10px #0008!important;
       }
+      #room-float-panel .room-compose #gift {order:1!important}
+      #room-float-panel .room-compose #roomGames {order:2!important}
+      #room-float-panel .room-compose #emo {order:3!important}
+      #room-float-panel .room-compose #inviteRoom {order:4!important}
       #room-float-panel .room-compose #mi {
-        min-width:0!important;flex:1 1 auto!important;width:auto!important;
+        min-width:0!important;flex:1 1 auto!important;width:auto!important;order:5!important;
         border:1px solid #d8a94b!important;border-radius:24px!important;
         background:rgba(18,14,24,.94)!important;color:#fff!important;
       }
       #room-float-panel .room-compose #mi::placeholder {color:#ddd!important}
-      @media(max-width:370px) {
+      #room-float-panel .room-compose #sd {order:6!important;background:#8c35df!important}
+      #room-float-panel .room-compose #mic {order:7!important}
+      @media(max-width:390px) {
         #room-float-panel .seats,#room-float-panel .seats.many {grid-template-columns:repeat(4,minmax(0,1fr))!important}
         #room-float-panel .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
       }
