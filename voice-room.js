@@ -295,7 +295,6 @@
           const selfKey = localKeyForUid(response.uid, "", response.isOwner);
           if (response.isOwner === true) room.owner = selfKey;
           if (response.isHost === true) room.host = selfKey;
-          if (response.isHost === true) room.host = selfKey;
           if (response.hostUid) room.host = localKeyForUid(response.hostUid, "مضيف الغرفة");
           if (!room.online.includes(selfKey)) room.online.push(selfKey);
           renderRoom(document.querySelector("#room-float-panel"));
