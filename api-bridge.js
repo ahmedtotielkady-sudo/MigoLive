@@ -1222,14 +1222,43 @@
       }).finally(()=>{checking=null});
       return checking;
     }
-    function showAgencyDirectory(agencies){
+    async function getManagedAgencyIds(){
+      try{
+        const data=await api('/agencies/mine');
+        return new Set((data.agencies||[]).filter(x=>x.membership&&x.membership.type==='manager').map(x=>String(x.agency.id)));
+      }catch(_){return new Set()}
+    }
+    async function showAgencyDirectory(agencies){
       const old=document.getElementById('migo-agency-directory');if(old)old.remove();
+      const managed=await getManagedAgencyIds();
       const root=document.createElement('section');root.id='migo-agency-directory';root.style.cssText=panelStyle;
       root.innerHTML='<div style="max-width:560px;margin:auto"><button id="mya-close" style="float:left;background:#29164b;color:white;border:1px solid #a65cff;border-radius:12px;padding:9px 15px">إغلاق ✕</button><h2 style="color:#f6c34b;margin:8px 0 22px">🏢 انضم لوكالة</h2><div id="mya-content" style="background:#1b1034;border:1px solid #7542bb;border-radius:18px;padding:18px"></div></div>';
       document.body.append(root);root.querySelector('#mya-close').onclick=()=>root.remove();
       const box=root.querySelector('#mya-content');
       const esc=v=>String(v==null?'—':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      box.innerHTML=agencies.length?agencies.map(a=>'<article style="padding:14px 0;border-bottom:1px solid #49306c"><h3 style="color:#f6c34b;margin:0 0 10px">'+esc(a.name)+'</h3><p>كود الوكالة: <b>'+esc(a.agencyCode)+'</b></p><p>النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</p><p>الحالة: نشطة</p></article>').join(''):'<p style="text-align:center;color:#d7c9ee">لا توجد وكالات متاحة حاليًا</p>';
+      box.innerHTML=agencies.length?agencies.map(a=>'<article data-agency="'+esc(a.id)+'" style="padding:14px 0;border-bottom:1px solid #49306c"><h3 style="color:#f6c34b;margin:0 0 10px">'+esc(a.name)+'</h3><p>كود الوكالة: <b>'+esc(a.agencyCode)+'</b></p><p>النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</p><p>الحالة: نشطة</p>'+(managed.has(String(a.id))?'<button data-requests style="background:#6b35a8;color:white;border:1px solid #bd83ff;border-radius:10px;padding:10px 14px">طلبات الانضمام</button>':'<button data-join style="background:#f4b832;color:#211039;border:0;border-radius:10px;padding:10px 14px;font-weight:700">إرسال طلب انضمام</button>')+'<div data-result style="margin-top:8px;color:#d9c8f3"></div></article>').join(''):'<p style="text-align:center;color:#d7c9ee">لا توجد وكالات متاحة حاليًا</p>';
+      box.querySelectorAll('[data-join]').forEach(button=>button.onclick=async()=>{
+        const card=button.closest('[data-agency]'),result=card.querySelector('[data-result]');
+        button.disabled=true;button.textContent='جارٍ الإرسال...';
+        try{const data=await api('/agencies/'+encodeURIComponent(card.dataset.agency)+'/request',{method:'POST',body:JSON.stringify({})});result.textContent=data.message||'تم إرسال الطلب';button.textContent=data.status==='active'?'أنت عضو بالفعل':'تم إرسال الطلب';}
+        catch(error){result.textContent=error.message||'تعذر إرسال الطلب';button.textContent='إرسال طلب انضمام';button.disabled=false;}
+      });
+      box.querySelectorAll('[data-requests]').forEach(button=>button.onclick=async()=>{
+        const card=button.closest('[data-agency]'),result=card.querySelector('[data-result]');
+        button.disabled=true;result.textContent='جارٍ تحميل الطلبات...';
+        try{
+          const data=await api('/agencies/'+encodeURIComponent(card.dataset.agency)+'/requests');
+          if(!data.requests.length){result.textContent='لا توجد طلبات معلّقة';return;}
+          result.innerHTML=data.requests.map(r=>'<div data-uid="'+esc(r.uid)+'" style="padding:10px;margin-top:8px;background:#281744;border-radius:10px"><b>'+esc(r.displayName||r.username||r.uid)+'</b> · ID '+esc(r.uid)+'<div style="margin-top:8px"><button data-approve style="background:#268b55;color:white;border:0;border-radius:8px;padding:7px 12px">قبول</button> <button data-reject style="background:#9e354d;color:white;border:0;border-radius:8px;padding:7px 12px">رفض</button></div></div>').join('');
+          result.querySelectorAll('[data-approve],[data-reject]').forEach(action=>action.onclick=async()=>{
+            const row=action.closest('[data-uid]'),approve=action.hasAttribute('data-approve');
+            action.disabled=true;
+            try{await api('/agencies/'+encodeURIComponent(card.dataset.agency)+'/requests/'+encodeURIComponent(row.dataset.uid),{method:'PATCH',body:JSON.stringify({action:approve?'approve':'reject'})});row.remove();if(!result.querySelector('[data-uid]'))result.textContent='لا توجد طلبات معلّقة';}
+            catch(error){action.disabled=false;alert(error.message||'تعذر تنفيذ القرار');}
+          });
+        }catch(error){result.textContent=error.message||'تعذر تحميل الطلبات';}
+        finally{button.disabled=false;}
+      });
     }
     async function bindEntry(){
       const entries=[...document.querySelectorAll('button,a,[role="button"]')].filter(el=>{
