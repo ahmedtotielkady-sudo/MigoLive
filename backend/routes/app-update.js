@@ -4,6 +4,7 @@ const User = require("../models/User");
 const AppUpdatePolicy = require("../models/AppUpdatePolicy");
 const Device = require("../models/Device");
 const requireAuth = require("../middleware/requireAuth");
+const AdminAuditLog = require("../models/AdminAuditLog");
 
 const router = express.Router();
 
@@ -67,6 +68,7 @@ router.put("/policy", requireAuth, ownerOnly, async (req, res, next) => {
       { $set: { enabled, latestVersion, minimumVersion, downloadUrl, message: message.slice(0, 500), updatedAt: new Date(), updatedBy: req.auth.sub } },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     ).lean();
+    await AdminAuditLog.create({ actorUserId: req.auth.sub, action: "app_update.policy_updated", targetType: "app_update", targetId: "global", reason: enabled ? "تفعيل سياسة التحديث" : "تحديث سياسة التطبيق", metadata: { enabled, latestVersion, minimumVersion } });
     const io = req.app.get("io");
     if (io) io.emit("owner:policy-updated", { kind: "app-update", policy: clean(policy) });
     return res.json({ ok: true, policy: clean(policy) });
@@ -147,6 +149,7 @@ router.put("/versions", requireAuth, ownerOnly, async (req, res, next) => {
       } },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     ).lean();
+    await AdminAuditLog.create({ actorUserId: req.auth.sub, action: "app_update.versions_updated", targetType: "app_update", targetId: "global", reason: "تحديث قائمة الإصدارات", metadata: { blockedVersions, catalogCount: catalogVersions.length } });
     const io = req.app.get("io");
     if (io) io.emit("owner:policy-updated", { kind: "app-versions", policy: clean(policy) });
     return res.json({ ok: true, policy: clean(policy) });
