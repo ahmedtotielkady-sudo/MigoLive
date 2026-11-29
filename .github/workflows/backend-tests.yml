@@ -35,6 +35,7 @@ jobs:
           node --check voice-room.js
           node --check backend/server.js
           node --check backend/realtime.js
+          node --check backend/routes/agencies.js
           node --check backend/routes/announcements.js
           node --check backend/models/Announcement.js
       - name: Run backend tests
