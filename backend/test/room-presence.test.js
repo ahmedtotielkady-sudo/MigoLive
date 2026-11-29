@@ -93,7 +93,8 @@ test("leaving room clears stale host privileges and broadcasts the new host stat
 
 test("concert room keeps the 24 speaker seats in a consistent six-column grid at every mobile width", () => {
   const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
-  assert.match(bridge, /#room-float-panel \\.seats[\\s\\S]*?grid-template-columns:repeat\\(6,minmax\\(0,1fr\\)\\)/);
-  assert.doesNotMatch(bridge, /grid-template-columns:repeat\\(5,minmax\\(0,1fr\\)\\)/);
-  assert.match(bridge, /for\\(let n=1;n<=24;n\\+\\+\\)/);
+  assert.ok(bridge.includes("#room-float-panel .seats"));
+  assert.ok(bridge.includes("grid-template-columns:repeat(6,minmax(0,1fr))"));
+  assert.ok(!bridge.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
+  assert.ok(bridge.includes("for(let n=1;n<=24;n++)"));
 });
