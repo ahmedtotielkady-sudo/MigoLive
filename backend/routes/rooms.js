@@ -12,7 +12,7 @@ router.use(requireAuth);
 function roomView(room, userId) {
   return {
     id: room.roomCode, name: room.name, description: room.description,
-    ownerUid: room.owner?.uid, membersCount: room.members.length,
+    ownerUid: room.owner?.uid, hostUid: room.hostUser?.uid || null, membersCount: room.members.length,
     capacity: room.capacity, isPrivate: room.isPrivate,
     isMember: room.members.some(id => String(id._id || id) === userId),
     status: room.status, createdAt: room.createdAt
@@ -22,7 +22,7 @@ function roomView(room, userId) {
 router.get("/", async (req, res, next) => {
   try {
     const rooms = await Room.find({ status: "open" })
-      .select("roomCode name description owner members capacity isPrivate status createdAt")
+      .select("roomCode name description owner hostUser members capacity isPrivate status createdAt")
       .populate("owner", "uid displayName")
       .sort({ updatedAt: -1 }).limit(100).lean();
     return res.json({ ok: true, rooms: rooms.map(r => roomView(r, req.auth.sub)) });
@@ -37,8 +37,8 @@ router.post("/", async (req, res, next) => {
     const password = String(req.body.password || "");
     const requestedCapacity = Number(req.body.capacity);
     const capacity = Number.isInteger(requestedCapacity)
-      ? Math.min(25, Math.max(2, requestedCapacity))
-      : 25;
+      ? Math.min(24, Math.max(2, requestedCapacity))
+      : 24;
     if (name.length < 2 || name.length > 50) {
       return res.status(400).json({ ok: false, message: "اسم الغرفة يجب أن يكون من حرفين إلى 50 حرفاً" });
     }
