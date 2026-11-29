@@ -243,13 +243,13 @@ router.post("/fruit-luck/spin", async (req, res) => {
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
         from: user._id, amount: game.totalBet, type: "game_bet",
-        description: "رهان فواكه الحظ", idempotencyKey: key + "_bet"
+        description: "رهان وليمة الحظ", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
         user.coins += game.payout;
         await WalletTransaction.create([{
           to: user._id, amount: game.payout, type: "game_reward",
-          description: "مكسب فواكه الحظ", idempotencyKey: key + "_win"
+          description: "مكسب وليمة الحظ", idempotencyKey: key + "_win"
         }], { session });
       }
       await user.save({ session });
