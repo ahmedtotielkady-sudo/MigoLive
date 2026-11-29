@@ -729,6 +729,37 @@
         body.inroom .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
       }
     `;
+    /* Strongly override the legacy 4-column mobile rule in index.html.
+       The #room-float-panel ID has higher specificity than body.inroom. */
+    style.textContent += `
+      #room-float-panel .seats,
+      #room-float-panel .seats.many {
+        display:grid!important;
+        grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        justify-items:center!important;
+        align-items:start!important;
+        gap:clamp(8px,2.2vw,14px) 4px!important;
+        width:100%!important;
+        max-height:43dvh!important;
+        overflow-y:auto!important;
+        overflow-x:hidden!important;
+      }
+      #room-float-panel .seat {
+        min-width:0!important;width:100%!important;
+        display:flex!important;flex-direction:column!important;
+        align-items:center!important;
+      }
+      #room-float-panel .seat .av {
+        width:clamp(38px,10.5vw,58px)!important;
+        height:clamp(38px,10.5vw,58px)!important;
+      }
+      @media(max-width:390px) {
+        #room-float-panel .seats,
+        #room-float-panel .seats.many {
+          grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        }
+      }
+    `;
     document.head.appendChild(style);
   }
   if (document.readyState === "loading") {
