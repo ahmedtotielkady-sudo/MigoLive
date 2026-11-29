@@ -890,7 +890,18 @@
             try{await api('/agencies/owner/'+encodeURIComponent(a.id),{method:'PATCH',body:JSON.stringify({status:next.trim()})});await load()}
             catch(error){alert(error.message||'تعذر تحديث الوكالة')}
           };
-          actions.append(change);card.append(actions);list.append(card);
+          const remove=document.createElement('button');remove.textContent='حذف نهائي';
+          remove.style.cssText='background:#6f182d;border-color:#d94b68;color:#fff';
+          remove.onclick=async()=>{
+            const typed=prompt('هذا حذف نهائي لا يمكن التراجع عنه. اكتب كود الوكالة للتأكيد: '+a.agencyCode);
+            if(typed===null)return;
+            if(typed.trim()!==String(a.agencyCode)){alert('كود الوكالة غير مطابق. لم يتم الحذف.');return}
+            if(!confirm('تأكيد أخير: سيتم حذف الوكالة وعضوياتها وسجل حركاتها نهائيًا. هل تريد المتابعة؟'))return;
+            remove.disabled=true;remove.textContent='جارٍ الحذف…';
+            try{await api('/agencies/owner/'+encodeURIComponent(a.id),{method:'DELETE',body:JSON.stringify({reason:'حذف نهائي بطلب مالك التطبيق'})});alert('تم حذف الوكالة نهائيًا');await load()}
+            catch(error){remove.disabled=false;remove.textContent='حذف نهائي';alert(error.message||'تعذر حذف الوكالة')}
+          };
+          actions.append(change,remove);card.append(actions);list.append(card);
         });
       }catch(error){stats.textContent=error.message||'تعذر تحميل الوكالات'}
     }
