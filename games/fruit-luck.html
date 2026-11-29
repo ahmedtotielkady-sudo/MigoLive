@@ -112,7 +112,7 @@ async function settleCurrent(){
   if(!data||!data.outcome||!data.outcome.result||!Number.isFinite(Number(data.coins)))throw new Error("بيانات النتيجة غير مكتملة");
   coins=Math.max(0,Number(data.coins));lastInfo={...data.outcome,bet:Number(data.bet)||0,payout:Number(data.payout)||0};
   settledRound=thisRound;bets=Array(8).fill(0);today+=lastInfo.payout-lastInfo.bet;
-  showOutcome(lastInfo);render();
+  render();if(phase==="result")showOutcome(lastInfo);
  }catch(e){retryAt=Date.now()+1000;toast(e.message||"تعذر اعتماد الرهان من الخادم");}
  finally{settleBusy=false}
 }
@@ -125,7 +125,7 @@ async function syncState(){
   if(data.round!==round){round=Number(data.round);if(settledRound!==round){bets=Array(8).fill(0);lastInfo=null;settledRound=-1}lastPhase="";}
   hist=Array.isArray(data.history)?data.history.slice(0,8):hist;
   $("hist").textContent=hist.map(k=>k==="v"?"🥗":k==="m"?"🍕":FOODS[Number(k)]?.e||"•").join(" ");
-  if(data.outcome&&settledRound!==round&&total()===0){lastInfo=data.outcome}
+  if(data.outcome&&settledRound!==round){if(total()===0)lastInfo=data.outcome;else if(Number(data.elapsedMs)>=25000&&!settleBusy){bets=Array(8).fill(0);lastInfo=data.outcome;toast("انتهت مهلة اعتماد الرهان ولم يتم خصم العملات");}}
   render();
  }catch(e){if(!stateBusy)toast("تعذر الاتصال بالخادم");}
  finally{stateBusy=false}
