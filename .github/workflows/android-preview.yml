@@ -191,6 +191,7 @@ jobs:
         run: |
           mkdir -p www/assets
           cp assets/migo-purple-background.svg www/assets/migo-purple-background.svg
+          cp assets/migo-concert-stage.svg www/assets/migo-concert-stage.svg
           python3 scripts/apply-purple-background.py
 
       - name: Enforce server-authoritative game wallet messaging
