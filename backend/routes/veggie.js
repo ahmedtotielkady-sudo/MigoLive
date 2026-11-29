@@ -61,7 +61,7 @@ router.post("/veggie/bet", async (req, res, next) => {
 router.post("/veggie/settle", async (req, res) => {
   const roundId = String(req.body && req.body.roundId || "");
   if (!/^\d{1,16}$/.test(roundId)) return res.status(400).json({ok:false,message:"رقم الجولة غير صحيح"});
-  if (veggie.clock().round <= Number(roundId) || veggie.clock().phase === "bet")
+  if (veggie.clock().round <= Number(roundId))
     return res.status(409).json({ok:false,message:"لم تنتهِ الجولة بعد"});
   const userId = req.auth.sub, idem = "veggie:" + roundId + ":" + userId;
   const session = await mongoose.startSession();
