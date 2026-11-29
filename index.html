@@ -673,7 +673,7 @@ try{window.MyGoNative.enterFullscreen()}catch(e){}
 let gameSource;
 try{
  if(k==='warrior'||k==='fruit'||k==='feast'){
-  const gamePath=k==='warrior'?'games/big-warrior.html':k==='fruit'?'games/fruit-luck.html':'games/feast-of-fortune.html';
+  const gamePath=k==='warrior'?'games/big-warrior.html':k==='feast'?'games/feast-of-fortune.html':'games/fruit-luck.html';
   const response=await fetch(gamePath,{cache:'no-store'});
   if(!response.ok)throw new Error('تعذر تحميل ملف اللعبة: '+gamePath);
   gameSource=await response.text();
@@ -1199,7 +1199,7 @@ function leaveRoom(silent){if(!room)return;roomMinimized=false;const leavingRoom
 
 function rGames(m){
   const draw=available=>{
-    const idMap={slot:'ocean-storm',wheel:'wheel-animals',slot777:'slot-777',warrior:'big-warrior',fruit:'fruit-luck'};
+    const idMap={slot:'ocean-storm',wheel:'wheel-animals',slot777:'slot-777',warrior:'big-warrior',fruit:'fruit-luck',feast:'feast-of-fortune'};
     const list=Object.entries(GM).filter(([k])=>!available||available.has(idMap[k]));
     m.innerHTML=`<b>🎮 ألعاب العملات</b><p class="mu">تلعب بنفس رصيد حسابك، ولا يوجد رصيد تلقائي.</p><div class="gg">${list.map(([k,g])=>`<button class="gt" data-g="${k}"><span class="gi">${gicon(k)}</span><b>${g.n}</b><small class="mu">${g.d}</small></button>`).join('')||'<p class="mu">لا توجد ألعاب متاحة حاليًا</p>'}</div><div class="sp"></div>`;
     m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openGame(b.dataset.g));
@@ -1433,7 +1433,7 @@ function ownerGamesHTML(){
 }
 async function ownerGamesBind(m){
  const host=m.querySelector('#owner-games-list'); if(!host)return;
- const labels={'slot-777':'سلوت 777','ocean-storm':'عاصفة المحيط','wheel-animals':'عجلة الحيوانات','fruit-luck':'فواكه الحظ','feast-of-fortune':'وليمة الحظ','rocket-crash':'الصاروخ','big-warrior':'المحارب الكبير','pizza-yam':'بيتزا يم'};
+ const labels={'slot-777':'سلوت 777','ocean-storm':'عاصفة المحيط','wheel-animals':'عجلة الحيوانات','fruit-luck':'فواكه الحظ','rocket-crash':'الصاروخ','big-warrior':'المحارب الكبير','pizza-yam':'بيتزا يم'};
  const load=async()=>{try{
   const data=await window.migoApi('/game-control/policy');
   const games=Array.isArray(data.games)?data.games:[];
