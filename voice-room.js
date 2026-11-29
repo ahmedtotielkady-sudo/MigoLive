@@ -139,6 +139,7 @@
       for (const peer of data.online) {
         const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
         if (peer.isOwner === true) room.owner = key;
+        if (peer.isHost === true) room.host = key;
         if (!next.includes(key)) next.push(key);
       }
       const selfKey = localKeyForUid(session.uid);
@@ -215,6 +216,8 @@
         if (!room.online.includes(key)) room.online.push(key);
       }
       const selfKey = localKeyForUid(joined.uid, "", joined.isOwner);
+      if (joined.isHost === true) room.host = selfKey;
+      if (joined.hostUid) room.host = localKeyForUid(joined.hostUid, "مضيف الغرفة");
       if (!room.online.includes(selfKey)) room.online.push(selfKey);
       renderRoom(document.querySelector("#room-float-panel"));
       startPresenceSync(voiceSession);
@@ -247,6 +250,11 @@
           ? [...new Set(room.muted.concat(key))]
           : room.muted.filter(x => x !== key);
         if (key === me && data.muted) setLocalMicrophone(false).catch(() => {});
+        renderRoom(document.querySelector("#room-float-panel"));
+      });
+      socket.on("room:host-account", data => {
+        if (!room || !data || !data.uid) return;
+        room.host = localKeyForUid(data.uid, "مضيف الغرفة");
         renderRoom(document.querySelector("#room-float-panel"));
       });
       socket.on("room:host-changed", data => {
@@ -283,6 +291,8 @@
           }
           const selfKey = localKeyForUid(response.uid, "", response.isOwner);
           if (response.isOwner === true) room.owner = selfKey;
+          if (response.isHost === true) room.host = selfKey;
+          if (response.hostUid) room.host = localKeyForUid(response.hostUid, "مضيف الغرفة");
           if (!room.online.includes(selfKey)) room.online.push(selfKey);
           renderRoom(document.querySelector("#room-float-panel"));
         });
@@ -547,7 +557,7 @@
     };
     const host = container.querySelector("#hostMic");
     if (host) host.onclick = async () => {
-      if (!room || room.owner !== me) return toast("مايك المضيف مخصص لمالك الغرفة");
+      if (!room || (room.owner !== me && room.host !== me)) return toast("مايك المضيف مخصص لصاحب الغرفة أو المضيف المعتمد");
       if (!voiceSession || !voiceSession.liveRoom) return toast("انتظر اتصال الصوت أولاً");
       try { await setLocalMicrophone(!talk); }
       catch (error) { toast(error.message || "تعذر تشغيل مايك المضيف"); }
