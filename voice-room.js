@@ -638,10 +638,7 @@
       const allowed = room && (room.owner === me || room.host === me);
       let wrap = document.getElementById("migo-mic-manager");
       if (!allowed) { if (wrap) wrap.remove(); return; }
-      if (wrap) {
-        if (typeof wrap.__migoRefresh === "function") wrap.__migoRefresh();
-        return;
-      }
+      if (wrap) return;
       wrap = document.createElement("div");
       wrap.id = "migo-mic-manager";
       wrap.innerHTML = '<button id="migo-mic-manager-toggle" type="button">إدارة 24 مايك</button><div id="migo-mic-manager-panel"><b>إدارة مقاعد المتحدثين</b><label>المستخدم المتصل</label><select id="migo-mic-target"></select><label>رقم المايك</label><select id="migo-mic-seat"></select><button id="migo-mic-assign" type="button">تخصيص المايك للمستخدم</button><button id="migo-mic-remove" type="button">سحب المايك من المستخدم</button><div id="migo-host-appoint" style="display:none"><label>UID المضيف الجديد</label><input id="migo-host-uid" inputmode="numeric" placeholder="اكتب رقم المستخدم"><button id="migo-host-save" type="button">تعيين حساب المضيف</button></div><small>التحكم متاح لصاحب الغرفة والمضيف المعتمد فقط</small></div>';
@@ -662,8 +659,7 @@
         wrap.querySelector("#migo-host-appoint").style.display=room.owner===me?"block":"none";
       };
       refresh();
-      // Keep the target list current as members join, leave, or reconnect.
-      wrap.__migoRefresh = refresh;
+      window.__migoRefreshMicManager = refresh;
       wrap.querySelector("#migo-mic-assign").onclick=async()=>{
         try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"seat:assign",{uid:Number(target.value),seat:Number(seat.value)});toast("تم تخصيص المايك");}
         catch(e){toast(e.message||"تعذر تخصيص المايك");}
