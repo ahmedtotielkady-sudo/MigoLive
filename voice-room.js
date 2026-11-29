@@ -728,7 +728,6 @@
       #room-float-panel .room-compose #sd {order:6!important;background:#8c35df!important}
       #room-float-panel .room-compose #mic {order:7!important}
       @media(max-width:390px) {
-        #room-float-panel .seats,#room-float-panel .seats.many {grid-template-columns:repeat(4,minmax(0,1fr))!important}
         #room-float-panel .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
       }
     `;
