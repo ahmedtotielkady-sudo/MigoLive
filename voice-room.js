@@ -191,7 +191,7 @@
         tryAllTransports: true,
         upgrade: true,
         reconnection: true,
-        reconnectionAttempts: 8,
+        reconnectionAttempts: Infinity,
         timeout: 20000
       });
       pendingSocket = socket;
@@ -202,6 +202,20 @@
       });
       // Subscribe before room:join: the server may broadcast peer-joined immediately
       // after its acknowledgement, so registering listeners afterwards loses fast joins.
+      socket.on("room:roster", data => {
+        if (!room || !data || !Array.isArray(data.online)) return;
+        const next = [];
+        for (const peer of data.online) {
+          if (!peer || !peer.uid) continue;
+          const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
+          if (peer.isOwner === true) room.owner = key;
+          if (peer.isHost === true) room.host = key;
+          if (!next.includes(key)) next.push(key);
+        }
+        room.online = next;
+        refreshMicManagerRoster();
+        renderRoom(document.querySelector("#room-float-panel"));
+      });
       socket.on("room:peer-joined", data => {
         if (!room || !data || !data.uid) return;
         const key = localKeyForUid(data.uid, data.displayName, data.isOwner);
