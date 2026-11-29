@@ -208,16 +208,28 @@ router.post("/wheel-animals/spin", async (req, res) => {
 
 const fruitLuck = require("../game-engines/fruit-luck");
 
-router.post("/fruit-luck/spin", async (req, res) => {
-  const bets = req.body && req.body.bets;
-  const key = String(req.get("idempotency-key") || "");
-  const requestHash = crypto.createHash("sha256").update(JSON.stringify({ gameId: "fruit-luck", userId: String(req.auth.sub), bets })).digest("hex");
-  if (!/^[A-Za-z0-9_-]{16,80}$/.test(key)) {
-    return res.status(400).json({ ok: false, message: "معرّف الجولة مطلوب" });
+router.post("/fruit-luck/state", async (req, res) => {
+  try {
+    const user = await User.findById(req.auth.sub).select("coins").lean();
+    if (!user) return res.status(404).json({ ok: false, message: "الحساب غير موجود" });
+    const current = fruitLuck.state(Date.now());
+    return res.json({ ok: true, gameId: "fruit-luck", coins: Number(user.coins) || 0, ...current });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل حالة اللعبة" });
   }
-  let game;
-  try { game = fruitLuck.play(bets); }
-  catch (error) { return res.status(error.status || 400).json({ ok: false, message: error.message }); }
+});
+
+router.post("/fruit-luck/spin", async (req, res) => {
+  const roundNumber = Number(req.body && req.body.round);
+  const bets = req.body && req.body.bets;
+  const userId = String(req.auth.sub);
+  const key = "walima_" + userId + "_" + String(roundNumber);
+  const requestHash = crypto.createHash("sha256")
+    .update(JSON.stringify({ gameId: "fruit-luck", userId, round: roundNumber, bets }))
+    .digest("hex");
+  if (!Number.isSafeInteger(roundNumber) || roundNumber < 0) {
+    return res.status(400).json({ ok: false, message: "رقم الجولة غير صحيح" });
+  }
 
   const session = await mongoose.startSession();
   try {
@@ -225,63 +237,73 @@ router.post("/fruit-luck/spin", async (req, res) => {
     await session.withTransaction(async () => {
       const prior = await GameRound.findOne({ idempotencyKey: key }).session(session);
       if (prior) {
-        const sameBets = JSON.stringify(prior.outcome && prior.outcome.requestedBets) === JSON.stringify(game.requestedBets);
-        if (String(prior.userId) !== req.auth.sub || prior.gameId !== "fruit-luck" || !sameBets) {
-          throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
+        if (String(prior.userId) !== userId || prior.gameId !== "fruit-luck" ||
+            prior.requestHash !== requestHash || Number(prior.outcome && prior.outcome.round) !== roundNumber) {
+          throw Object.assign(new Error("تم استخدام رهان مختلف لهذه الجولة"), { status: 409 });
         }
-        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        const current = await User.findById(userId).session(session).select("coins");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { roundId: prior.roundId, coins: current.coins, bet: prior.bet,
           payout: prior.payout, outcome: prior.outcome, repeated: true };
         return;
       }
 
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      const game = fruitLuck.play(bets, roundNumber, Date.now());
+      const user = await User.findOne({ _id: userId, status: "active" }).session(session).select("coins");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
-      if (user.coins < game.totalBet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
+      if (user.coins < game.totalBet) {
+        throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
+      }
 
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
         from: user._id, amount: game.totalBet, type: "game_bet",
-        description: "رهان فواكه الحظ", idempotencyKey: key + "_bet"
+        description: "رهان وليمة الحظ", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
         user.coins += game.payout;
         await WalletTransaction.create([{
           to: user._id, amount: game.payout, type: "game_reward",
-          description: "مكسب فواكه الحظ", idempotencyKey: key + "_win"
+          description: "مكسب وليمة الحظ", idempotencyKey: key + "_win"
         }], { session });
       }
       await user.save({ session });
       await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
 
       const roundId = crypto.randomUUID();
-      const outcome = { ...game };
+      const outcome = { ...game.outcome, round: roundNumber, requestedBets: game.requestedBets };
       const [round] = await GameRound.create([{
         userId: user._id, gameId: "fruit-luck", roundId, idempotencyKey: key, requestHash,
         bet: game.totalBet, payout: game.payout,
         status: game.payout > 0 ? "settled" : "lost", outcome, settledAt: new Date()
       }], { session });
       result = { roundId: round.roundId, coins: user.coins, bet: game.totalBet,
-        payout: game.payout, outcome, repeated: false };
+        payout: game.payout, outcome: round.outcome, repeated: false };
     });
     return res.json({ ok: true, gameId: "fruit-luck", ...result });
   } catch (error) {
     if (error && error.code === 11000) {
       try {
-        const replay = await recoverDuplicateRound(key, req.auth.sub, "fruit-luck", requestHash);
-        if (replay) return res.json({ ok: true, gameId: fruit-luck, ...replay });
-        return res.status(409).json({ ok: false, message: "معرّف الجولة مستخدم لطلب مختلف" });
+        const prior = await GameRound.findOne({ idempotencyKey: key }).lean();
+        if (prior && String(prior.userId) === userId && prior.gameId === "fruit-luck" &&
+            prior.requestHash === requestHash) {
+          const user = await User.findById(userId).select("coins").lean();
+          if (user) return res.json({ ok: true, gameId: "fruit-luck", roundId: prior.roundId,
+            coins: user.coins, bet: prior.bet, payout: prior.payout, outcome: prior.outcome, repeated: true });
+        }
+        return res.status(409).json({ ok: false, message: "تم استخدام رهان مختلف لهذه الجولة" });
       } catch (_) {
-        return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة بنفس المعرّف" });
+        return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة" });
       }
     }
     return res.status(error.status || 500).json({
-      ok: false, message: error.status ? error.message : "تعذر تنفيذ الجولة"
+      ok: false, message: error.status ? error.message : "تعذر تنفيذ الجولة",
+      ...(Number.isSafeInteger(error.currentCoins) ? { coins: error.currentCoins } : {})
     });
-  } finally { await session.endSession(); }
+  } finally {
+    await session.endSession();
+  }
 });
-
 
 
 const bigWarrior = require("../game-engines/big-warrior");
