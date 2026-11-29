@@ -1238,6 +1238,12 @@
           }catch(error){console.warn('Announcement sync pending:',error.message)}
         }
         socket.on('owner:announcement',showAnnouncement);
+        socket.on('owner:announcement-deleted',payload=>{
+          const id=String(payload&&payload.id||'');if(!id)return;
+          seenAnnouncementIds.delete(id);
+          try{localStorage.setItem('migo_seen_announcement_ids_v1',JSON.stringify([...seenAnnouncementIds]));}catch(_){}
+          window.dispatchEvent(new CustomEvent('migo:announcement-deleted',{detail:{id}}));
+        });
         socket.on('owner:policy-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:policy-updated',{detail:payload||{}}));if(payload&&payload.kind==='app-update'&&typeof checkMandatoryUpdate==='function')checkMandatoryUpdate();if(payload&&payload.kind==='game-control')window.dispatchEvent(new Event('migo:games-updated'));});
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
