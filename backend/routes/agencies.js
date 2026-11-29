@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const requireAuth = require("../middleware/requireAuth");
 const User = require("../models/User");
 const Agency = require("../models/Agency");
+const AgencyCounter = require("../models/AgencyCounter");
 const AgencyMembership = require("../models/AgencyMembership");
 const AgencyLedger = require("../models/AgencyLedger");
 const AdminAuditLog = require("../models/AdminAuditLog");
@@ -210,7 +211,19 @@ router.post("/owner", async (req, res, next) => {
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
       const manager = await User.findOne({ uid: managerUid, status: "active" }).session(session).select("_id uid");
       if (!manager) throw httpError(404, "مدير الوكالة غير موجود أو موقوف");
-      const code = "MG-" + crypto.randomBytes(5).toString("hex").toUpperCase();
+      const numericCodes = await Agency.find({ agencyCode: /^\\d+$/ }).select("agencyCode").session(session).lean();
+      const existingMax = numericCodes.reduce((max, item) => Math.max(max, Number(item.agencyCode) || 0), 999);
+      await AgencyCounter.updateOne(
+        { _id: "agency-code" },
+        { $max: { seq: existingMax } },
+        { upsert: true, session }
+      );
+      const counter = await AgencyCounter.findOneAndUpdate(
+        { _id: "agency-code" },
+        { $inc: { seq: 1 } },
+        { new: true, session }
+      );
+      const code = String(counter.seq);
       const [agency] = await Agency.create([{
         agencyCode: code, name, type, managerUserId: manager._id,
         monthlyTargetCoins: Math.max(0, Number(req.body.monthlyTargetCoins) || 0),
