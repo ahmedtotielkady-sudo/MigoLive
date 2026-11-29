@@ -172,7 +172,7 @@ function pickInGroup(g,rng){var idx=[];FOODS.forEach(function(f,i){if(f.g===g)id
 var _oc={};function outcomeFor(r){return _oc[r]||(_oc[r]=outcomeCalc(r))}
 function outcomeCalc(r){var g=rngFor(r),b=Math.floor(r/500),br=rngFor(b+7777777),sr=b*500+Math.floor(br()*500),sg=br()<0.5?"v":"m",o=(r===sr)?{type:"group",g:sg}:drawOutcome(g);o.target=o.type==="single"?o.i:pickInGroup(o.g,g);return o}
 function clock(){var ms=Date.now(),r=Math.floor(ms/(CYCLE*1000));return{r:r,o:(ms-r*CYCLE*1000)/1000}}
-function winnersOf(o){return o.type==="single"?[o.i]:FOODS.map(function(f,i){return f.g===o.g?i:-1}).filter(function(i){return i>=0})}
+function winnersOf(o){var group=o.g||o.group;return o.type==="single"?[o.i]:FOODS.map(function(f,i){return f.g===group?i:-1}).filter(function(i){return i>=0})}
 async function settle(r,live){
   if(settling[r])return;settling[r]=true;
   var api=window.parent&&window.parent.migoApi,staked=bets.reduce(function(a,b){return a+b},0);
