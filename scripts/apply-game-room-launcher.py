@@ -67,7 +67,6 @@ js = r"""
   {name:"سلوت 777",url:"slot-777.html"},
   {name:"المحارب الكبير",url:"games/big-warrior.html"},
   {name:"فواكه الحظ",url:"games/fruit-luck.html"},
-  {name:"وليمة الحظ",url:"games/feast-of-fortune.html"},
  ];
  const uniqueGames = [...new Map(games.map(g=>[g.url,g])).values()];
  const cleanText=()=>{
