@@ -158,7 +158,7 @@ js = r"""
     (g.name==="عاصفة المحيط"&&/slot-ocean-storm/.test(raw))||
     (g.name==="سلوت 777"&&/slot-777/.test(raw))||
     (g.name==="المحارب الكبير"&&/big-warrior/.test(raw))||
-    (g.name==="وليمة الحظ"&&/fruit-luck/.test(raw))||
+    (g.name==="فواكه الحظ"&&/fruit-luck/.test(raw))||
     (g.name==="خضار"&&/veggie/.test(raw)))||null;
  }
  function bindGamesEverywhere(){
@@ -229,14 +229,12 @@ html = html.replace(
 )
 
 # Keep the game title consistent in the Games section and inside the room picker.
-html = html.replace("فواكه الحظ", "وليمة الحظ")
 p.write_text(html, encoding="utf-8")
 
 fruit = Path("games/fruit-luck.html")
 if not fruit.is_file():
     raise SystemExit("games/fruit-luck.html is missing")
 fruit_html = fruit.read_text(encoding="utf-8")
-fruit_html = fruit_html.replace("فواكه الحظ", "وليمة الحظ")
 fruit.write_text(fruit_html, encoding="utf-8")
 
 # Slightly compact the warrior game's controls and fighter cards without changing artwork.
