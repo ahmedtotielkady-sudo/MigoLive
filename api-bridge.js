@@ -1122,4 +1122,41 @@
     script.onerror=()=>{window.__migoLiveSyncInstalled=false;};document.head.append(script);
   })();
 
+
+  // Replace the host's agency-join entry with their own agency dashboard.
+  (function installMyAgencyEntry(){
+    if(window.__migoMyAgencyEntryInstalled)return;
+    window.__migoMyAgencyEntryInstalled=true;
+    const panelStyle='position:fixed;inset:0;z-index:2147483002;background:#100827;color:#fff;overflow:auto;padding:22px 16px 40px;font-family:system-ui,sans-serif;direction:rtl';
+    function showAgencyPanel(){
+      if(document.getElementById('migo-my-agency'))return;
+      const root=document.createElement('section');root.id='migo-my-agency';root.style.cssText=panelStyle;
+      root.innerHTML='<div style="max-width:560px;margin:auto"><button id="mya-close" style="float:left;background:#29164b;color:white;border:1px solid #a65cff;border-radius:12px;padding:9px 15px">إغلاق ✕</button><h2 style="color:#f6c34b;margin:8px 0 22px">🏢 وكالتي</h2><div id="mya-content" style="background:#1b1034;border:1px solid #7542bb;border-radius:18px;padding:18px">جاري تحميل بيانات الوكالة...</div></div>';
+      document.body.append(root);root.querySelector('#mya-close').onclick=()=>root.remove();
+      (async()=>{
+        const box=root.querySelector('#mya-content');
+        try{
+          const data=await api('/agencies/mine'),agencies=Array.isArray(data.agencies)?data.agencies:[];
+          if(!agencies.length){box.innerHTML='<div style="text-align:center;padding:22px"><div style="font-size:42px">🏢</div><b>أنت غير مرتبط بوكالة حاليًا</b><p style="color:#c9b8df">عند إنشاء وكالة لك من المالك ستظهر بياناتها هنا تلقائيًا.</p></div>';return}
+          box.innerHTML=agencies.map(item=>{
+            const a=item.agency||{},m=item.membership||{};
+            const esc=v=>String(v==null?'—':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            return '<article style="padding:14px 0;border-bottom:1px solid #49306c"><h3 style="color:#f6c34b;margin:0 0 12px">'+esc(a.name)+'</h3><p>كود الوكالة: <b>'+esc(a.agencyCode)+'</b></p><p>النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</p><p>الحالة: '+esc(a.status)+'</p><p>رصيد الوكالة: '+esc(Number(a.balanceCoins||0).toLocaleString('en-US'))+' عملة</p><p>صلاحيتك: '+(m.type==='manager'?'مدير الوكالة':esc(m.type))+'</p></article>';
+          }).join('');
+        }catch(error){box.textContent='تعذر تحميل الوكالة: '+String(error.message||'خطأ في الاتصال')}
+      })();
+    }
+    function bindEntry(){
+      document.querySelectorAll('button,a,[role="button"]').forEach(el=>{
+        if(el.dataset.migoAgencyEntry==='1')return;
+        const label=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();
+        if(label!=='الانضمام لوكالة'&&label!=='الانضمام لوكالة 🏢')return;
+        el.dataset.migoAgencyEntry='1';el.textContent='وكالتي 🏢';
+        el.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();showAgencyPanel()},true);
+      });
+    }
+    bindEntry();new MutationObserver(bindEntry).observe(document.documentElement,{childList:true,subtree:true});
+    window.addEventListener('migo:member-updated',bindEntry);
+  })();
+
 })();
