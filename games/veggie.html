@@ -184,13 +184,14 @@ async function settle(r,live){
     var o=data.outcome||outcomeFor(r);hist.push(o.type==="group"?o.group:String(o.i));
     if(Number(betRound)===Number(r)){bets=[0,0,0,0,0,0,0,0];betRound=0}
     if(lastStaked>0)toast((live?"":"جولة انتهت أثناء غيابك: ")+(win>0?"ربحت "+win+" عملة":"لم تفز"));
+    settledRound=Math.max(settledRound,Number(r));
     render();
   }catch(e){settling[r]=false;toast(e.message||"تعذر استلام نتيجة الجولة")}
 }
 function sync(){
   var c=clock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME;
   for(var k=settledRound+1;k<=r;k++){
-    if(k<r||o>=SB){if(k>=r-9||k===betRound)settle(k,k===r);settledRound=k}else break;
+    if(k<r||o>=SB){if(k<r-9&&k!==betRound){settledRound=Math.max(settledRound,k);continue}settle(k,k===r)}else break;
   }
   var out=outcomeFor(r),key;
   if(o<BET_TIME){
@@ -241,7 +242,7 @@ build();render();
   }
   refreshSharedRound();setInterval(refreshSharedRound,2000);
 })();
-(function(){var c=clock();settledRound=c.o>=BET_TIME+SPIN_TIME?c.r:c.r-1;sync();loop()})();
+(function(){var c=clock();settledRound=c.r-1;sync();loop()})();
 })();
 </script>
 </body>
