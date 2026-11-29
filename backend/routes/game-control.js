@@ -3,6 +3,7 @@ const express = require("express");
 const User = require("../models/User");
 const AppGamePolicy = require("../models/AppGamePolicy");
 const requireAuth = require("../middleware/requireAuth");
+const AdminAuditLog = require("../models/AdminAuditLog");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -53,6 +54,7 @@ router.put("/:gameId", ownerOnly, async (req, res, next) => {
     const policy = await AppGamePolicy.findOneAndUpdate(
       { _id: "global" }, { $set: update }, { new: true, upsert: true, setDefaultsOnInsert: true }
     ).lean();
+    await AdminAuditLog.create({ actorUserId: req.auth.sub, action: "game.policy_updated", targetType: "game", targetId: game.id, reason: req.body.enabled ? "تفعيل اللعبة" : "إيقاف اللعبة", metadata: { enabled: req.body.enabled } });
     const value = policy.games instanceof Map ? policy.games.get(game.id) : policy.games[game.id];
     const updatedGame = { ...game, enabled: !(value && value.enabled === false) };
     const io = req.app.get("io");
