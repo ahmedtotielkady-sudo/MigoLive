@@ -599,6 +599,139 @@
     });
   };
 
+
+  // MigoLive concert-room visual theme (v944). Presentation only:
+  // room membership, seat leases, microphone permissions and audio transport stay unchanged.
+  function installConcertRoomTheme() {
+    if (document.getElementById("migo-concert-room-theme-v944")) return;
+    const style = document.createElement("style");
+    style.id = "migo-concert-room-theme-v944";
+    style.textContent = `
+      body.inroom, #room-float:not(.minimized) #room-float-panel {
+        background:#08070b!important;color:#fff!important;
+      }
+      #room-float:not(.minimized) #room-float-panel {
+        position:relative!important;isolation:isolate!important;overflow:hidden!important;
+        background:
+          radial-gradient(ellipse at 50% 24%,rgba(255,191,32,.25),transparent 32%),
+          radial-gradient(ellipse at 10% 48%,rgba(158,28,255,.30),transparent 27%),
+          radial-gradient(ellipse at 88% 52%,rgba(36,112,255,.26),transparent 29%),
+          linear-gradient(180deg,#08080a 0%,#15101a 48%,#08070b 100%)!important;
+        color:#fff!important;
+      }
+      #room-float:not(.minimized) #room-float-panel:before {
+        content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+        background:
+          radial-gradient(ellipse at 50% 88%,rgba(255,255,255,.10),transparent 26%),
+          radial-gradient(ellipse at 18% 34%,rgba(255,210,54,.28),transparent 3%),
+          radial-gradient(ellipse at 82% 32%,rgba(113,48,255,.38),transparent 4%),
+          linear-gradient(112deg,transparent 0 17%,rgba(255,218,69,.12) 18%,transparent 23% 100%),
+          linear-gradient(72deg,transparent 0 74%,rgba(129,63,255,.14) 78%,transparent 83% 100%),
+          linear-gradient(180deg,transparent 0 72%,rgba(0,0,0,.35) 100%);
+        filter:saturate(1.2);
+      }
+      #room-float-panel .mygo-room-top {
+        min-height:48px!important;height:auto!important;padding:5px 7px!important;
+        border:0!important;border-radius:0!important;background:rgba(0,0,0,.55)!important;
+        box-shadow:none!important;backdrop-filter:blur(8px)!important;
+      }
+      #room-float-panel .room-close,#room-float-panel .room-top-action {
+        width:36px!important;height:36px!important;flex-basis:36px!important;
+        border:0!important;border-radius:50%!important;background:rgba(255,255,255,.13)!important;
+        color:#fff!important;font-size:20px!important;
+      }
+      #room-float-panel .room-title-card {
+        max-width:53%!important;border:0!important;border-radius:12px!important;
+        background:linear-gradient(100deg,rgba(35,35,35,.92),rgba(80,69,42,.78))!important;
+        box-shadow:none!important;color:#fff!important;
+      }
+      #room-float-panel .room-vip-badge {
+        background:linear-gradient(135deg,#f5c83e,#a76b12)!important;
+        color:#241400!important;border:1px solid #ffe58a!important;font-weight:900!important;
+      }
+      #room-float-panel .mygo-room-stage {
+        min-height:145px!important;height:145px!important;margin:4px 0 10px!important;
+        border:0!important;border-radius:0!important;background:transparent!important;
+        box-shadow:none!important;
+      }
+      #room-float-panel .mygo-room-host {color:#fff!important;text-shadow:0 2px 8px #000!important}
+      #room-float-panel .mygo-room-host .host-avatar,
+      #room-float-panel .mygo-room-stage .av {
+        border:3px solid #f4d05e!important;
+        box-shadow:0 0 0 4px rgba(255,204,72,.18),0 0 25px rgba(255,194,45,.7)!important;
+      }
+      #room-float-panel .host-crown {filter:drop-shadow(0 2px 5px #ffbf32)!important}
+      #room-float-panel .room-treasure {filter:drop-shadow(0 4px 10px #000)!important}
+      #room-float-panel .rbg {
+        margin:0!important;padding:8px 4px 12px!important;border:0!important;
+        border-radius:0!important;background:rgba(0,0,0,.16)!important;box-shadow:none!important;
+      }
+      #room-float-panel .seats,#room-float-panel .seats.many {
+        display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        gap:14px 3px!important;width:100%!important;max-height:42dvh!important;
+        overflow-y:auto!important;overflow-x:hidden!important;padding:8px 2px 12px!important;
+        align-content:start!important;
+      }
+      #room-float-panel .seats .seat {
+        min-width:0!important;width:100%!important;display:flex!important;
+        flex-direction:column!important;align-items:center!important;gap:4px!important;
+        color:#fff!important;text-shadow:0 2px 5px #000!important;font-size:10px!important;
+      }
+      #room-float-panel .seats .seat .av {
+        width:clamp(38px,11vw,58px)!important;height:clamp(38px,11vw,58px)!important;
+        border:2px solid #72d8ed!important;border-radius:50%!important;
+        background:linear-gradient(145deg,#45434b,#16141b)!important;
+        box-shadow:0 0 0 4px rgba(78,208,238,.15),0 5px 15px #000b!important;
+      }
+      #room-float-panel .seats .seat.on .av,
+      #room-float-panel .seats .seat.talk .av {
+        border-color:#ffce55!important;
+        box-shadow:0 0 0 4px rgba(255,207,82,.2),0 0 20px rgba(255,199,62,.75)!important;
+      }
+      #room-float-panel .seats .seat .av img {width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+      #room-float-panel #ch {
+        min-height:100px!important;max-height:28dvh!important;padding:10px!important;
+        border:0!important;border-radius:0!important;background:rgba(0,0,0,.28)!important;color:#fff!important;
+      }
+      #room-float-panel #ch .bb {
+        border:2px solid rgba(255,87,190,.9)!important;border-radius:18px!important;
+        background:linear-gradient(135deg,rgba(28,12,23,.88),rgba(18,10,20,.78))!important;
+        box-shadow:0 0 10px rgba(255,65,190,.28),inset 0 0 12px rgba(255,255,255,.05)!important;
+        color:#fff!important;
+      }
+      #room-float-panel .room-compose {
+        position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+        width:100%!important;max-width:none!important;transform:none!important;
+        padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;
+        background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.96))!important;
+        border:0!important;backdrop-filter:blur(12px)!important;z-index:999!important;
+      }
+      #room-float-panel .room-compose .row {gap:6px!important;align-items:center!important}
+      #room-float-panel .room-compose button {
+        width:42px!important;min-width:42px!important;flex:0 0 42px!important;height:42px!important;
+        border:1px solid rgba(255,255,255,.18)!important;border-radius:50%!important;
+        background:rgba(255,255,255,.18)!important;color:#fff!important;
+        box-shadow:0 3px 10px #0008!important;
+      }
+      #room-float-panel .room-compose #mi {
+        min-width:0!important;flex:1 1 auto!important;width:auto!important;
+        border:1px solid #d8a94b!important;border-radius:24px!important;
+        background:rgba(18,14,24,.94)!important;color:#fff!important;
+      }
+      #room-float-panel .room-compose #mi::placeholder {color:#ddd!important}
+      @media(max-width:370px) {
+        #room-float-panel .seats,#room-float-panel .seats.many {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+        #room-float-panel .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
+      }
+    `;
+    document.head.appendChild(style);
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installConcertRoomTheme, { once:true });
+  } else {
+    installConcertRoomTheme();
+  }
+
   wrapRoomList();
   window.migoVoiceRoom = {
     connect: connectVoiceRoom,
