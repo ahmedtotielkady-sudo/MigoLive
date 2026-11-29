@@ -37,8 +37,8 @@ router.post("/", async (req, res, next) => {
     const password = String(req.body.password || "");
     const requestedCapacity = Number(req.body.capacity);
     const capacity = Number.isInteger(requestedCapacity)
-      ? Math.min(24, Math.max(2, requestedCapacity))
-      : 24;
+      ? Math.min(25, Math.max(2, requestedCapacity))
+      : 25;
     if (name.length < 2 || name.length > 50) {
       return res.status(400).json({ ok: false, message: "اسم الغرفة يجب أن يكون من حرفين إلى 50 حرفاً" });
     }
