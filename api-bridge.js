@@ -1081,6 +1081,43 @@
     }
   });
 
+  // One server-backed interface for owner controls. All writes go to the API;
+  // local storage is never treated as the authoritative owner configuration.
+  window.MigoOwnerAPI = Object.freeze({
+    getSettings: async () => {
+      const data = await api('/app-settings/owner');
+      applySharedSettings(data, 'owner-load');
+      return data;
+    },
+    saveSettings: async settings => {
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw new Error('إعدادات غير صالحة');
+      const data = await api('/app-settings/owner', { method: 'PUT', body: JSON.stringify({ settings }) });
+      applySharedSettings(data, 'owner-save');
+      return data;
+    },
+    getGames: async () => (await api('/game-control/policy')).games || [],
+    setGameEnabled: async (gameId, enabled) => {
+      if (typeof enabled !== 'boolean') throw new Error('حالة اللعبة غير صحيحة');
+      return api('/game-control/' + encodeURIComponent(gameId), { method: 'PUT', body: JSON.stringify({ enabled }) });
+    },
+    getUpdatePolicy: async () => api('/app-update/status'),
+    saveUpdatePolicy: async policy => api('/app-update/policy', { method: 'PUT', body: JSON.stringify(policy || {}) }),
+    getAppVersions: async () => api('/app-update/versions'),
+    saveBlockedVersions: async blockedVersions => api('/app-update/versions', { method: 'PUT', body: JSON.stringify({ blockedVersions }) }),
+    getAuditLog: async (filters = {}) => {
+      const query = new URLSearchParams();
+      Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && value !== null && String(value) !== '') query.set(key, String(value)); });
+      return api('/admin/audit?' + query.toString());
+    },
+    refresh: async () => {
+      const [settings, games, update] = await Promise.all([
+        api('/app-settings/owner'), api('/game-control/policy'), api('/app-update/status')
+      ]);
+      applySharedSettings(settings, 'owner-refresh');
+      return { settings, games: games.games || [], update: update.policy || {} };
+    }
+  });
+
   // Authenticated live updates from the API. Reconnects re-read canonical data.
   (function installOwnerLiveSync(){
     if(window.__migoLiveSyncInstalled)return;window.__migoLiveSyncInstalled=true;
