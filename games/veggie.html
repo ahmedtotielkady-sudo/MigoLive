@@ -275,11 +275,11 @@ build();render();
       render();
     }catch(_){}
   }
-  refreshSharedRound();setInterval(refreshSharedRound,900);
+  refreshSharedRound();setInterval(refreshSharedRound,5000);
   // Keep this game display bound to the same authenticated account wallet as the rest of MigoLive.
   var walletApi=window.parent&&window.parent.migoApi;
   if(typeof walletApi==="function")syncAuthoritativeWallet(walletApi).catch(function(){});
-  setInterval(function(){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")syncAuthoritativeWallet(api).catch(function(){});},2000);
+  setInterval(function(){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")syncAuthoritativeWallet(api).catch(function(){});},5000);
 })();
 (function(){var c=clock();settledRound=c.r-1;sync();loop()})();
 })();
