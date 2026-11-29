@@ -66,7 +66,7 @@ js = r"""
   {name:"عاصفة المحيط",url:"slot-ocean-storm.html"},
   {name:"سلوت 777",url:"slot-777.html"},
   {name:"المحارب الكبير",url:"games/big-warrior.html"},
-  {name:"فواكه الحظ",url:"games/fruit-luck.html"},
+  {name:"وليمة الحظ",url:"games/fruit-luck.html"},
  ];
  const uniqueGames = [...new Map(games.map(g=>[g.url,g])).values()];
  const cleanText=()=>{
@@ -84,7 +84,7 @@ js = r"""
    picker=document.createElement("div");picker.id="migo-game-picker";picker.hidden=true;
    picker.innerHTML='<div class="migo-picker-card"><div class="migo-picker-title">الألعاب</div><div class="migo-picker-grid"></div><button class="migo-picker-close" type="button">إغلاق</button></div>';
    const grid=picker.querySelector(".migo-picker-grid");
-   const visuals={"عجلة الحيوانات":["🐯","اختر حيوانك"],"عاصفة المحيط":["🌊","سلوت 5×6"],"سلوت 777":["🎰","سلوت 3×5"],"المحارب الكبير":["🦁","الأسد ضد النمر · رصيد المحفظة"],"فواكه الحظ":["🍉","عجلة الفواكه · رصيد المحفظة"]};
+   const visuals={"عجلة الحيوانات":["🐯","اختر حيوانك"],"عاصفة المحيط":["🌊","سلوت 5×6"],"سلوت 777":["🎰","سلوت 3×5"],"المحارب الكبير":["🦁","الأسد ضد النمر · رصيد المحفظة"],"وليمة الحظ":["🍉","عجلة الفواكه · رصيد المحفظة"]};
    uniqueGames.forEach(g=>{const v=visuals[g.name]||["🎮",""];const b=document.createElement("button");b.type="button";b.className="migo-game-card";b.innerHTML='<span class="migo-game-icon">'+v[0]+'</span><span class="migo-game-name"></span><span class="migo-game-desc"></span>';b.querySelector(".migo-game-name").textContent=g.name;b.querySelector(".migo-game-desc").textContent=v[1];b.addEventListener("click",()=>openGame(g));grid.appendChild(b)});
    picker.querySelector(".migo-picker-close").onclick=()=>picker.hidden=true;
    document.body.appendChild(picker);
@@ -97,8 +97,21 @@ js = r"""
   }
  }
  function openPicker(){ensureUI();picker.hidden=false}
- function openGame(g,source="room"){
+ let gameLaunchBusy=false;
+ async function openGame(g,source="room"){
+  if(gameLaunchBusy)return;
+  gameLaunchBusy=true;
   ensureUI();picker.hidden=true;
+  try{
+   if(!window.MigoWallet||typeof window.MigoWallet.refresh!=="function")throw new Error("خدمة المحفظة غير جاهزة");
+   await window.MigoWallet.refresh();
+  }catch(error){
+   gameLaunchBusy=false;
+   const message=error&&error.message?error.message:"تعذر تحديث رصيد المحفظة";
+   if(typeof window.toast==="function")window.toast("لا يمكن فتح اللعبة قبل تأكيد الرصيد من الخادم: "+message);
+   else alert("لا يمكن فتح اللعبة قبل تأكيد الرصيد من الخادم");
+   return;
+  }
   const frame=overlay.querySelector("iframe");
   frame.onload=()=>{
    try{
@@ -114,6 +127,7 @@ js = r"""
   // The game overlay has no floating exit control.
   overlay.hidden=false;document.body.classList.add("migo-game-open");
   try{history.pushState({migoGame:true,source},"","#migo-game")}catch(_){}
+  gameLaunchBusy=false;
  }
  function closeGame(fromHistory=false){
   if(!overlay||overlay.hidden)return;
@@ -158,7 +172,7 @@ js = r"""
     (g.name==="عاصفة المحيط"&&/slot-ocean-storm/.test(raw))||
     (g.name==="سلوت 777"&&/slot-777/.test(raw))||
     (g.name==="المحارب الكبير"&&/big-warrior/.test(raw))||
-    (g.name==="فواكه الحظ"&&/fruit-luck/.test(raw))||
+    (g.name==="وليمة الحظ"&&/fruit-luck/.test(raw))||
     (g.name==="خضار"&&/veggie/.test(raw)))||null;
  }
  function bindGamesEverywhere(){
