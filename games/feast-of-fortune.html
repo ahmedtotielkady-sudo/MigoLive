@@ -109,7 +109,7 @@ async function settleCurrent(){
  settleBusy=true;const thisRound=round,placed=bets.slice();
  try{
   const data=await migoGameCall("feast-of-fortune","spin",{round:thisRound,bets:placed});
-  if(!data||!data.outcome||!data.outcome.result||!Number.isFinite(Number(data.coins)))throw new Error("بيانات النتيجة غير مكتملة");
+  if(!data||!data.outcome||!data.outcome.type||!Number.isFinite(Number(data.coins)))throw new Error("بيانات النتيجة غير مكتملة");
   coins=Math.max(0,Number(data.coins));lastInfo={...data.outcome,bet:Number(data.bet)||0,payout:Number(data.payout)||0};
   settledRound=thisRound;bets=Array(8).fill(0);today+=lastInfo.payout-lastInfo.bet;
   render();if(phase==="result")showOutcome(lastInfo);
@@ -125,7 +125,7 @@ async function syncState(){
   if(data.round!==round){round=Number(data.round);if(settledRound!==round){bets=Array(8).fill(0);lastInfo=null;settledRound=-1}lastPhase="";}
   hist=Array.isArray(data.history)?data.history.slice(0,8):hist;
   $("hist").textContent=hist.map(k=>k==="v"?"🥗":k==="m"?"🍕":FOODS[Number(k)]?.e||"•").join(" ");
-  if(data.outcome&&settledRound!==round){if(total()===0)lastInfo=data.outcome;else if(Number(data.elapsedMs)>=25000&&!settleBusy){bets=Array(8).fill(0);lastInfo=data.outcome;toast("انتهت مهلة اعتماد الرهان ولم يتم خصم العملات");}}
+  if(data.outcome&&settledRound!==round){if(total()===0)lastInfo=data.outcome;else if(Number(data.elapsedMs)>=28000&&!settleBusy){bets=Array(8).fill(0);lastInfo=data.outcome;toast("انتهت مهلة اعتماد الرهان ولم يتم خصم العملات");}}
   render();
  }catch(e){if(!stateBusy)toast("تعذر الاتصال بالخادم");}
  finally{stateBusy=false}
@@ -145,6 +145,7 @@ function tick(){
   $("status").textContent="جارٍ اعتماد الرهانات على الخادم";
   if(total()>0&&settledRound!==round)settleCurrent();
  }else if(next==="result"){
+  if(total()>0&&settledRound!==round)settleCurrent();
   $("cd").textContent="✨";$("lb").textContent="النتيجة";
   $("status").textContent="تم إعلان نتيجة الجولة";
   if(lastInfo)showOutcome(lastInfo);else $("lb").textContent="جارٍ تحميل النتيجة المؤكدة...";
