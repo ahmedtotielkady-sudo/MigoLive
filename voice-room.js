@@ -283,14 +283,18 @@
           if (!response || !response.ok) return;
           syncSeats(response.seats || []);
           room.online = [];
+          // Treat null as an authoritative cleared host value after reconnect.
+          room.host = response.hostUid ? localKeyForUid(response.hostUid, "مضيف الغرفة") : null;
           const currentOnline = Array.isArray(response.online) ? response.online : (response.peers || []);
           for (const peer of currentOnline) {
             const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
             if (peer.isOwner === true) room.owner = key;
+            if (peer.isHost === true) room.host = key;
             if (!room.online.includes(key)) room.online.push(key);
           }
           const selfKey = localKeyForUid(response.uid, "", response.isOwner);
           if (response.isOwner === true) room.owner = selfKey;
+          if (response.isHost === true) room.host = selfKey;
           if (response.isHost === true) room.host = selfKey;
           if (response.hostUid) room.host = localKeyForUid(response.hostUid, "مضيف الغرفة");
           if (!room.online.includes(selfKey)) room.online.push(selfKey);
