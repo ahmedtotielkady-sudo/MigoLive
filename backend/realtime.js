@@ -186,6 +186,7 @@ async function seatSnapshot(room) {
 
   io.on("connection", socket => {
     socket.join("user:" + String(socket.auth.sub));
+    socket.join("game:veggie");
     socket.on("room:heartbeat", async (_payload = {}, ack = () => {}) => {
       try {
         const roomCode = socket.data.roomCode;
