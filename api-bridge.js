@@ -861,11 +861,49 @@
     }).catch(error => alert(error.message || 'تعذر إرسال الرسالة العامة'));
   }
 
+  function openAgencyManagement() {
+    if (document.getElementById('migo-agency-admin')) return;
+    const root=document.createElement('section');root.id='migo-agency-admin';root.dir='rtl';
+    root.style.cssText='position:fixed;inset:0;z-index:2147483001;background:#100827;color:#fff;overflow:auto;padding:18px 14px 36px;font-family:system-ui,sans-serif';
+    root.innerHTML='<style>#migo-agency-admin *{box-sizing:border-box}#migo-agency-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-agency-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-agency-admin button{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:10px;font-weight:700}#migo-agency-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-agency-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.9}#migo-agency-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}</style><header class="h"><b class="t">إدارة الوكالات</b><div style="display:flex;gap:7px"><button id="ag-refresh">تحديث</button><button id="ag-close">إغلاق ✕</button></div></header><div id="ag-stats">جارٍ تحميل الوكالات…</div><div id="ag-list"></div>';
+    document.body.append(root);
+    const list=root.querySelector('#ag-list'),stats=root.querySelector('#ag-stats');
+    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const labels={pending:'قيد المراجعة',active:'نشطة',suspended:'موقوفة',closed:'مغلقة'};
+    async function load(){
+      stats.textContent='جارٍ تحميل الوكالات…';list.innerHTML='';
+      try{
+        const data=await api('/agencies/owner');
+        const agencies=Array.isArray(data.agencies)?data.agencies:[];
+        stats.textContent='إجمالي الوكالات: '+agencies.length;
+        if(!agencies.length){list.textContent='لا توجد وكالات مسجلة حتى الآن.';return}
+        agencies.forEach(a=>{
+          const card=document.createElement('article');card.className='card';
+          const counts=a.counts||{};
+          card.innerHTML='<b>'+esc(a.name)+'</b><div class="meta">الكود: '+esc(a.agencyCode)+'<br>النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'<br>الحالة: '+esc(labels[a.status]||a.status)+'<br>معرّف المدير: '+esc(a.managerUserId)+'<br>الأعضاء: '+Number(counts.members||0)+' · المضيفون: '+Number(counts.hosts||0)+' · الموزعون: '+Number(counts.distributors||0)+'</div>';
+          const actions=document.createElement('div');actions.className='actions';
+          const change=document.createElement('button');change.textContent='تغيير الحالة';
+          change.onclick=async()=>{
+            const next=prompt('اكتب الحالة الجديدة: active أو suspended أو closed أو pending',a.status);
+            if(next===null)return;
+            if(!['active','suspended','closed','pending'].includes(next.trim())){alert('الحالة غير صحيحة');return}
+            try{await api('/agencies/owner/'+encodeURIComponent(a.id),{method:'PATCH',body:JSON.stringify({status:next.trim()})});await load()}
+            catch(error){alert(error.message||'تعذر تحديث الوكالة')}
+          };
+          actions.append(change);card.append(actions);list.append(card);
+        });
+      }catch(error){stats.textContent=error.message||'تعذر تحميل الوكالات'}
+    }
+    root.querySelector('#ag-close').onclick=()=>root.remove();
+    root.querySelector('#ag-refresh').onclick=load;
+    load();
+  }
+
   function openMemberManagement() {
     if (document.getElementById('migo-member-admin')) return;
     const root=document.createElement('section'); root.id='migo-member-admin'; root.dir='rtl';
     root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#100827;color:#fff;overflow:auto;padding:18px 14px 36px;font-family:system-ui,sans-serif';
-    root.innerHTML='<style>#migo-member-admin *{box-sizing:border-box}#migo-member-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-member-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-member-admin button,#migo-member-admin input,#migo-member-admin select{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:11px;font-weight:700}#migo-member-admin input{width:100%;background:#1c1038;margin-bottom:9px}#migo-member-admin .filters{display:grid;grid-template-columns:1fr 120px;gap:8px}#migo-member-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-member-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.8}#migo-member-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}#migo-member-admin .bad{background:#5b1736}#migo-member-admin .good{background:#174b3d}#migo-member-admin .stats{color:#d8c8f5;font-size:13px;margin:8px 0}</style><header class="h"><b class="t">إدارة الأعضاء</b><div style="display:flex;gap:7px"><button id="ma-broadcast">رسالة عامة</button><button id="ma-close">إغلاق ✕</button></div></header><div class="filters"><input id="ma-q" placeholder="ابحث بالاسم أو رقم ID"><select id="ma-status"><option value="">كل الأعضاء</option><option value="active">النشطون</option><option value="banned">المحظورون</option></select></div><div class="stats" id="ma-stats">جارٍ التحميل…</div><div id="ma-list"></div><button id="ma-more" style="width:100%;display:none">عرض المزيد</button>';
+    root.innerHTML='<style>#migo-member-admin *{box-sizing:border-box}#migo-member-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-member-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-member-admin button,#migo-member-admin input,#migo-member-admin select{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:11px;font-weight:700}#migo-member-admin input{width:100%;background:#1c1038;margin-bottom:9px}#migo-member-admin .filters{display:grid;grid-template-columns:1fr 120px;gap:8px}#migo-member-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-member-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.8}#migo-member-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}#migo-member-admin .bad{background:#5b1736}#migo-member-admin .good{background:#174b3d}#migo-member-admin .stats{color:#d8c8f5;font-size:13px;margin:8px 0}</style><header class="h"><b class="t">إدارة الأعضاء</b><div style="display:flex;gap:7px"><button id="ma-agencies">الوكالات</button><button id="ma-broadcast">رسالة عامة</button><button id="ma-close">إغلاق ✕</button></div></header><div class="filters"><input id="ma-q" placeholder="ابحث بالاسم أو رقم ID"><select id="ma-status"><option value="">كل الأعضاء</option><option value="active">النشطون</option><option value="banned">المحظورون</option></select></div><div class="stats" id="ma-stats">جارٍ التحميل…</div><div id="ma-list"></div><button id="ma-more" style="width:100%;display:none">عرض المزيد</button>';
     document.body.append(root);
     const list=root.querySelector('#ma-list'),stats=root.querySelector('#ma-stats'),more=root.querySelector('#ma-more');
     let page=1,total=0,busy=false,q='';
@@ -879,10 +917,10 @@
               const raw=prompt('عدد العملات المراد إضافتها للمستخدم '+u.uid+':');
               if(raw===null)return;
               const amount=Number(String(raw).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g,'').trim());
-              if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000){alert('اكتب عدد عملات صحيحًا');return}
+              if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000){alert('اكتب عدد عملات موجبًا وصحيحًا');return}
               const bytes=new Uint8Array(20);if(!window.crypto||!window.crypto.getRandomValues){alert('تعذر تأمين العملية');return}window.crypto.getRandomValues(bytes);
               const key='owner-credit-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-              try{const result=await api('/wallet/admin/adjust',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({targetUid:Number(u.uid),amount,description:'شحن من لوحة المالك'})});alert('تم الشحن. الرصيد الحالي: '+fmt(result.coins));load(true)}catch(e){alert(e.message||'تعذر شحن العملات')}
+              try{const result=await api('/wallet/admin/credit',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({targetUid:Number(u.uid),amount,description:'شحن من لوحة المالك'})});alert('تم الشحن. الرصيد الحالي: '+fmt(result.coins));load(true)}catch(e){alert(e.message||'تعذر شحن العملات')}
             });
             add('إنشاء وكالة',async()=>{
               const type=prompt('نوع الوكالة: اكتب recharge لوكالة شحن أو host لوكالة مضيفين','recharge');
@@ -901,7 +939,7 @@
           list.append(c)});
         stats.textContent='إجمالي الأعضاء: '+fmt(total)+' · المعروض: '+fmt(list.children.length);more.style.display=list.children.length<total?'block':'none';page++;
       }catch(e){stats.textContent=e.message||'تعذر تحميل الأعضاء';if(!list.children.length)list.textContent='تأكد من تسجيل الدخول بحساب المالك ونشر تحديث إدارة الأعضاء.';more.style.display='none'}finally{busy=false;more.disabled=false}}
-    root.querySelector('#ma-close').onclick=()=>root.remove();root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
+    root.querySelector('#ma-close').onclick=()=>root.remove();root.querySelector('#ma-agencies').onclick=openAgencyManagement;root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
     let timer;root.querySelector('#ma-q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{q=e.target.value.trim();load(true)},300)};load(true);
   }
   document.addEventListener('click',event=>{if(event.target.closest('#migo-member-admin'))return;let n=event.target;for(let i=0;n&&i<7;i++,n=n.parentElement){const t=String(n.innerText||n.textContent||'').replace(/[›❯>]/g,'').trim();if(t==='الأعضاء'||(t.startsWith('الأعضاء')&&t.length<45)){event.preventDefault();event.stopImmediatePropagation();openMemberManagement();return}}},true);
