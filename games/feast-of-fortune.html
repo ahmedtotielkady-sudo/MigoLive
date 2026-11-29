@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#3c087a">
+<title>وليمة الحظ 🍽️</title>
+<style>
+:root{--gold:#ffd21f;--pink:#ff3fb4;--purple:#5c4fe0;--deep:#22034c;--green:#27d3b0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:radial-gradient(ellipse at 50% 35%,#7a20bb 0,#4b0f8f 55%,#1a0b46 100%);color:#fff;font-family:Cairo,Tajawal,"Segoe UI",Tahoma,sans-serif}
+.app{width:min(100%,520px);height:100dvh;margin:auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:center;gap:8px}
+.ib{width:38px;height:38px;border:1px solid #ffd21f;border-radius:12px;background:#2a0b5e;color:#fff;font-size:19px;font-weight:900}
+h1{font-size:19px;margin:0;flex:1;text-align:center;color:#f5e7ff}
+.balance{background:linear-gradient(110deg,#ffe36c,#ffbd16);color:#4a2c00;border-radius:20px;padding:6px 12px;font-size:17px;font-weight:900;white-space:nowrap}
+.summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.today{font-size:13px;color:#ffe77a}.today b{display:block;font-size:20px}
+.phase{font-size:12px;color:#eadbff;text-align:center}
+.board{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:9px;padding:8px;border:1px solid #c79bff66;border-radius:22px;background:linear-gradient(145deg,#28034bbd,#54129bba);box-shadow:inset 0 0 28px #15002d88,0 8px 25px #16002d55}
+.groupbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.group{border:1px solid #ffd21f88;border-radius:13px;padding:6px 8px;text-align:center;background:#22034c99;font-weight:800;font-size:13px}
+.group.active{background:#ffe16b;color:#4a2c00;box-shadow:0 0 18px #ffd21f}
+.foods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.food{position:relative;min-width:0;min-height:94px;border:1px solid #d4b4ff;border-radius:15px;background:linear-gradient(155deg,#fff,#d8c6f3);color:#32135c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:5px;box-shadow:0 4px 0 #32105c;transition:transform .12s,box-shadow .12s}
+.food .emoji{font-size:clamp(28px,8vw,40px);line-height:1.15}
+.food .mult{font-size:12px;font-weight:900;color:#5d287c}
+.food .bet{position:absolute;top:4px;right:4px;background:#ffd21f;color:#4a2c00;border-radius:10px;padding:1px 5px;font-size:10px;font-weight:900}
+.food.selected{outline:2px solid var(--pink);transform:translateY(-2px)}
+.food.dim{opacity:.4}
+.food.win{outline:3px solid var(--gold);box-shadow:0 0 0 3px #ffd21f55,0 0 24px #ffd21f;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.05)}}
+.center{padding:7px 8px;border-radius:14px;background:#14002ebd;text-align:center}
+.cd{font-size:32px;font-weight:1000;line-height:1.1;color:var(--gold);text-shadow:0 2px 7px #000}
+.lb{font-size:12px;font-weight:800;color:#fff}
+.resbox{display:none;text-align:center;border:1px solid var(--gold);border-radius:12px;background:#000b;padding:7px;font-size:13px;font-weight:800}
+.resbox.show{display:block}.resbox b{color:var(--gold)}
+.chips-panel{border-radius:16px;background:#5c4fe0;padding:9px 8px;box-shadow:0 5px 0 #3a2fa8}
+.hint{text-align:center;font-size:12px;margin-bottom:7px}
+.chips{display:flex;justify-content:center;gap:6px}
+.chip{flex:1;max-width:84px;min-height:42px;border:0;border-radius:10px;background:#f1f1f1;color:#222;font-weight:900;font-size:14px}
+.chip.sel{background:linear-gradient(#ff8a3d,#e8512a);color:#fff;transform:translateY(-2px);box-shadow:0 3px 0 #9b2d12}
+.hist{display:flex;align-items:center;gap:8px;background:#3b2fa8aa;border-radius:13px;padding:6px 10px;font-size:13px;overflow:hidden;white-space:nowrap}
+.hist .l{color:var(--gold);font-weight:900}.hist-items{display:flex;gap:7px;font-size:20px}
+.note{text-align:center;font-size:10px;opacity:.7}
+.toast{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:#000d;color:#fff;padding:9px 15px;border-radius:18px;font-weight:800;opacity:0;transition:.2s;pointer-events:none;z-index:20;text-align:center;max-width:90%}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:18px;z-index:30}
+.modal.show{display:flex}.modalbox{background:#fff;color:#171020;border-radius:16px;padding:16px;max-width:430px;width:100%;max-height:85vh;overflow:auto;line-height:1.8;font-size:14px}
+.modalbox h2{text-align:center;margin:0 0 8px}.close{float:left;border:0;background:none;font-size:22px}
+@media(max-height:650px){.app{gap:5px;padding-top:4px;padding-bottom:4px}.food{min-height:70px}.food .emoji{font-size:28px}.board{gap:5px;padding:6px}.chips-panel{padding:6px}.chip{min-height:36px}.note{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="top"><button class="ib" id="helpBtn" aria-label="القواعد">؟</button><h1>وليمة الحظ 🍽️</h1><div class="balance">🪙 <span id="coins">...</span></div></div>
+ <div class="summary"><div class="today">حصيلة اليوم<b id="today">0</b></div><div class="phase" id="status">جارٍ الاتصال بالخادم...</div></div>
+ <div class="board">
+  <div class="groupbar"><div class="group" id="plateV">🥗 طبق السلطة · الخضراوات</div><div class="group" id="plateM">🍕 البيتزا · اللحوم</div></div>
+  <div class="foods" id="foods"></div>
+  <div class="center"><div class="cd" id="cd">20</div><div class="lb" id="lb">جارٍ تحميل الجولة</div></div>
+  <div class="resbox" id="resbox"><div>الرهان المجمل: <b id="rbBet">0</b></div><div>المكسب: <b id="rbWin">0</b></div></div>
+ </div>
+ <div class="chips-panel"><div class="hint">اختار قيمة الرهان ثم اضغط على الطعام</div><div class="chips" id="chips"></div></div>
+ <div class="hist"><span class="l">آخر النتائج:</span><span class="hist-items" id="hist"></span></div>
+ <div class="note">لعبة ترفيهية بعملات افتراضية داخل التطبيق فقط.</div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="modalbox"><button class="close" id="closeM">✕</button><h2>قواعد وليمة الحظ</h2><ol><li>حدد قيمة الرهان ثم اختر الطعام.</li><li>يمكنك تكرار الضغط لإضافة أكثر من رهان.</li><li>الخضراوات الأربعة لكل منها مضاعف ×5.</li><li>اللحوم: 🌯 ×10، 🌭 ×15، 🍕 ×25، 🍗 ×45.</li><li>إذا ظهرت السلطة تفوز كل رهانات الخضراوات، وإذا ظهرت البيتزا تفوز كل رهانات اللحوم.</li><li>يُخصم الرهان ويُضاف المكسب من محفظتك عبر الخادم بعد اعتماد الجولة.</li></ol></div></div>
+<script>
+(function(){
+"use strict";
+const FOODS=[{e:"🥕",m:5,g:"v"},{e:"🥑",m:5,g:"v"},{e:"🥬",m:5,g:"v"},{e:"🍅",m:5,g:"v"},{e:"🌯",m:10,g:"m"},{e:"🌭",m:15,g:"m"},{e:"🍕",m:25,g:"m"},{e:"🍗",m:45,g:"m"}];
+const CHIPS=[10,50,100,1000,10000],BET=20000,SPIN=5000,CYCLE=29000;
+const $=id=>document.getElementById(id);
+let bets=Array(8).fill(0),chip=10,coins=0,today=0,round=-1,offset=0,phase="wait",settledRound=-1,lastInfo=null,settleBusy=false,retryAt=0,stateBusy=false,lastPhase="",hist=[];
+let cards=[];
+function total(){return bets.reduce((a,b)=>a+b,0)}
+function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove("show"),2200)}
+function render(){
+ $("coins").textContent=Math.max(0,coins-total()).toLocaleString("en-US");
+ $("today").textContent=today.toLocaleString("en-US");
+ cards.forEach((d,i)=>{d.classList.toggle("selected",bets[i]>0);const b=d.querySelector(".bet");b.textContent=bets[i]?"🪙"+bets[i].toLocaleString("en-US"):"";b.style.display=bets[i]?"block":"none"});
+}
+function build(){
+ const host=$("foods");
+ FOODS.forEach((f,i)=>{const d=document.createElement("button");d.type="button";d.className="food";d.innerHTML='<span class="bet" style="display:none"></span><span class="emoji"></span><span class="mult"></span>';d.querySelector(".emoji").textContent=f.e;d.querySelector(".mult").textContent="×"+f.m;d.addEventListener("click",()=>placeBet(i));host.appendChild(d);cards.push(d)});
+ const c=$("chips");CHIPS.forEach(v=>{const b=document.createElement("button");b.type="button";b.className="chip"+(v===chip?" sel":"");b.textContent=v.toLocaleString("en-US");b.addEventListener("click",()=>{chip=v;Array.from(c.children).forEach(x=>x.classList.toggle("sel",x===b))});c.appendChild(b)});
+}
+function placeBet(i){
+ if(phase!=="bet"){toast("انتهى وقت الرهان، انتظر الجولة التالية");return}
+ if(coins-total()<chip){toast("رصيدك غير كافٍ");return}
+ bets[i]+=chip;render();
+}
+function winnersOf(o){return o.type==="group"?FOODS.map((f,i)=>f.g===o.group?i:-1).filter(i=>i>=0):[o.index]}
+function showOutcome(info){
+ if(!info)return;
+ cards.forEach(d=>d.classList.remove("dim","win"));
+ $("plateV").classList.remove("active");$("plateM").classList.remove("active");
+ winnersOf(info).forEach(i=>cards[i].classList.add("win"));
+ if(info.type==="group")$(info.group==="v"?"plateV":"plateM").classList.add("active");
+ $("rbBet").textContent=(lastInfo&&lastInfo.bet||0).toLocaleString("en-US");
+ $("rbWin").textContent=(lastInfo&&lastInfo.payout||0).toLocaleString("en-US");
+ $("resbox").classList.add("show");
+ $("lb").textContent=info.type==="group"?(info.group==="v"?"🥗 فوز الخضراوات":"🍕 فوز اللحوم"):"النتيجة: "+FOODS[info.index].e;
+}
+async function settleCurrent(){
+ if(settleBusy||settledRound===round||total()<=0||Date.now()<retryAt)return;
+ settleBusy=true;const thisRound=round,placed=bets.slice();
+ try{
+  const data=await migoGameCall("feast-of-fortune","spin",{round:thisRound,bets:placed});
+  if(!data||!data.outcome||!data.outcome.type||!Number.isFinite(Number(data.coins)))throw new Error("بيانات النتيجة غير مكتملة");
+  coins=Math.max(0,Number(data.coins));lastInfo={...data.outcome,bet:Number(data.bet)||0,payout:Number(data.payout)||0};
+  settledRound=thisRound;bets=Array(8).fill(0);today+=lastInfo.payout-lastInfo.bet;
+  render();if(phase==="result")showOutcome(lastInfo);
+ }catch(e){retryAt=Date.now()+1000;toast(e.message||"تعذر اعتماد الرهان من الخادم");}
+ finally{settleBusy=false}
+}
+async function syncState(){
+ if(stateBusy)return;stateBusy=true;
+ try{
+  const data=await migoGameCall("feast-of-fortune","spin",{state:true});
+  if(!data||!Number.isSafeInteger(Number(data.round))||!Number.isFinite(Number(data.serverTime)))throw new Error("استجابة الخادم غير صحيحة");
+  offset=Number(data.serverTime)-Date.now();coins=Math.max(0,Number(data.coins)||0);
+  if(data.round!==round){round=Number(data.round);if(settledRound!==round){bets=Array(8).fill(0);lastInfo=null;settledRound=-1}lastPhase="";}
+  hist=Array.isArray(data.history)?data.history.slice(0,8):hist;
+  $("hist").textContent=hist.map(k=>k==="v"?"🥗":k==="m"?"🍕":FOODS[Number(k)]?.e||"•").join(" ");
+  if(data.outcome&&settledRound!==round){if(total()===0)lastInfo=data.outcome;else if(Number(data.elapsedMs)>=28000&&!settleBusy){bets=Array(8).fill(0);lastInfo=data.outcome;toast("انتهت مهلة اعتماد الرهان ولم يتم خصم العملات");}}
+  render();
+ }catch(e){if(!stateBusy)toast("تعذر الاتصال بالخادم");}
+ finally{stateBusy=false}
+}
+function tick(){
+ if(round<0)return;
+ const now=Date.now()+offset,r=Math.floor(now/CYCLE),elapsed=now-r*CYCLE;
+ if(r!==round){round=r;bets=Array(8).fill(0);lastInfo=null;settledRound=-1;lastPhase="";render()}
+ const next=elapsed<BET?"bet":elapsed<BET+SPIN?"spin":elapsed<BET+SPIN+3000?"result":"wait";
+ phase=next;
+ if(next==="bet"){
+  $("cd").textContent=Math.ceil((BET-elapsed)/1000);$("lb").textContent="اختيار الطعام والرهان";
+  if(lastPhase!=="bet"){$("resbox").classList.remove("show");cards.forEach(d=>d.classList.remove("win","dim"));$("plateV").classList.remove("active");$("plateM").classList.remove("active")}
+  $("status").textContent="الرهان مفتوح";
+ }else if(next==="spin"){
+  $("cd").textContent=Math.max(0,Math.ceil((BET+SPIN-elapsed)/1000));$("lb").textContent="تدور الوليمة...";
+  $("status").textContent="جارٍ اعتماد الرهانات على الخادم";
+  if(total()>0&&settledRound!==round)settleCurrent();
+ }else if(next==="result"){
+  if(total()>0&&settledRound!==round)settleCurrent();
+  $("cd").textContent="✨";$("lb").textContent="النتيجة";
+  $("status").textContent="تم إعلان نتيجة الجولة";
+  if(lastInfo)showOutcome(lastInfo);else $("lb").textContent="جارٍ تحميل النتيجة المؤكدة...";
+ }else{
+  $("cd").textContent="20";$("lb").textContent="الجولة القادمة بعد لحظات";$("status").textContent="استراحة قصيرة";
+  if(lastPhase!=="wait"){$("resbox").classList.remove("show")}
+ }
+ lastPhase=next;
+}
+function migoGameCall(gameId,action,payload){
+ return new Promise((resolve,reject)=>{
+  const a=new Uint8Array(18);crypto.getRandomValues(a);
+  const requestId="g"+Array.from(a,x=>x.toString(16).padStart(2,"0")).join("");
+  const timer=setTimeout(()=>reject(new Error("انتهت مهلة الاتصال بالخادم")),15000);
+  const listener=e=>{const d=e.data;if(!d||d.t!=="migo:game:response"||d.requestId!==requestId)return;clearTimeout(timer);removeEventListener("message",listener);d.ok?resolve(d.result):reject(new Error(d.message||"تعذر تنفيذ طلب اللعبة"))};
+  addEventListener("message",listener);parent.postMessage({t:"migo:game:request",gameId,action,payload,requestId},"*");
+ });
+}
+window.addEventListener("message",e=>{const d=e.data;if(e.source===parent&&d&&d.t==="bal"&&Number.isFinite(Number(d.v))){coins=Math.max(0,Number(d.v));render()}});
+$("helpBtn").onclick=()=>$("modal").classList.add("show");
+$("closeM").onclick=()=>$("modal").classList.remove("show");
+$("modal").addEventListener("click",e=>{if(e.target===$("modal"))$("modal").classList.remove("show")});
+build();render();
+syncState().then(tick);setInterval(syncState,1800);setInterval(tick,100);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncState().then(tick)});
+})();
+</script>
+</body></html>

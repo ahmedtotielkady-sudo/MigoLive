@@ -12,7 +12,7 @@ const GAMES = [
   { id: "slot-777", name: "سلوت 777" },
   { id: "ocean-storm", name: "عاصفة المحيط" },
   { id: "wheel-animals", name: "عجلة الحيوانات" },
-  { id: "fruit-luck", name: "وليمة الحظ" },
+  { id: "fruit-luck", name: "فواكه الحظ" },
   { id: "big-warrior", name: "المحارب الكبير" },
   { id: "feast-of-fortune", name: "وليمة الحظ" },
 ];
