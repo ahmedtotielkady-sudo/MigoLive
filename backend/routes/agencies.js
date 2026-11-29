@@ -556,6 +556,111 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
 });
 
 
+// User self-service join requests. Memberships remain pending until a manager approves them.
+router.post("/:agencyId/request", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const actor = await activeActor(req.auth.sub, session);
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency || agency.status !== "active") throw httpError(404, "الوكالة غير متاحة");
+      if (String(agency.managerUserId) === String(actor._id)) throw httpError(409, "أنت مدير هذه الوكالة بالفعل");
+      const memberType = agency.type === "host" ? "host" : "distributor";
+      const current = await AgencyMembership.findOne({
+        userId: actor._id, memberType: "host", status: "active"
+      }).session(session);
+      if (memberType === "host" && current) throw httpError(409, "أنت مرتبط بالفعل بوكالة مضيفين نشطة");
+      let membership = await AgencyMembership.findOne({
+        agencyId: agency._id, userId: actor._id, memberType
+      }).session(session);
+      if (membership && membership.status === "active") {
+        result = { status: "active", repeated: true };
+        return;
+      }
+      if (membership && membership.status === "pending") {
+        result = { status: "pending", repeated: true };
+        return;
+      }
+      if (membership) {
+        membership.status = "pending";
+        membership.invitedBy = agency.managerUserId;
+        membership.removedAt = null;
+        membership.removalReason = "";
+        membership.joinedAt = new Date();
+        await membership.save({ session });
+      } else {
+        [membership] = await AgencyMembership.create([{
+          agencyId: agency._id, userId: actor._id, memberType,
+          status: "pending", invitedBy: agency.managerUserId
+        }], { session });
+      }
+      result = { status: "pending", repeated: false, requestId: String(membership._id) };
+    });
+    return res.status(result.status === "pending" && !result.repeated ? 201 : 200).json({ ok: true, ...result, message: result.status === "active" ? "أنت عضو بالفعل" : "تم إرسال طلب الانضمام للمدير" });
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "لديك طلب أو عضوية قائمة بالفعل" });
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إرسال طلب الانضمام" });
+  } finally { await session.endSession(); }
+});
+
+router.get("/:agencyId/requests", async (req, res) => {
+  try {
+    if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
+    const agency = await Agency.findById(req.params.agencyId).lean();
+    if (!agency) return res.status(404).json({ ok: false, message: "الوكالة غير موجودة" });
+    await agencyAccess(req.auth.sub, agency, ["manager"]);
+    const rows = await AgencyMembership.find({ agencyId: agency._id, status: "pending" })
+      .populate("userId", "uid username displayName avatar").sort({ createdAt: 1 }).limit(300).lean();
+    return res.json({ ok: true, requests: rows.filter(row => row.userId).map(row => ({
+      uid: row.userId.uid, username: row.userId.username, displayName: row.userId.displayName,
+      avatar: row.userId.avatar, memberType: row.memberType, requestedAt: row.createdAt
+    })) });
+  } catch (error) { return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل طلبات الانضمام" }); }
+});
+
+router.patch("/:agencyId/requests/:uid", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let decision;
+    await session.withTransaction(async () => {
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency || agency.status !== "active") throw httpError(404, "الوكالة غير متاحة");
+      const actor = await activeActor(req.auth.sub, session);
+      if (actor.role !== "owner") {
+        const manager = await AgencyMembership.exists({ agencyId: agency._id, userId: actor._id, memberType: "manager", status: "active" }).session(session);
+        if (!manager) throw httpError(403, "إدارة طلبات الانضمام متاحة لمدير الوكالة فقط");
+      }
+      const uid = Number(req.params.uid);
+      if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
+      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id");
+      if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
+      const request = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id, status: "pending" }).session(session);
+      if (!request) throw httpError(404, "طلب الانضمام غير موجود");
+      const action = String(req.body.action || "");
+      if (action === "approve") {
+        if (request.memberType === "host") {
+          const other = await AgencyMembership.findOne({ userId: target._id, memberType: "host", status: "active" }).session(session);
+          if (other) throw httpError(409, "المستخدم مرتبط بالفعل بوكالة مضيفين أخرى");
+        }
+        request.status = "active"; request.joinedAt = new Date(); request.removedAt = null; request.removalReason = "";
+        decision = "approved";
+      } else if (action === "reject") {
+        request.status = "removed"; request.removedAt = new Date(); request.removalReason = "تم رفض طلب الانضمام";
+        decision = "rejected";
+      } else throw httpError(400, "قرار الطلب غير صحيح");
+      await request.save({ session });
+      await audit(session, actor, "agency.join_request." + decision, "agency", agency._id, decision === "approved" ? "قبول طلب انضمام" : "رفض طلب انضمام", { uid, memberType: request.memberType });
+    });
+    return res.json({ ok: true, decision });
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "المستخدم مرتبط بالفعل بوكالة مضيفين نشطة" });
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر معالجة طلب الانضمام" });
+  } finally { await session.endSession(); }
+});
+
 // Public directory for authenticated users: always read active agencies from MongoDB,
 // so existing and newly registered accounts see the same current list.
 router.get("/discover", async (req, res) => {
