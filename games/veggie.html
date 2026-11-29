@@ -227,7 +227,7 @@ document.addEventListener("visibilitychange",sync);
 $("helpBtn").addEventListener("click",function(){$("modal").classList.add("show")});
 $("closeM").addEventListener("click",function(){$("modal").classList.remove("show")});
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("modal").classList.remove("show")});
-window.addEventListener("message",function(e){if(e.source===window.parent&&e.data&&e.data.t==="bal"){coins=Math.max(0,Number(e.data.v)||0);render()}});
+window.addEventListener("message",function(e){if(e.source!==window.parent||!e.data)return;if(e.data.t==="bal"){coins=Math.max(0,Number(e.data.v)||0);render()}else if(e.data.t==="get"){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")api("/api/wallet").then(function(d){coins=Math.max(0,Number(d.coins)||0);render()}).catch(function(){})}});
 build();render();
 (function(){var c=clock();settledRound=c.o>=BET_TIME+SPIN_TIME?c.r:c.r-1;sync();loop()})();
 })();
