@@ -122,6 +122,10 @@
     });
   }
 
+  function refreshMicManagerRoster() {
+    if (typeof window.__migoRefreshMicManager === "function") window.__migoRefreshMicManager();
+  }
+
   function stopPresenceSync(session) {
     if (!session) return;
     if (session.presenceTimer) clearInterval(session.presenceTimer);
@@ -146,6 +150,7 @@
       if (!next.includes(selfKey)) next.push(selfKey);
       const changed = next.length !== (room.online || []).length || next.some((key, index) => key !== room.online[index]);
       room.online = next;
+      refreshMicManagerRoster();
       if (changed) renderRoom(document.querySelector("#room-float-panel"));
     } catch (_) {
       // Keep the last confirmed roster while the API is temporarily unavailable.
@@ -203,6 +208,7 @@
         if (data.isOwner === true) room.owner = key;
         room.online = room.online || [];
         if (!room.online.includes(key)) room.online.push(key);
+        refreshMicManagerRoster();
         renderRoom(document.querySelector("#room-float-panel"));
       });
       const joined = await emitAck(socket, "room:join", { roomCode });
@@ -226,6 +232,7 @@
         if (!room || !data || !data.uid) return;
         const key = localKeyForUid(data.uid);
         room.online = (room.online || []).filter(x => x !== key);
+        refreshMicManagerRoster();
         renderRoom(document.querySelector("#room-float-panel"));
       });
       socket.on("mic:state", data => {
