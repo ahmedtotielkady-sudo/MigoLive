@@ -213,7 +213,7 @@ async function settle(r,live){
 function sync(){
   var c=clock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME;
   for(var k=settledRound+1;k<=r;k++){
-    if(k<r||o>=SB){if(k<r-9&&k!==betRound){settledRound=Math.max(settledRound,k);continue}settle(k,k===r)}else break;
+    if(k<r){if(k<r-9&&k!==betRound){settledRound=Math.max(settledRound,k);continue}settle(k,k===r)}else break;
   }
   var out=roundOutcome(r),key;
   if(o<BET_TIME){
