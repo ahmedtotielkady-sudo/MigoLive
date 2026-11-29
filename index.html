@@ -1716,12 +1716,29 @@ function ownerDashboardHTML(tabsO=[]){
  const cards=tabsO.filter(([k])=>k!=='dash'&&!['versions','devices'].includes(k)).map(x=>renderOwnerCard(x)).join('');
  const securityCards=tabsO.filter(([k])=>['versions','devices'].includes(k)).map(x=>renderOwnerCard(x,true)).join('');
  return `<section class="owner-summary card"><b>📊 ملخص التطبيق</b><div class="owner-stats">
- <div><span>الحسابات</span><b>${us.length}</b></div><div><span>إجمالي العملات</span><b>${fmt(us.reduce((a,x)=>a+(+x.coins||0),0))}</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
+ <div><span>الحسابات</span><b data-owner-total-users>جارٍ التحميل…</b></div><div><span>إجمالي العملات</span><b data-owner-total-coins>جارٍ التحميل…</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
  <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
  </div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
 }
-function ownerDashboardBind(m){m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ot=b.dataset.jump;banFor=null;render()})}
+function ownerDashboardBind(m){
+  m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ot=b.dataset.jump;banFor=null;render()});
+  const users=m.querySelector('[data-owner-total-users]'),coins=m.querySelector('[data-owner-total-coins]');
+  const fmtGlobal=n=>Number(n||0).toLocaleString('en-US');
+  if(users&&coins&&window.migoApi){
+    window.migoApi('/admin/users/summary').then(data=>{
+      if(!m.isConnected)return;
+      users.textContent=fmtGlobal(data.totalUsers);
+      coins.textContent=fmtGlobal(data.totalCoins);
+      users.title='إجمالي الحسابات المسجلة على الخادم';
+      coins.title='مجموع أرصدة جميع حسابات المستخدمين على الخادم';
+    }).catch(error=>{
+      if(!m.isConnected)return;
+      users.textContent='تعذر التحميل';coins.textContent='تعذر التحميل';
+      console.warn('owner dashboard global totals',error);
+    });
+  }else if(users&&coins){users.textContent='غير متاح';coins.textContent='غير متاح'}
+}
 window.__migoOwnerSectionBack=function(){
  if(tab==='owner'&&ot!=='dash'){ot='dash';banFor=null;render();return true}
  return false
