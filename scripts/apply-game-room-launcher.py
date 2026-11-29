@@ -229,6 +229,23 @@ html = html.replace(
     1
 )
 
+# Register Veggie in the primary Games grid and in-room game picker.
+html = html.replace(
+    "fruit:{n:'فواكه الحظ',i:'🍉',d:'عجلة الفواكه · عملات المحفظة'},};",
+    "fruit:{n:'فواكه الحظ',i:'🍉',d:'عجلة الفواكه · عملات المحفظة'},veggie:{n:'وليمة الخضار',i:'🥕',d:'رهانات الخضار واللحوم · رصيد الخادم'},};",
+    1
+)
+html = html.replace("if(k==='warrior'||k==='fruit'){", "if(k==='warrior'||k==='fruit'||k==='veggie'){", 1)
+html = html.replace(
+    "const gamePath=k==='warrior'?'games/big-warrior.html':'games/fruit-luck.html';",
+    "const gamePath=k==='warrior'?'games/big-warrior.html':k==='veggie'?'games/veggie.html':'games/fruit-luck.html';",
+    1
+)
+html = html.replace(
+    "const idMap={slot:'ocean-storm',wheel:'wheel-animals',slot777:'slot-777',warrior:'big-warrior',fruit:'fruit-luck'};",
+    "const idMap={slot:'ocean-storm',wheel:'wheel-animals',slot777:'slot-777',warrior:'big-warrior',fruit:'fruit-luck',veggie:'veggie'};",
+    1
+)
 # Keep the game title consistent in the Games section and inside the room picker.
 p.write_text(html, encoding="utf-8")
 
