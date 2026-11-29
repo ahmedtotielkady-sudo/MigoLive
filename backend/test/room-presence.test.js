@@ -56,3 +56,21 @@ test("room presence server and client scripts parse without syntax errors", () =
     execFileSync(process.execPath, ["--check", path.join(root, file)]);
   }
 });
+
+
+test("only room owner and appointed host can control exactly 24 speaker seats", () => {
+  const model = fs.readFileSync(path.join(root, "backend/models/Room.js"), "utf8");
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  assert.match(model, /hostUser: \{ type: mongoose\.Schema\.Types\.ObjectId, ref: "User", default: null/);
+  assert.match(model, /speakerSeats:\s*\[\{[\s\S]*?max: 24/);
+  assert.match(realtime, /isController:\s*String\(room\.owner\)[\s\S]*?String\(room\.hostUser/);
+  for (const event of ["seat:assign", "seat:remove", "seat:take", "seat:leave", "host:mute", "host:kick"]) {
+    const start = realtime.indexOf('socket.on("' + event + '"');
+    assert.notEqual(start, -1, event + " handler exists");
+    const handler = realtime.slice(start, start + 1100);
+    assert.match(handler, /ctx\.isController/, event + " checks controller permission");
+  }
+  assert.match(realtime, /seat < 1 \|\| seat > 24/);
+  assert.match(realtime, /seat < 1 \|\| seat > 24\) continue/);
+  assert.match(realtime, /host:set-account/);
+});
