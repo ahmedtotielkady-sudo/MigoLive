@@ -416,7 +416,8 @@ async function seatSnapshot(room) {
         }
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
-        if (!ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        // Any authenticated room member may request a seat for themselves.
+        // Only seat:assign/remove and host controls are restricted to controllers.
         const userId = ctx.user._id;
         const room = await Room.findOneAndUpdate(
           {
