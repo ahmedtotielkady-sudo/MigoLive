@@ -38,18 +38,15 @@ test("duplicate-key replay returns valid quoted game IDs for every route", () =>
   assert.ok(!route.includes("gameId: big-warrior"));
 });
 
-test("Fruit Luck and Walima Al-Haz are distinct games in the main and room launchers", () => {
+test("Walima food game is absent from app and backend entry points", () => {
   const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
   const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
-  const fruitGame = fs.readFileSync(path.resolve(root, "..", "games", "fruit-luck.html"), "utf8");
-  const feastGame = fs.readFileSync(path.resolve(root, "..", "games", "feast-of-fortune.html"), "utf8");
   const app = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
-  assert.ok(launcher.includes('name:"فواكه الحظ",url:"games/fruit-luck.html"'));
-  assert.ok(launcher.includes('name:"وليمة الحظ",url:"games/feast-of-fortune.html"'));
-  assert.ok(bridge.includes("'fruit-luck:spin': '/games/fruit-luck/spin'"));
-  assert.ok(bridge.includes("'feast-of-fortune:spin': '/games/feast-of-fortune/spin'"));
-  assert.ok(fruitGame.includes('migoGameCall("fruit-luck","spin"'));
-  assert.ok(feastGame.includes('migoGameCall("feast-of-fortune","spin"'));
-  assert.ok(app.includes("feast:{n:'وليمة الحظ'"));
-  assert.ok(app.includes("games/feast-of-fortune.html"));
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  const gameControl = fs.readFileSync(path.join(root, "routes", "game-control.js"), "utf8");
+  const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
+  for (const source of [launcher, bridge, app, server, gameControl, policy]) {
+    assert.ok(!source.includes("feast-of-fortune"));
+    assert.ok(!source.includes("وليمة الحظ"));
+  }
 });
