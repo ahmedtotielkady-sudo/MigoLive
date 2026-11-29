@@ -253,8 +253,8 @@
         renderRoom(document.querySelector("#room-float-panel"));
       });
       socket.on("room:host-account", data => {
-        if (!room || !data || !data.uid) return;
-        room.host = localKeyForUid(data.uid, "مضيف الغرفة");
+        if (!room || !data) return;
+        room.host = data.uid ? localKeyForUid(data.uid, "مضيف الغرفة") : null;
         renderRoom(document.querySelector("#room-float-panel"));
       });
       socket.on("room:host-changed", data => {
