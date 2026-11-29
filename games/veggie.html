@@ -198,7 +198,7 @@ async function settle(r,live){
   try{
     if(typeof api!=="function")throw new Error("اتصال الخادم غير متاح");
     var data=await api("/games/veggie/settle",{method:"POST",body:JSON.stringify({roundId:String(r)})});
-    coins=Number(data.coins)||0;var win=Number(data.payout)||0;
+    await syncAuthoritativeWallet(api);var win=Number(data.payout)||0;
     lastWin=win;lastStaked=Number(data.bet)||staked;today+=win-lastStaked;
     var o=data.outcome||roundOutcome(r);rememberOutcome(r,o);pushHistory(r,o);
     if(Number(betRound)===Number(r)){bets=[0,0,0,0,0,0,0,0];betRound=0}
@@ -276,6 +276,10 @@ build();render();
     }catch(_){}
   }
   refreshSharedRound();setInterval(refreshSharedRound,900);
+  // Keep this game display bound to the same authenticated account wallet as the rest of MigoLive.
+  var walletApi=window.parent&&window.parent.migoApi;
+  if(typeof walletApi==="function")syncAuthoritativeWallet(walletApi).catch(function(){});
+  setInterval(function(){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")syncAuthoritativeWallet(api).catch(function(){});},2000);
 })();
 (function(){var c=clock();settledRound=c.r-1;sync();loop()})();
 })();
