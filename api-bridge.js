@@ -769,7 +769,7 @@
     }
     try {
       const payload = request.payload && typeof request.payload === 'object' ? request.payload : {};
-      const readOnlyState = request.action === 'state' || request.action === 'wallet' ||
+      const readOnlyState = request.action === 'state' || request.action === 'wallet';
       const options = (request.action === 'wallet' || request.action === 'state') ? { method: 'GET' } : {
         method: 'POST',
         body: JSON.stringify(payload)
