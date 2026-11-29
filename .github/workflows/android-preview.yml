@@ -8,6 +8,7 @@ on:
       - android-preview
       - feature/agency-owner-approval
       - feature/permanent-dark-server-wallet
+      - feature/migo-room-concert-redesign
       - fix/registration-username-min-3-max-24
       - fix/pizza-yam-multi-bet-settlement
       - fix/veggie-freeze-wallet-response
