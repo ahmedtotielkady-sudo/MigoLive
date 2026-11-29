@@ -8,7 +8,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const GameRound = require("../models/GameRound");
 const veggie = require("../game-engines/veggie");
 const router = express.Router();
-router.use(require("../../middleware/requireAuth"));
+router.use(require("../middleware/requireAuth"));
 
 router.get("/veggie/state", (req, res) => {
   const c = veggie.clock();
