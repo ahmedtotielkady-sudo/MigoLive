@@ -206,7 +206,7 @@ router.post("/wheel-animals/spin", async (req, res) => {
 });
 
 
-const fruitLuck = require("../game-engines/fruit-luck");
+const fruitLuck = require("../game-engines/walima-luck");
 
 router.post("/fruit-luck/state", async (req, res) => {
   try {
