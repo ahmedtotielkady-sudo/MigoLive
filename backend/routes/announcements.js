@@ -44,6 +44,20 @@ router.get("/", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+// Owner-only message history for managing previously published broadcasts.
+router.get("/owner", async (req, res, next) => {
+  try {
+    const actor = await activeActor(req.auth.sub);
+    if (actor.role !== "owner") return res.status(403).json({ ok: false, message: "عرض الرسائل العامة متاح لمالك التطبيق فقط" });
+    const rows = await Announcement.find({ expiresAt: { $gt: new Date() } })
+      .select("message createdAt expiresAt")
+      .sort({ createdAt: -1 }).limit(100).lean();
+    return res.json({ ok: true, announcements: rows.map(row => ({
+      id: String(row._id), message: row.message, createdAt: row.createdAt, expiresAt: row.expiresAt
+    })) });
+  } catch (error) { return next(error); }
+});
+
 // Only the verified primary owner can broadcast. Persist first, then emit.
 router.post("/owner", async (req, res, next) => {
   try {
@@ -72,6 +86,27 @@ router.post("/owner", async (req, res, next) => {
     const io = req.app.get("io");
     if (io) io.emit("owner:announcement", payload);
     return res.status(201).json({ ok: true, announcement: payload });
+  } catch (error) { return next(error); }
+});
+
+router.delete("/owner/:announcementId", async (req, res, next) => {
+  try {
+    const actor = await activeActor(req.auth.sub);
+    if (actor.role !== "owner") return res.status(403).json({ ok: false, message: "حذف الرسائل العامة متاح لمالك التطبيق فقط" });
+    if (!require("mongoose").isValidObjectId(req.params.announcementId)) {
+      return res.status(400).json({ ok: false, message: "معرّف الرسالة غير صحيح" });
+    }
+    const announcement = await Announcement.findById(req.params.announcementId);
+    if (!announcement) return res.status(404).json({ ok: false, message: "الرسالة غير موجودة أو محذوفة بالفعل" });
+    await Announcement.deleteOne({ _id: announcement._id });
+    await AdminAuditLog.create({
+      actorUserId: actor._id, action: "announcement.deleted", targetType: "announcement",
+      targetId: String(announcement._id), reason: "حذف رسالة عامة",
+      metadata: { messageLength: announcement.message.length }
+    });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:announcement-deleted", { id: String(announcement._id) });
+    return res.json({ ok: true, deleted: true, id: String(announcement._id) });
   } catch (error) { return next(error); }
 });
 
