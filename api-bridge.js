@@ -198,8 +198,8 @@
       .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g, '').replace(/٫/g, '.');
     const amount = Number(rawAmount);
     if (!/^\d{6,10}$/.test(rawUid) || !Number.isSafeInteger(targetUid) || !Number.isSafeInteger(amount) ||
-        amount === 0 || Math.abs(amount) > 1000000000) {
-      if (typeof toast === 'function') toast('اكتب رقم ID صحيحًا (6 إلى 10 أرقام) وعدد عملات صحيحًا غير صفر');
+        amount < 1 || amount > 1000000000) {
+      if (typeof toast === 'function') toast('اكتب رقم ID صحيحًا (6 إلى 10 أرقام) وعدد عملات موجبًا');
       return true;
     }
     let pending = ownerAdjustmentRetries.get(form.root);
@@ -218,13 +218,13 @@
       .find(x => /تنفيذ/.test(x.textContent || x.value || ''));
     if (button) button.disabled = true;
     try {
-      const data = await api('/wallet/admin/adjust', {
+      const data = await api('/wallet/admin/credit', {
         method: 'POST',
         headers: { 'Idempotency-Key': pending.key },
         body: JSON.stringify({
           targetUid,
           amount,
-          description: amount < 0 ? 'خصم من صفحة العملات' : 'شحن من صفحة العملات'
+          description: 'شحن من صفحة العملات'
         })
       });
       ownerAdjustmentRetries.delete(form.root);
@@ -239,7 +239,7 @@
         }
       }
       if (typeof toast === 'function') {
-        toast((amount < 0 ? 'تم الخصم بنجاح' : 'تم الشحن بنجاح') +
+        toast('تم الشحن بنجاح' +
           ' · الرصيد الحالي: ' + Number(data.coins).toLocaleString('ar-EG') + ' عملة');
       }
       if (typeof me !== 'undefined' && me && DB?.users?.[me] &&
