@@ -493,6 +493,15 @@
     return data;
   }
 
+  // Read-only bridge for launchers: games must start with the server's current balance.
+  window.MigoWallet = Object.freeze({
+    refresh: refreshWallet,
+    balance: () => {
+      const user = typeof me !== 'undefined' && me ? DB.users[me] : null;
+      return user && Number.isSafeInteger(Number(user.coins)) ? Number(user.coins) : 0;
+    }
+  });
+
   // The server is authoritative for incoming transfers and owner/agency credits.
   // Refresh while the app is foregrounded so a recipient sees newly received coins
   // without signing out or reopening the wallet. Pause polling while a game is open.
