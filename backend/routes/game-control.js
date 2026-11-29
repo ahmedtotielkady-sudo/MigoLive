@@ -12,7 +12,7 @@ const GAMES = [
   { id: "slot-777", name: "سلوت 777" },
   { id: "ocean-storm", name: "عاصفة المحيط" },
   { id: "wheel-animals", name: "عجلة الحيوانات" },
-  { id: "fruit-luck", name: "حظ الفواكه" },
+  { id: "fruit-luck", name: "وليمة الحظ" },
   { id: "big-warrior", name: "المحارب الكبير" },
 ];
 async function ownerOnly(req, res, next) {
