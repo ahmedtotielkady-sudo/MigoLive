@@ -847,11 +847,25 @@
     pass.focus();
   }
 
+  function openGlobalAnnouncementDialog() {
+    const message = prompt('اكتب الرسالة التي ستصل إلى جميع مستخدمي ميجو لايف (حتى 500 حرف):');
+    if (message === null) return;
+    const clean = String(message).trim();
+    if (!clean || clean.length > 500) { alert('الرسالة مطلوبة وبحد أقصى 500 حرف'); return; }
+    api('/announcements/owner', {
+      method: 'POST',
+      body: JSON.stringify({ message: clean })
+    }).then(() => {
+      if (typeof toast === 'function') toast('تم إرسال الرسالة العامة وحفظها للمستخدمين غير المتصلين');
+      else alert('تم إرسال الرسالة العامة');
+    }).catch(error => alert(error.message || 'تعذر إرسال الرسالة العامة'));
+  }
+
   function openMemberManagement() {
     if (document.getElementById('migo-member-admin')) return;
     const root=document.createElement('section'); root.id='migo-member-admin'; root.dir='rtl';
     root.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#100827;color:#fff;overflow:auto;padding:18px 14px 36px;font-family:system-ui,sans-serif';
-    root.innerHTML='<style>#migo-member-admin *{box-sizing:border-box}#migo-member-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-member-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-member-admin button,#migo-member-admin input,#migo-member-admin select{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:11px;font-weight:700}#migo-member-admin input{width:100%;background:#1c1038;margin-bottom:9px}#migo-member-admin .filters{display:grid;grid-template-columns:1fr 120px;gap:8px}#migo-member-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-member-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.8}#migo-member-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}#migo-member-admin .bad{background:#5b1736}#migo-member-admin .good{background:#174b3d}#migo-member-admin .stats{color:#d8c8f5;font-size:13px;margin:8px 0}</style><header class="h"><b class="t">إدارة الأعضاء</b><button id="ma-close">إغلاق ✕</button></header><div class="filters"><input id="ma-q" placeholder="ابحث بالاسم أو رقم ID"><select id="ma-status"><option value="">كل الأعضاء</option><option value="active">النشطون</option><option value="banned">المحظورون</option></select></div><div class="stats" id="ma-stats">جارٍ التحميل…</div><div id="ma-list"></div><button id="ma-more" style="width:100%;display:none">عرض المزيد</button>';
+    root.innerHTML='<style>#migo-member-admin *{box-sizing:border-box}#migo-member-admin .h{display:flex;justify-content:space-between;align-items:center;margin:5px 0 18px}#migo-member-admin .t{font-size:22px;font-weight:900;color:#f4d48b}#migo-member-admin button,#migo-member-admin input,#migo-member-admin select{border:1px solid #6940a6;background:#28134b;color:#fff;border-radius:11px;padding:11px;font-weight:700}#migo-member-admin input{width:100%;background:#1c1038;margin-bottom:9px}#migo-member-admin .filters{display:grid;grid-template-columns:1fr 120px;gap:8px}#migo-member-admin .card{background:linear-gradient(135deg,#241044,#180b32);border:1px solid #55328a;border-radius:16px;padding:13px;margin:10px 0}#migo-member-admin .meta{font-size:12px;color:#c7b5e9;line-height:1.8}#migo-member-admin .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}#migo-member-admin .bad{background:#5b1736}#migo-member-admin .good{background:#174b3d}#migo-member-admin .stats{color:#d8c8f5;font-size:13px;margin:8px 0}</style><header class="h"><b class="t">إدارة الأعضاء</b><div style="display:flex;gap:7px"><button id="ma-broadcast">رسالة عامة</button><button id="ma-close">إغلاق ✕</button></div></header><div class="filters"><input id="ma-q" placeholder="ابحث بالاسم أو رقم ID"><select id="ma-status"><option value="">كل الأعضاء</option><option value="active">النشطون</option><option value="banned">المحظورون</option></select></div><div class="stats" id="ma-stats">جارٍ التحميل…</div><div id="ma-list"></div><button id="ma-more" style="width:100%;display:none">عرض المزيد</button>';
     document.body.append(root);
     const list=root.querySelector('#ma-list'),stats=root.querySelector('#ma-stats'),more=root.querySelector('#ma-more');
     let page=1,total=0,busy=false,q='';
@@ -861,6 +875,24 @@
       try{const p=new URLSearchParams({page:String(page),limit:'30',q,status:root.querySelector('#ma-status').value});const d=await api('/admin/users?'+p);
         total=Number(d.total||0);(d.users||[]).forEach(u=>{const c=document.createElement('article');c.className='card';c.innerHTML='<b>'+esc(u.displayName)+'</b><div class="meta">ID: '+esc(u.uid)+' · @'+esc(u.username)+'<br>الرصيد: '+fmt(u.coins)+' عملة · '+(u.status==='banned'?'محظور':'نشط')+' · '+(u.role==='admin'?'مشرف':'عضو')+'</div>';
           if(u.role!=='owner'){const a=document.createElement('div');a.className='actions';const add=(label,fn,cl='')=>{const b=document.createElement('button');b.textContent=label;if(cl)b.classList.add(cl);b.onclick=fn;a.append(b)};
+            add('إضافة عملات',async()=>{
+              const raw=prompt('عدد العملات المراد إضافتها للمستخدم '+u.uid+':');
+              if(raw===null)return;
+              const amount=Number(String(raw).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g,'').trim());
+              if(!Number.isSafeInteger(amount)||amount<1||amount>1000000000){alert('اكتب عدد عملات صحيحًا');return}
+              const bytes=new Uint8Array(20);if(!window.crypto||!window.crypto.getRandomValues){alert('تعذر تأمين العملية');return}window.crypto.getRandomValues(bytes);
+              const key='owner-credit-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+              try{const result=await api('/wallet/admin/adjust',{method:'POST',headers:{'Idempotency-Key':key},body:JSON.stringify({targetUid:Number(u.uid),amount,description:'شحن من لوحة المالك'})});alert('تم الشحن. الرصيد الحالي: '+fmt(result.coins));load(true)}catch(e){alert(e.message||'تعذر شحن العملات')}
+            });
+            add('إنشاء وكالة',async()=>{
+              const type=prompt('نوع الوكالة: اكتب recharge لوكالة شحن أو host لوكالة مضيفين','recharge');
+              if(type===null)return;
+              if(!['recharge','host'].includes(type.trim())){alert('نوع الوكالة غير صحيح');return}
+              const name=prompt('اسم الوكالة:');
+              if(name===null||name.trim().length<2)return;
+              if(!confirm('تأكيد إنشاء وكالة '+(type.trim()==='host'?'مضيفين':'شحن')+' وربطها بالمستخدم '+u.uid+'؟'))return;
+              try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type:type.trim(),name:name.trim(),managerUid:Number(u.uid)})});alert('تم إنشاء الوكالة: '+(result.agency&&result.agency.agencyCode||''));load(true)}catch(e){alert(e.message||'تعذر إنشاء الوكالة')}
+            });
             add('تعديل الاسم',async()=>{const v=prompt('اسم العرض الجديد:',u.displayName||'');if(v===null)return;try{await api('/admin/users/'+u.uid,{method:'PATCH',body:JSON.stringify({displayName:v})});load(true)}catch(e){alert(e.message)}});
             add(u.role==='admin'?'إلغاء المشرف':'جعله مشرفاً',async()=>{if(!confirm('تأكيد تغيير صلاحية العضو؟'))return;try{await api('/admin/users/'+u.uid,{method:'PATCH',body:JSON.stringify({role:u.role==='admin'?'user':'admin'})});load(true)}catch(e){alert(e.message)}});
             add('تسجيل خروج',async()=>{if(!confirm('إنهاء جلسة العضو على جميع الأجهزة؟'))return;try{await api('/admin/users/'+u.uid+'/logout',{method:'POST',body:'{}'});alert('تم إنهاء الجلسة')}catch(e){alert(e.message)}});
@@ -869,7 +901,7 @@
           list.append(c)});
         stats.textContent='إجمالي الأعضاء: '+fmt(total)+' · المعروض: '+fmt(list.children.length);more.style.display=list.children.length<total?'block':'none';page++;
       }catch(e){stats.textContent=e.message||'تعذر تحميل الأعضاء';if(!list.children.length)list.textContent='تأكد من تسجيل الدخول بحساب المالك ونشر تحديث إدارة الأعضاء.';more.style.display='none'}finally{busy=false;more.disabled=false}}
-    root.querySelector('#ma-close').onclick=()=>root.remove();more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
+    root.querySelector('#ma-close').onclick=()=>root.remove();root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
     let timer;root.querySelector('#ma-q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{q=e.target.value.trim();load(true)},300)};load(true);
   }
   document.addEventListener('click',event=>{if(event.target.closest('#migo-member-admin'))return;let n=event.target;for(let i=0;n&&i<7;i++,n=n.parentElement){const t=String(n.innerText||n.textContent||'').replace(/[›❯>]/g,'').trim();if(t==='الأعضاء'||(t.startsWith('الأعضاء')&&t.length<45)){event.preventDefault();event.stopImmediatePropagation();openMemberManagement();return}}},true);
@@ -1012,7 +1044,7 @@
         if(socket||!token())return;
         socket=window.io(API.replace(/\/api$/,''),{transports:['websocket','polling'],auth:{token:token()},reconnection:true,reconnectionDelay:1000,reconnectionDelayMax:10000,timeout:15000});
         window.migoLiveSocket=socket;
-        const resync=()=>{if(typeof refreshWalletSafely==='function')refreshWalletSafely();refreshSharedSettings().catch(()=>{});window.dispatchEvent(new Event('migo:live-sync'));};
+        const resync=()=>{if(typeof refreshWalletSafely==='function')refreshWalletSafely();refreshSharedSettings().catch(()=>{});syncAnnouncements();window.dispatchEvent(new Event('migo:live-sync'));};
         socket.on('connect',resync);
         socket.on('wallet:updated',payload=>{
           if(payload&&Number.isFinite(Number(payload.coins))){
@@ -1022,7 +1054,25 @@
           }
         });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
-        socket.on('owner:announcement',payload=>{const msg=String(payload&&payload.message||'').trim();if(msg&&typeof toast==='function')toast(msg);window.dispatchEvent(new CustomEvent('migo:announcement',{detail:payload||{}}));});
+        const seenAnnouncementIds = new Set((()=>{try{return JSON.parse(localStorage.getItem('migo_seen_announcement_ids_v1')||'[]')}catch(_){return []}})());
+        function showAnnouncement(payload){
+          if(!payload||!payload.id||seenAnnouncementIds.has(String(payload.id)))return;
+          const msg=String(payload.message||'').trim();if(!msg)return;
+          seenAnnouncementIds.add(String(payload.id));
+          while(seenAnnouncementIds.size>50)seenAnnouncementIds.delete(seenAnnouncementIds.values().next().value);
+          try{localStorage.setItem('migo_seen_announcement_ids_v1',JSON.stringify([...seenAnnouncementIds]));if(payload.createdAt)localStorage.setItem('migo_last_announcement_at',new Date(payload.createdAt).toISOString())}catch(_){}
+          if(typeof toast==='function')toast('رسالة من إدارة ميجو لايف: '+msg);
+          window.dispatchEvent(new CustomEvent('migo:announcement',{detail:payload}));
+        }
+        async function syncAnnouncements(){
+          try{
+            const after=localStorage.getItem('migo_last_announcement_at')||'';
+            const query=after?'?after='+encodeURIComponent(after)+'&limit=20':'?limit=1';
+            const data=await api('/announcements'+query);
+            (data.announcements||[]).forEach(showAnnouncement);
+          }catch(error){console.warn('Announcement sync pending:',error.message)}
+        }
+        socket.on('owner:announcement',showAnnouncement);
         socket.on('owner:policy-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:policy-updated',{detail:payload||{}}));if(payload&&payload.kind==='app-update'&&typeof checkMandatoryUpdate==='function')checkMandatoryUpdate();if(payload&&payload.kind==='game-control')window.dispatchEvent(new Event('migo:games-updated'));});
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
