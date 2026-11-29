@@ -10,10 +10,26 @@ const veggie = require("../game-engines/veggie");
 const router = express.Router();
 router.use(require("../middleware/requireAuth"));
 
-router.get("/veggie/state", (req, res) => {
+async function publicRound(roundId) {
+  const rows = await GameRound.aggregate([
+    { $match: { gameId: "veggie", roundId: String(roundId) } },
+    { $group: { _id: null, totalBet: { $sum: "$bet" }, bets: { $push: "$outcome.bets" } } }
+  ]);
+  const row = rows[0] || { totalBet: 0, bets: [] };
+  const totals = Array(8).fill(0);
+  for (const arr of row.bets) if (Array.isArray(arr)) arr.forEach((v, i) => { totals[i] += Number(v) || 0; });
+  return { totalBet: row.totalBet || 0, bets: totals };
+}
+function broadcast(io, event, payload) {
+  if (io) io.to("game:veggie").emit(event, payload);
+}
+router.get("/veggie/state", async (req, res) => {
   const c = veggie.clock();
+  const shared = await publicRound(c.round);
+  const previous = c.phase === "bet" ? await GameRound.findOne({ gameId: "veggie", roundId: String(c.round - 1) }).select("roundId").lean() : null;
   return res.json({ ok: true, gameId: "veggie", round: String(c.round), phase: c.phase,
-    remaining: c.remaining, result: c.phase === "bet" ? null : veggie.outcomeFor(c.round) });
+    remaining: c.remaining, result: c.phase === "bet" ? null : veggie.outcomeFor(c.round),
+    publicBets: shared.bets, totalBet: shared.totalBet });
 });
 
 router.post("/veggie/bet", async (req, res, next) => {
@@ -51,7 +67,9 @@ router.post("/veggie/bet", async (req, res, next) => {
       await Wallet.updateOne({userId:user._id},{$set:{balance:user.coins}},{upsert:true,session});
       result = {coins:user.coins,bets,repeated:false};
     });
-    return res.json({ok:true,gameId:"veggie",roundId, ...result});
+    const shared = await publicRound(roundId);
+    broadcast(req.app.get("io"), "veggie:bet-update", { roundId, bets: shared.bets, totalBet: shared.totalBet });
+    return res.json({ok:true,gameId:"veggie",roundId, ...result, publicBets: shared.bets, totalBet: shared.totalBet});
   } catch (e) {
     if (e && e.code === 11000) return res.status(409).json({ok:false,message:"تم تسجيل الرهان بالفعل"});
     return res.status(e.status || 500).json({ok:false,message:e.status?e.message:"تعذر تسجيل الرهان",...(Number.isSafeInteger(e.currentCoins)?{coins:e.currentCoins}:{})});
@@ -88,6 +106,10 @@ router.post("/veggie/settle", async (req, res) => {
       await Wallet.updateOne({userId:user._id},{$set:{balance:user.coins}},{upsert:true,session});
       result = {coins:user.coins,bet:round.bet,payout,outcome,repeated:false};
     });
+    if (!result.repeated) {
+      const shared = await publicRound(roundId);
+      broadcast(req.app.get("io"), "veggie:round-result", { roundId, outcome: result.outcome, totalBet: shared.totalBet, bets: shared.bets });
+    }
     return res.json({ok:true,gameId:"veggie",roundId,...result});
   } catch(e) { return res.status(e.status || 500).json({ok:false,message:e.status?e.message:"تعذر تسوية الجولة"}); }
   finally { await session.endSession(); }
