@@ -3,6 +3,7 @@ const express = require("express");
 const User = require("../models/User");
 const AppSettings = require("../models/AppSettings");
 const requireAuth = require("../middleware/requireAuth");
+const AdminAuditLog = require("../models/AdminAuditLog");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -77,6 +78,7 @@ router.put("/owner", ownerOnly, async (req, res, next) => {
       { $set: { public: merged, updatedAt: new Date(), updatedBy: req.auth.sub }, $inc: { revision: 1 } },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     ).lean();
+    await AdminAuditLog.create({ actorUserId: req.auth.sub, action: "settings.updated", targetType: "app_settings", targetId: "global", reason: "تحديث إعدادات التطبيق", metadata: { keys: Object.keys(incoming), revision: Number(doc.revision || 0) } });
     const payload = {
       settings: safePublicSettings(doc.public),
       revision: Number(doc.revision || 0),
