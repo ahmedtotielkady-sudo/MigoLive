@@ -36,6 +36,8 @@ jobs:
           node --check backend/server.js
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
+          node --check backend/routes/admin-users.js
+          node --check backend/routes/app-settings.js
           node --check backend/routes/announcements.js
           node --check backend/models/Announcement.js
       - name: Run backend tests
