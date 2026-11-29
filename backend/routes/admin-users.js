@@ -23,7 +23,7 @@ router.use(async (req, res, next) => {
   }
 });
 
-function escapeRegex(value) {
+function normalizeSearchDigits(value) {\n  return String(value || "").normalize("NFKC")\n    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))\n    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))\n    .replace(/[\\s\\u00a0\\u200e\\u200f]/g, "")\n    .replace(/^(?:id|رقم|معرف)[:：#-]?/i, "");\n}\n\nfunction escapeRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -50,7 +50,7 @@ router.get("/", async (req, res, next) => {
     const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 30));
     const status = ["active", "banned"].includes(String(req.query.status || ""))
       ? String(req.query.status) : "";
-    const q = String(req.query.q || "").trim().slice(0, 80);
+    const q = normalizeSearchDigits(req.query.q).slice(0, 80);
     const filter = {};
     if (status) filter.status = status;
     if (q) {
