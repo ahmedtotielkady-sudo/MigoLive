@@ -246,6 +246,17 @@ html = html.replace(
     "const idMap={slot:'ocean-storm',wheel:'wheel-animals',slot777:'slot-777',warrior:'big-warrior',fruit:'fruit-luck',veggie:'veggie'};",
     1
 )
+# Fail the build if any of the Veggie launcher registrations were not applied.
+required_launcher_fragments = [
+    "veggie:{n:'وليمة الخضار'",
+    "k==='veggie'?'games/veggie.html'",
+    "veggie:'veggie'",
+]
+for fragment in required_launcher_fragments:
+    if fragment not in html:
+        raise SystemExit("Veggie launcher registration missing: " + fragment)
+if not Path("games/veggie.html").is_file():
+    raise SystemExit("games/veggie.html is missing")
 # Keep the game title consistent in the Games section and inside the room picker.
 p.write_text(html, encoding="utf-8")
 
