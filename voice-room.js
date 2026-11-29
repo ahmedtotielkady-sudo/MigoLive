@@ -122,6 +122,10 @@
     });
   }
 
+  function refreshMicManagerRoster() {
+    if (typeof window.__migoRefreshMicManager === "function") window.__migoRefreshMicManager();
+  }
+
   function stopPresenceSync(session) {
     if (!session) return;
     if (session.presenceTimer) clearInterval(session.presenceTimer);
@@ -139,12 +143,14 @@
       for (const peer of data.online) {
         const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
         if (peer.isOwner === true) room.owner = key;
+        if (peer.isHost === true) room.host = key;
         if (!next.includes(key)) next.push(key);
       }
       const selfKey = localKeyForUid(session.uid);
       if (!next.includes(selfKey)) next.push(selfKey);
       const changed = next.length !== (room.online || []).length || next.some((key, index) => key !== room.online[index]);
       room.online = next;
+      refreshMicManagerRoster();
       if (changed) renderRoom(document.querySelector("#room-float-panel"));
     } catch (_) {
       // Keep the last confirmed roster while the API is temporarily unavailable.
@@ -185,7 +191,7 @@
         tryAllTransports: true,
         upgrade: true,
         reconnection: true,
-        reconnectionAttempts: 8,
+        reconnectionAttempts: Infinity,
         timeout: 20000
       });
       pendingSocket = socket;
@@ -196,12 +202,27 @@
       });
       // Subscribe before room:join: the server may broadcast peer-joined immediately
       // after its acknowledgement, so registering listeners afterwards loses fast joins.
+      socket.on("room:roster", data => {
+        if (!room || !data || !Array.isArray(data.online)) return;
+        const next = [];
+        for (const peer of data.online) {
+          if (!peer || !peer.uid) continue;
+          const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
+          if (peer.isOwner === true) room.owner = key;
+          if (peer.isHost === true) room.host = key;
+          if (!next.includes(key)) next.push(key);
+        }
+        room.online = next;
+        refreshMicManagerRoster();
+        renderRoom(document.querySelector("#room-float-panel"));
+      });
       socket.on("room:peer-joined", data => {
         if (!room || !data || !data.uid) return;
         const key = localKeyForUid(data.uid, data.displayName, data.isOwner);
         if (data.isOwner === true) room.owner = key;
         room.online = room.online || [];
         if (!room.online.includes(key)) room.online.push(key);
+        refreshMicManagerRoster();
         renderRoom(document.querySelector("#room-float-panel"));
       });
       const joined = await emitAck(socket, "room:join", { roomCode });
@@ -215,6 +236,8 @@
         if (!room.online.includes(key)) room.online.push(key);
       }
       const selfKey = localKeyForUid(joined.uid, "", joined.isOwner);
+      if (joined.isHost === true) room.host = selfKey;
+      if (joined.hostUid) room.host = localKeyForUid(joined.hostUid, "مضيف الغرفة");
       if (!room.online.includes(selfKey)) room.online.push(selfKey);
       renderRoom(document.querySelector("#room-float-panel"));
       startPresenceSync(voiceSession);
@@ -223,6 +246,7 @@
         if (!room || !data || !data.uid) return;
         const key = localKeyForUid(data.uid);
         room.online = (room.online || []).filter(x => x !== key);
+        refreshMicManagerRoster();
         renderRoom(document.querySelector("#room-float-panel"));
       });
       socket.on("mic:state", data => {
@@ -247,6 +271,11 @@
           ? [...new Set(room.muted.concat(key))]
           : room.muted.filter(x => x !== key);
         if (key === me && data.muted) setLocalMicrophone(false).catch(() => {});
+        renderRoom(document.querySelector("#room-float-panel"));
+      });
+      socket.on("room:host-account", data => {
+        if (!room || !data) return;
+        room.host = data.uid ? localKeyForUid(data.uid, "مضيف الغرفة") : null;
         renderRoom(document.querySelector("#room-float-panel"));
       });
       socket.on("room:host-changed", data => {
@@ -275,14 +304,19 @@
           if (!response || !response.ok) return;
           syncSeats(response.seats || []);
           room.online = [];
+          // Treat null as an authoritative cleared host value after reconnect.
+          room.host = response.hostUid ? localKeyForUid(response.hostUid, "مضيف الغرفة") : null;
           const currentOnline = Array.isArray(response.online) ? response.online : (response.peers || []);
           for (const peer of currentOnline) {
             const key = localKeyForUid(peer.uid, peer.displayName, peer.isOwner);
             if (peer.isOwner === true) room.owner = key;
+            if (peer.isHost === true) room.host = key;
             if (!room.online.includes(key)) room.online.push(key);
           }
           const selfKey = localKeyForUid(response.uid, "", response.isOwner);
           if (response.isOwner === true) room.owner = selfKey;
+          if (response.isHost === true) room.host = selfKey;
+          if (response.hostUid) room.host = localKeyForUid(response.hostUid, "مضيف الغرفة");
           if (!room.online.includes(selfKey)) room.online.push(selfKey);
           renderRoom(document.querySelector("#room-float-panel"));
         });
@@ -547,7 +581,7 @@
     };
     const host = container.querySelector("#hostMic");
     if (host) host.onclick = async () => {
-      if (!room || room.owner !== me) return toast("مايك المضيف مخصص لمالك الغرفة");
+      if (!room || (room.owner !== me && room.host !== me)) return toast("مايك المضيف مخصص لصاحب الغرفة أو المضيف المعتمد");
       if (!voiceSession || !voiceSession.liveRoom) return toast("انتظر اتصال الصوت أولاً");
       try { await setLocalMicrophone(!talk); }
       catch (error) { toast(error.message || "تعذر تشغيل مايك المضيف"); }
@@ -598,6 +632,457 @@
       };
     });
   };
+
+
+  // Compact owner/appointed-host console for managing the 24 speaker seats.
+  function installMicManager() {
+    if (window.__migoMicManagerInstalled) return;
+    window.__migoMicManagerInstalled = true;
+    const css = document.createElement("style");
+    css.textContent = `
+      #migo-mic-manager{position:fixed;right:12px;bottom:105px;z-index:2147483000;font:14px sans-serif;color:#fff}
+      #migo-mic-manager-toggle{border:1px solid #f5cf62;border-radius:22px;padding:10px 14px;background:#24152e;color:#ffe28a;font-weight:700;box-shadow:0 4px 18px #0009}
+      #migo-mic-manager-panel{display:none;width:min(310px,88vw);max-height:55vh;overflow:auto;margin-top:8px;padding:12px;border:1px solid #e9c45c;border-radius:16px;background:rgba(15,9,23,.97);box-shadow:0 8px 30px #000b}
+      #migo-mic-manager-panel.open{display:block}
+      #migo-mic-manager-panel label{display:block;margin:8px 0 4px;color:#f4d88c;font-size:12px}
+      #migo-mic-manager-panel select,#migo-mic-manager-panel input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #856caa;border-radius:9px;background:#241a30;color:#fff}
+      #migo-mic-manager-panel button{margin-top:8px;width:100%;padding:9px;border:0;border-radius:9px;background:linear-gradient(90deg,#9b45d8,#d44a9b);color:#fff;font-weight:700}
+      #migo-mic-manager-panel small{display:block;color:#c9b8d6;margin-top:6px}
+    `;
+    document.head.appendChild(css);
+    const ensure = () => {
+      const root = document.querySelector("#room-float-panel");
+      if (!root || !document.body.classList.contains("inroom")) {
+        document.getElementById("migo-mic-manager")?.remove();
+        return;
+      }
+      const allowed = room && (room.owner === me || room.host === me);
+      let wrap = document.getElementById("migo-mic-manager");
+      if (!allowed) { if (wrap) wrap.remove(); return; }
+      if (wrap) return;
+      wrap = document.createElement("div");
+      wrap.id = "migo-mic-manager";
+      wrap.innerHTML = '<button id="migo-mic-manager-toggle" type="button">إدارة المايكات</button><div id="migo-mic-manager-panel"><b>إدارة مقاعد المتحدثين</b><label>المستخدم المتصل</label><select id="migo-mic-target"></select><label>رقم المايك</label><select id="migo-mic-seat"></select><button id="migo-mic-assign" type="button">تخصيص المايك للمستخدم</button><button id="migo-mic-remove" type="button">سحب المايك من المستخدم</button><div id="migo-host-appoint" style="display:none"><label>UID المضيف الجديد</label><input id="migo-host-uid" inputmode="numeric" placeholder="اكتب رقم المستخدم"><button id="migo-host-save" type="button">تعيين حساب المضيف</button></div><small>التحكم متاح لصاحب الغرفة والمضيف المعتمد فقط</small></div>';
+      document.body.appendChild(wrap);
+      const panel=wrap.querySelector("#migo-mic-manager-panel");
+      wrap.querySelector("#migo-mic-manager-toggle").onclick=()=>panel.classList.toggle("open");
+      const target=wrap.querySelector("#migo-mic-target"), seat=wrap.querySelector("#migo-mic-seat");
+      const refresh=()=>{
+        const old=target.value;
+        target.replaceChildren();
+        (room.online||[]).forEach(key=>{
+          const user=DB.users&&DB.users[key]; if(!user||!user.uid)return;
+          const option=document.createElement("option");option.value=String(user.uid);option.textContent=(user.name||"مستخدم")+" — "+user.uid;target.appendChild(option);
+        });
+        if([...target.options].some(o=>o.value===old))target.value=old;
+        seat.replaceChildren();
+        for(let n=1;n<=24;n++){const o=document.createElement("option");o.value=String(n);o.textContent="مايك "+n;seat.appendChild(o);}
+        wrap.querySelector("#migo-host-appoint").style.display=room.owner===me?"block":"none";
+      };
+      refresh();
+      window.__migoRefreshMicManager = refresh;
+      wrap.querySelector("#migo-mic-assign").onclick=async()=>{
+        try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"seat:assign",{uid:Number(target.value),seat:Number(seat.value)});toast("تم تخصيص المايك");}
+        catch(e){toast(e.message||"تعذر تخصيص المايك");}
+      };
+      wrap.querySelector("#migo-mic-remove").onclick=async()=>{
+        try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"seat:remove",{uid:Number(target.value)});toast("تم سحب المايك");}
+        catch(e){toast(e.message||"تعذر سحب المايك");}
+      };
+      wrap.querySelector("#migo-host-save").onclick=async()=>{
+        try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"host:set-account",{uid:Number(wrap.querySelector("#migo-host-uid").value)});toast("تم تعيين المضيف");}
+        catch(e){toast(e.message||"تعذر تعيين المضيف");}
+      };
+    };
+    const observer=new MutationObserver(ensure);
+    observer.observe(document.body,{childList:true,subtree:true});
+    ensure();
+  }
+  installMicManager();
+
+  // MigoLive concert-room visual theme (v944). Presentation only:
+  // room membership, seat leases, microphone permissions and audio transport stay unchanged.
+  function installConcertRoomTheme() {
+    if (document.getElementById("migo-concert-room-theme-v944")) return;
+    const style = document.createElement("style");
+    style.id = "migo-concert-room-theme-v944";
+    style.textContent = `
+      body.inroom #room-float-panel {
+        background:
+          radial-gradient(ellipse at 50% 24%,rgba(255,190,30,.22),transparent 29%),
+          radial-gradient(ellipse at 12% 43%,rgba(157,32,255,.32),transparent 27%),
+          radial-gradient(ellipse at 88% 48%,rgba(36,110,255,.25),transparent 30%),
+          linear-gradient(180deg,#09070a 0%,#18101c 54%,#08070a 100%)!important;
+        color:#fff!important;
+      }
+      body.inroom #room-float-panel:before {
+        content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+        background:
+          radial-gradient(ellipse at 50% 88%,rgba(255,255,255,.11),transparent 25%),
+          radial-gradient(ellipse at 18% 32%,rgba(255,210,54,.24),transparent 4%),
+          radial-gradient(ellipse at 82% 34%,rgba(113,48,255,.30),transparent 5%),
+          linear-gradient(112deg,transparent 0 17%,rgba(255,218,69,.12) 18%,transparent 23% 100%),
+          linear-gradient(72deg,transparent 0 74%,rgba(129,63,255,.14) 78%,transparent 83% 100%),
+          linear-gradient(180deg,transparent 0 72%,rgba(0,0,0,.38) 100%);
+      }
+      body.inroom #room-float-panel > * {position:relative;z-index:1}
+      body.inroom .mygo-room-top {
+        display:flex!important;align-items:center!important;gap:7px!important;
+        min-height:54px!important;height:auto!important;padding:7px 9px!important;
+        border:0!important;border-radius:0!important;background:rgba(0,0,0,.58)!important;
+        box-shadow:none!important;backdrop-filter:blur(9px)!important;
+      }
+      body.inroom .room-close,body.inroom .room-top-action {
+        width:38px!important;height:38px!important;flex:0 0 38px!important;
+        border:0!important;border-radius:50%!important;background:rgba(255,255,255,.15)!important;
+        color:#fff!important;font-size:21px!important;box-shadow:0 3px 12px #0008!important;
+      }
+      body.inroom .room-title-card {
+        min-width:0!important;max-width:none!important;flex:1 1 auto!important;
+        border:0!important;border-radius:12px!important;
+        background:linear-gradient(100deg,rgba(40,37,34,.94),rgba(74,60,38,.78))!important;
+        box-shadow:none!important;color:#fff!important;
+      }
+      body.inroom .room-title-name {color:#fff!important;font-size:13px!important}
+      body.inroom .room-title-meta {color:#eee!important;font-size:10px!important}
+      body.inroom .room-vip-badge {
+        flex:0 0 auto!important;background:linear-gradient(135deg,#f5c83e,#a76b12)!important;
+        color:#241400!important;border:1px solid #ffe58a!important;font-weight:900!important;
+      }
+      body.inroom .mygo-room-stage {
+        display:flex!important;align-items:center!important;justify-content:center!important;
+        min-height:148px!important;height:148px!important;margin:4px 0 8px!important;
+        border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;
+      }
+      body.inroom .mygo-room-host {color:#fff!important;text-shadow:0 2px 8px #000!important}
+      body.inroom .host-mic-seat {
+        border:3px solid #f4d05e!important;
+        box-shadow:0 0 0 4px rgba(255,204,72,.18),0 0 25px rgba(255,194,45,.7)!important;
+      }
+      body.inroom .host-mic-label {color:#fff!important}
+      body.inroom .rbg {
+        margin:0!important;padding:10px 4px 14px!important;border:0!important;
+        border-radius:0!important;background:rgba(0,0,0,.17)!important;box-shadow:none!important;
+      }
+      body.inroom .seats {
+        display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        gap:14px 3px!important;width:100%!important;max-height:43dvh!important;
+        overflow-y:auto!important;overflow-x:hidden!important;padding:10px 2px 14px!important;
+        align-content:start!important;
+      }
+      body.inroom .seat {
+        min-width:0!important;width:100%!important;display:flex!important;
+        flex-direction:column!important;align-items:center!important;gap:4px!important;
+        color:#fff!important;text-shadow:0 2px 5px #000!important;font-size:10px!important;
+        background:transparent!important;border:0!important;
+      }
+      body.inroom .seat .av {
+        width:clamp(40px,11vw,60px)!important;height:clamp(40px,11vw,60px)!important;
+        border:2px solid #72d8ed!important;border-radius:50%!important;
+        background:linear-gradient(145deg,#45434b,#16141b)!important;
+        box-shadow:0 0 0 4px rgba(78,208,238,.15),0 5px 15px #000b!important;
+      }
+      body.inroom .seat.on .av,body.inroom .seat.talk .av {
+        border-color:#ffce55!important;
+        box-shadow:0 0 0 4px rgba(255,207,82,.2),0 0 20px rgba(255,199,62,.75)!important;
+      }
+      body.inroom .seat .av img {
+        width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important;
+      }
+      body.inroom .chat {
+        min-height:110px!important;max-height:29dvh!important;padding:10px!important;
+        border:0!important;border-radius:0!important;background:rgba(0,0,0,.30)!important;color:#fff!important;
+      }
+      body.inroom .msg {align-items:flex-start!important;gap:7px!important}
+      body.inroom .msg .bb {
+        border:2px solid rgba(255,87,190,.9)!important;border-radius:18px!important;
+        background:linear-gradient(135deg,rgba(28,12,23,.90),rgba(18,10,20,.82))!important;
+        box-shadow:0 0 10px rgba(255,65,190,.28),inset 0 0 12px rgba(255,255,255,.05)!important;
+        color:#fff!important;
+      }
+      body.inroom .room-compose {
+        position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+        width:100%!important;max-width:none!important;transform:none!important;
+        padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;
+        background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.96))!important;
+        border:0!important;backdrop-filter:blur(12px)!important;z-index:999!important;
+      }
+      body.inroom .room-compose .row {gap:6px!important;align-items:center!important}
+      body.inroom .room-compose button {
+        width:42px!important;min-width:42px!important;flex:0 0 42px!important;height:42px!important;
+        border:1px solid rgba(255,255,255,.18)!important;border-radius:50%!important;
+        background:rgba(255,255,255,.18)!important;color:#fff!important;box-shadow:0 3px 10px #0008!important;
+      }
+      body.inroom .room-compose #gift {order:1!important}
+      body.inroom .room-compose #roomGames {order:2!important}
+      body.inroom .room-compose #emo {order:3!important}
+      body.inroom .room-compose #inviteRoom {order:4!important}
+      body.inroom .room-compose #mi {
+        min-width:0!important;flex:1 1 auto!important;width:auto!important;order:5!important;
+        border:1px solid #d8a94b!important;border-radius:24px!important;
+        background:rgba(18,14,24,.94)!important;color:#fff!important;
+      }
+      body.inroom .room-compose #mi::placeholder {color:#ddd!important}
+      body.inroom .room-compose #sd {order:6!important;background:#8c35df!important}
+      body.inroom .room-compose #mic {order:7!important}
+      @media(max-width:390px) {
+        body.inroom .room-compose button {width:36px!important;min-width:36px!important;flex-basis:36px!important}
+      }
+    `;
+    /* Strongly override the legacy 4-column mobile rule in index.html.
+       The #room-float-panel ID has higher specificity than body.inroom. */
+    style.textContent += `
+      #room-float-panel .seats,
+      #room-float-panel .seats.many {
+        display:grid!important;
+        grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        justify-items:center!important;
+        align-items:start!important;
+        gap:clamp(8px,2.2vw,14px) 4px!important;
+        width:100%!important;
+        max-height:43dvh!important;
+        overflow-y:auto!important;
+        overflow-x:hidden!important;
+      }
+      #room-float-panel .seat {
+        min-width:0!important;width:100%!important;
+        display:flex!important;flex-direction:column!important;
+        align-items:center!important;
+      }
+      #room-float-panel .seat .av {
+        width:clamp(38px,10.5vw,58px)!important;
+        height:clamp(38px,10.5vw,58px)!important;
+      }
+      @media(max-width:390px) {
+        #room-float-panel .seats,
+        #room-float-panel .seats.many {
+          grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        }
+      }
+    `;
+    style.textContent += `
+      /* Screenshot-matched concert room layout */
+      body.inroom #room-float-panel {
+        background:#08080d url("assets/migo-concert-stage.svg") center center / cover no-repeat!important;
+        color:#fff!important;
+      }
+      body.inroom #room-float-panel:before {
+        background:linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,.06) 34%,rgba(0,0,0,.16) 70%,rgba(0,0,0,.55))!important;
+      }
+      body.inroom .mygo-room-top {
+        background:linear-gradient(180deg,rgba(0,0,0,.86),rgba(0,0,0,.34))!important;
+        border:0!important;border-radius:0 0 18px 18px!important;
+        padding:8px 10px!important;min-height:62px!important;
+      }
+      body.inroom .mygo-room-stage {
+        min-height:132px!important;height:132px!important;
+        background:transparent!important;
+        align-items:flex-start!important;padding-top:8px!important;
+      }
+      body.inroom .rbg {
+        background:transparent!important;border:0!important;
+        padding:0 10px 8px!important;
+      }
+      body.inroom .seats,
+      body.inroom .seats.many {
+        display:grid!important;
+        grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        gap:clamp(12px,3vw,22px) 5px!important;
+        max-height:42dvh!important;overflow-y:auto!important;
+        padding:10px 4px 16px!important;
+      }
+      body.inroom .seat {background:transparent!important;color:#fff!important}
+      body.inroom .seat .av {
+        width:clamp(48px,13vw,76px)!important;
+        height:clamp(48px,13vw,76px)!important;
+        border:2px solid #6bd9f5!important;
+        box-shadow:0 0 0 5px rgba(86,205,244,.14),0 0 20px rgba(75,195,255,.42)!important;
+      }
+      body.inroom .seat.on .av,body.inroom .seat.talk .av {
+        border-color:#ffce55!important;
+        box-shadow:0 0 0 5px rgba(255,207,82,.22),0 0 22px rgba(255,199,62,.75)!important;
+      }
+      body.inroom .chat {
+        background:transparent!important;
+        min-height:100px!important;max-height:31dvh!important;
+        padding:8px 10px!important;
+      }
+      body.inroom .msg .bb {
+        background:linear-gradient(135deg,rgba(15,10,14,.90),rgba(25,10,22,.78))!important;
+        border:2px solid #ff70c8!important;border-radius:18px!important;
+        box-shadow:0 0 12px rgba(255,70,190,.42),inset 0 0 10px rgba(255,255,255,.08)!important;
+      }
+      body.inroom .room-compose {
+        background:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.78))!important;
+        border-top:1px solid rgba(255,255,255,.12)!important;
+      }
+      body.inroom .room-compose button {
+        border:0!important;background:rgba(22,22,28,.78)!important;
+        box-shadow:0 3px 12px #0009!important;
+      }
+      body.inroom .room-compose #gift {background:linear-gradient(135deg,#ffcc55,#e8479c)!important}
+      body.inroom .room-compose #sd {background:linear-gradient(135deg,#ffb52e,#ed397c)!important}
+      @media(max-width:390px) {
+        body.inroom .seats,body.inroom .seats.many {
+          grid-template-columns:repeat(6,minmax(0,1fr))!important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Final screenshot-matched royal purple / gold finish.
+    if (!document.getElementById("migo-room-reference-finish")) {
+      const finish = document.createElement("style");
+      finish.id = "migo-room-reference-finish";
+      finish.textContent = `
+        body.inroom #room-float-panel {
+          background:
+            radial-gradient(ellipse at 50% 35%,rgba(140,55,255,.24),transparent 54%),
+            linear-gradient(180deg,#10071f 0%,#1b0b32 48%,#080611 100%)!important;
+          color:#fff!important;
+          border:2px solid #d7ae48!important;
+          border-radius:28px!important;
+          overflow:hidden!important;
+          box-shadow:0 0 22px rgba(173,100,255,.28),inset 0 0 26px rgba(255,208,93,.08)!important;
+        }
+        body.inroom .mygo-room-top {
+          margin:0 0 8px!important;
+          min-height:76px!important;
+          padding:9px 12px!important;
+          border:1px solid rgba(255,218,112,.92)!important;
+          border-radius:22px!important;
+          background:linear-gradient(105deg,rgba(35,12,62,.98),rgba(20,8,37,.96))!important;
+          box-shadow:0 0 16px rgba(255,203,82,.17),inset 0 0 18px rgba(174,90,255,.14)!important;
+        }
+        body.inroom .room-title-card {
+          border:1px solid rgba(239,198,94,.7)!important;
+          border-radius:18px!important;
+          background:linear-gradient(135deg,rgba(70,34,103,.94),rgba(28,12,49,.96))!important;
+        }
+        body.inroom .room-vip-badge {
+          border:2px solid #ffe58a!important;
+          border-radius:50%!important;
+          background:radial-gradient(circle at 35% 25%,#ffe9a0,#b77b16 72%,#5b3509)!important;
+          box-shadow:0 0 14px rgba(255,205,67,.55)!important;
+        }
+        body.inroom .mygo-room-stage {
+          margin:7px 4px 9px!important;
+          min-height:142px!important;height:142px!important;
+          border:1px solid rgba(255,215,105,.85)!important;
+          border-radius:28px!important;
+          background:linear-gradient(90deg,rgba(25,8,48,.3),rgba(92,35,147,.18),rgba(25,8,48,.3))!important;
+          box-shadow:0 0 18px rgba(177,79,255,.28),inset 0 -8px 22px rgba(255,198,59,.12)!important;
+        }
+        body.inroom .host-mic-seat {
+          border:3px solid #ffe17b!important;
+          background:radial-gradient(circle at 35% 25%,#9a5be0,#35115c 72%,#170725)!important;
+          box-shadow:0 0 0 5px rgba(255,213,99,.16),0 0 28px rgba(255,201,70,.72)!important;
+        }
+        body.inroom .host-mic-label {
+          color:#ffe58a!important;
+          text-shadow:0 2px 8px #000!important;
+        }
+        body.inroom .rbg {
+          margin:0 3px 8px!important;
+          padding:10px 8px 14px!important;
+          border:1px solid rgba(255,211,102,.78)!important;
+          border-radius:28px!important;
+          background:linear-gradient(155deg,rgba(28,10,51,.92),rgba(12,7,26,.94))!important;
+          box-shadow:0 0 16px rgba(255,203,82,.12),inset 0 0 20px rgba(140,67,219,.12)!important;
+        }
+        body.inroom #room-float-panel .seats,
+        body.inroom #room-float-panel .seats.many {
+          grid-template-columns:repeat(6,minmax(0,1fr))!important;
+          gap:clamp(8px,2vw,12px) 3px!important;
+          max-height:45dvh!important;
+          overflow-x:hidden!important;
+          padding:6px 2px 10px!important;
+        }
+        body.inroom #room-float-panel .seat {
+          gap:4px!important;
+          color:#ffe7a0!important;
+          text-shadow:0 2px 5px #000!important;
+        }
+        body.inroom #room-float-panel .seat .av {
+          width:clamp(32px,9vw,34px)!important;
+          height:clamp(32px,9vw,34px)!important;
+          border:2px solid #f5d36d!important;
+          border-radius:50%!important;
+          background:radial-gradient(circle at 35% 25%,#9a60d5,#482071 70%,#211032)!important;
+          box-shadow:0 0 0 2px rgba(255,212,103,.12),0 0 9px rgba(255,204,75,.3)!important;
+        }
+        body.inroom #room-float-panel .seat.on .av,
+        body.inroom #room-float-panel .seat.talk .av {
+          border-color:#fff0a0!important;
+          box-shadow:0 0 0 5px rgba(255,213,91,.22),0 0 24px rgba(255,206,72,.82)!important;
+        }
+        body.inroom #room-float-panel .seat > span:not(.av),
+        body.inroom #room-float-panel .seat .seat-name,
+        body.inroom #room-float-panel .seat .name {
+          display:inline-block!important;
+          padding:3px 9px!important;
+          border:1px solid #d9b44e!important;
+          border-radius:14px!important;
+          background:rgba(19,9,31,.92)!important;
+          color:#ffe9a6!important;
+          font-size:9px!important;
+          line-height:1.15!important;
+        }
+        body.inroom .chat {
+          background:rgba(11,6,22,.5)!important;
+          border:1px solid rgba(224,184,82,.35)!important;
+          border-radius:18px!important;
+        }
+        body.inroom .msg .bb {
+          border:1px solid #d957b5!important;
+          border-radius:18px!important;
+          background:linear-gradient(135deg,rgba(45,17,63,.96),rgba(22,9,35,.96))!important;
+          box-shadow:0 0 12px rgba(235,78,194,.25)!important;
+        }
+        body.inroom .room-compose {
+          left:8px!important;right:8px!important;bottom:6px!important;
+          width:auto!important;
+          padding:8px 9px calc(8px + env(safe-area-inset-bottom,0px))!important;
+          border:1px solid rgba(213,171,75,.8)!important;
+          border-radius:26px!important;
+          background:linear-gradient(100deg,rgba(40,13,67,.98),rgba(17,8,33,.98))!important;
+          box-shadow:0 0 20px rgba(166,70,255,.28)!important;
+        }
+        body.inroom .room-compose button {
+          border:1px solid rgba(255,220,123,.65)!important;
+          background:linear-gradient(145deg,#51217e,#24103c)!important;
+          box-shadow:0 0 10px rgba(255,204,79,.16)!important;
+        }
+        body.inroom .room-compose #gift,
+        body.inroom .room-compose #sd {
+          background:linear-gradient(145deg,#ffd45e,#e34b98)!important;
+          color:#27102d!important;
+        }
+        #migo-mic-manager {right:16px!important;bottom:calc(92px + env(safe-area-inset-bottom,0px))!important}
+        #migo-mic-manager-toggle {
+          padding:12px 18px!important;
+          border:2px solid #ffe17a!important;
+          border-radius:28px!important;
+          background:linear-gradient(135deg,#30104f,#170b2b)!important;
+          color:#ffe38a!important;
+          font-size:16px!important;
+          box-shadow:0 0 18px rgba(255,204,75,.42)!important;
+        }
+        @media(max-width:390px) {
+          body.inroom #room-float-panel .seats,
+          body.inroom #room-float-panel .seats.many {
+            grid-template-columns:repeat(6,minmax(0,1fr))!important;
+          }
+        }
+      `;
+      document.head.appendChild(finish);
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installConcertRoomTheme, { once:true });
+  } else {
+    installConcertRoomTheme();
+  }
 
   wrapRoomList();
   window.migoVoiceRoom = {

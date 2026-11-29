@@ -12,7 +12,7 @@ router.use(requireAuth);
 function roomView(room, userId) {
   return {
     id: room.roomCode, name: room.name, description: room.description,
-    ownerUid: room.owner?.uid, membersCount: room.members.length,
+    ownerUid: room.owner?.uid, hostUid: room.hostUser?.uid || null, membersCount: room.members.length,
     capacity: room.capacity, isPrivate: room.isPrivate,
     isMember: room.members.some(id => String(id._id || id) === userId),
     status: room.status, createdAt: room.createdAt
@@ -22,8 +22,8 @@ function roomView(room, userId) {
 router.get("/", async (req, res, next) => {
   try {
     const rooms = await Room.find({ status: "open" })
-      .select("roomCode name description owner members capacity isPrivate status createdAt")
-      .populate("owner", "uid displayName")
+      .select("roomCode name description owner hostUser members capacity isPrivate status createdAt")
+      .populate("owner", "uid displayName").populate("hostUser", "uid displayName")
       .sort({ updatedAt: -1 }).limit(100).lean();
     return res.json({ ok: true, rooms: rooms.map(r => roomView(r, req.auth.sub)) });
   } catch (error) { return next(error); }
@@ -109,17 +109,24 @@ router.post("/:roomCode/leave", async (req, res, next) => {
     const room = await Room.findOne({ roomCode: Number(req.params.roomCode) });
     if (!room) return res.status(404).json({ ok: false, message: "الغرفة غير موجودة" });
     const wasOwner = String(room.owner) === req.auth.sub;
+    const wasHost = String(room.hostUser || "") === req.auth.sub;
     room.members.pull(req.auth.sub);
     room.speakerSeats = (room.speakerSeats || []).filter(seat => String(seat.userId) !== req.auth.sub);
 
-    // A room is independent from its current host/microphone holder.
-    // If the owner leaves, promote the next remaining member instead of closing the room.
+    // A departing host must not retain privileges after leaving. If the host
+    // becomes the promoted owner, owner privileges replace the separate host role.
     let newOwnerUid = null;
+    let hostChanged = wasHost;
+    if (wasHost) room.hostUser = null;
     if (wasOwner && room.members.length > 0) {
       const nextOwnerId = room.members[0];
       room.owner = nextOwnerId;
       const nextOwner = await User.findById(nextOwnerId).select("uid").lean();
       newOwnerUid = nextOwner?.uid ?? null;
+      if (String(room.hostUser || "") === String(nextOwnerId)) {
+        room.hostUser = null;
+        hostChanged = true;
+      }
     }
     await room.save();
     await RoomPresence.deleteMany({ roomCode: Number(room.roomCode), userId: req.auth.sub });
@@ -131,6 +138,11 @@ router.post("/:roomCode/leave", async (req, res, next) => {
       if (wasOwner && newOwnerUid !== null) {
         io.to("room:" + room.roomCode).emit("room:host-changed", {
           roomCode: room.roomCode, ownerUid: newOwnerUid
+        });
+      }
+      if (hostChanged) {
+        io.to("room:" + room.roomCode).emit("room:host-account", {
+          uid: room.hostUser ? (await User.findById(room.hostUser).select("uid").lean())?.uid ?? null : null
         });
       }
       // Remove every live socket belonging to the leaver from this room.

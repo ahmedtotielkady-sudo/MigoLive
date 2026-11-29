@@ -43,6 +43,20 @@ function memberView(user) {
   };
 }
 
+// GET /api/admin/users/summary — global totals from the shared MongoDB user collection.
+router.get("/summary", async (req, res, next) => {
+  try {
+    const [totalUsers, totals] = await Promise.all([
+      User.countDocuments({}),
+      User.aggregate([
+        { $group: { _id: null, totalCoins: { $sum: { $ifNull: ["$coins", 0] } } } }
+      ])
+    ]);
+    const totalCoins = Number(totals[0] && totals[0].totalCoins) || 0;
+    return res.json({ ok: true, totalUsers, totalCoins });
+  } catch (error) { return next(error); }
+});
+
 // GET /api/admin/users?q=&status=all|active|banned&page=1&limit=30
 router.get("/", async (req, res, next) => {
   try {
@@ -50,11 +64,18 @@ router.get("/", async (req, res, next) => {
     const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 30));
     const status = ["active", "banned"].includes(String(req.query.status || ""))
       ? String(req.query.status) : "";
-    const q = String(req.query.q || "").trim().slice(0, 80);
+    // Accept Arabic-Indic and Persian numerals as well as Western digits.
+    // Owner searches often come from phones configured with an Arabic keyboard.
+    const rawQuery = String(req.query.q || "").normalize("NFKC").trim().slice(0, 80);
+    const q = rawQuery
+      .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+      .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+      .replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i, "")
+      .trim();
     const filter = {};
     if (status) filter.status = status;
     if (q) {
-      const numericUid = /^\d{1,10}$/.test(q) ? Number(q) : null;
+      const numericUid = /^\\d{1,10}$/.test(q) ? Number(q) : null;
       const regex = new RegExp(escapeRegex(q), "i");
       filter.$or = [
         { username: regex },

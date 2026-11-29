@@ -146,11 +146,11 @@ function attachRealtime(httpServer, allowedOrigins) {
 
   async function memberContext(socket, roomCode) {
     const room = await Room.findOne({ roomCode: Number(roomCode), status: "open" })
-      .select("roomCode owner members speakerSeats").lean();
+      .select("roomCode owner hostUser members speakerSeats").lean();
     if (!room || !room.members.some(id => String(id) === socket.auth.sub)) return null;
     const user = await User.findById(socket.auth.sub).select("uid displayName role").lean();
     if (!user) return null;
-    return { room, user, isOwner: String(room.owner) === socket.auth.sub, isAdmin: user.role === "admin" || user.role === "owner" };
+    return { room, user, isOwner: String(room.owner) === socket.auth.sub, isHost: String(room.hostUser || "") === socket.auth.sub, isController: String(room.owner) === socket.auth.sub || String(room.hostUser || "") === socket.auth.sub, isAdmin: user.role === "admin" || user.role === "owner" };
   }
 
 async function seatSnapshot(room) {
@@ -166,7 +166,7 @@ async function seatSnapshot(room) {
       const key = String(s.userId);
       const uid = uidById.get(key);
       const seat = Number(s.seat);
-      if (!uid || !Number.isInteger(seat) || seat < 1 || seat > 25) continue;
+      if (!uid || !Number.isInteger(seat) || seat < 1 || seat > 24) continue;
       if (byUser.has(key)) {
         const previous = byUser.get(key);
         usedSeats.delete(previous.seat);
@@ -186,6 +186,7 @@ async function seatSnapshot(room) {
 
   io.on("connection", socket => {
     socket.join("user:" + String(socket.auth.sub));
+    socket.join("game:veggie");
     socket.on("room:heartbeat", async (_payload = {}, ack = () => {}) => {
       try {
         const roomCode = socket.data.roomCode;
@@ -233,10 +234,14 @@ async function seatSnapshot(room) {
           try {
             // Another device/tab for this account may still be in the old room.
             // Do not revoke its LiveKit participant or remove its shared speaker seat.
-            const remainingSockets = await io.in("room:" + previous).fetchSockets();
-            const sameUserStillPresent = remainingSockets.some(
-              peer => String(peer.auth?.sub) === String(socket.auth.sub)
-            );
+            // MongoDB presence is shared across API replicas; the local Socket.IO
+            // adapter cannot see sockets connected to another Railway replica.
+            const sameUserStillPresent = await RoomPresence.exists({
+              roomCode: Number(previous),
+              userId: socket.auth.sub,
+              socketId: { $ne: socket.id },
+              expiresAt: { $gt: new Date() }
+            });
             if (!sameUserStillPresent) {
               await livekitRemove(previous, socket.auth.sub);
               const previousRoom = await Room.findOneAndUpdate(
@@ -278,14 +283,18 @@ async function seatSnapshot(room) {
           onlineByUser.set(String(peer.userId), {
             uid: peer.uid,
             displayName: String(peer.displayName || ""),
-            isOwner: String(peer.userId) === String(ctx.room.owner)
+            isOwner: String(peer.userId) === String(ctx.room.owner),
+            isHost: String(peer.userId) === String(ctx.room.hostUser || "")
           });
         }
         const online = [...onlineByUser.values()];
         const peers = online.filter(peer => Number(peer.uid) !== Number(ctx.user.uid));
+        // Full roster snapshots make every client converge on the same room membership,
+        // even if an individual peer-joined event was missed during a reconnect.
+        emitRoom(roomCode, "room:roster", { roomCode, online });
         /* Keep Socket.IO room membership for same-process signaling; MongoDB presence
            is the cross-replica source of truth for the visible online roster. */
-        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, peers, online, seats: await seatSnapshot(ctx.room) });
+        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, seats: await seatSnapshot(ctx.room) });
         socket.to("room:" + key).emit("room:peer-joined", {
           socketId: socket.id, uid: ctx.user.uid, displayName: ctx.user.displayName, isOwner: ctx.isOwner
         });
@@ -323,15 +332,100 @@ async function seatSnapshot(room) {
       });
     }
 
+    // Only the room owner may appoint or replace the dedicated room host account.
+    socket.on("host:set-account", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socket.data.roomCode;
+        const ctx = roomCode && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isOwner) return ack({ ok: false, error: "FORBIDDEN" });
+        const targetUid = Number(payload.uid);
+        if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
+        const target = await User.findOne({ uid: targetUid, status: "active" }).select("_id uid").lean();
+        if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) {
+          return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
+        }
+        const previousHostId = ctx.room.hostUser ? String(ctx.room.hostUser) : null;
+        await Room.updateOne({ _id: ctx.room._id }, { $set: { hostUser: target._id } });
+        // Revoke the former host's live microphone immediately unless they still
+        // hold a normal speaker seat or are the room owner.
+        if (previousHostId && previousHostId !== String(target._id) && previousHostId !== String(ctx.room.owner)) {
+          const previousHost = await User.findById(previousHostId).select("_id uid").lean();
+          const stillHasSeat = (ctx.room.speakerSeats || []).some(seat => String(seat.userId) === previousHostId);
+          if (previousHost && !stillHasSeat) {
+            await releaseMic(roomCode, previousHost._id);
+            await livekitRevoke(roomCode, previousHost._id);
+            emitRoom(roomCode, "mic:state", { uid: previousHost.uid, enabled: false });
+          }
+        }
+        emitRoom(roomCode, "room:host-account", { uid: targetUid });
+        return ack({ ok: true, hostUid: targetUid });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
+    // The owner or appointed host may place any room member in one of 24 speaker seats.
+    socket.on("seat:assign", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socket.data.roomCode;
+        const ctx = roomCode && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        const seat = Number(payload.seat);
+        const targetUid = Number(payload.uid);
+        if (!Number.isInteger(seat) || seat < 1 || seat > 24 ||
+            !Number.isSafeInteger(targetUid) || targetUid < 1) {
+          return ack({ ok: false, error: "INVALID_SEAT" });
+        }
+        const target = await User.findOne({ uid: targetUid, status: "active" }).select("_id uid").lean();
+        if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) {
+          return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
+        }
+        const updated = await Room.findOneAndUpdate(
+          { _id: ctx.room._id, status: "open",
+            speakerSeats: { $not: { $elemMatch: { seat, userId: { $ne: target._id } } } } },
+          [{ $set: { speakerSeats: { $concatArrays: [
+            { $filter: { input: { $ifNull: ["$speakerSeats", []] }, as: "speaker",
+              cond: { $and: [
+                { $ne: ["$speaker.userId", target._id] },
+                { $ne: ["$speaker.seat", seat] }
+              ] } } },
+            [{ seat, userId: target._id }]
+          ] } } }],
+          { new: true }
+        );
+        if (!updated) return ack({ ok: false, error: "SEAT_OCCUPIED" });
+        emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updated) });
+        return ack({ ok: true, seats: await seatSnapshot(updated) });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
+    socket.on("seat:remove", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socket.data.roomCode;
+        const ctx = roomCode && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        const targetUid = Number(payload.uid);
+        if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
+        const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
+        if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
+        const updated = await Room.findOneAndUpdate({ _id: ctx.room._id }, { $pull: { speakerSeats: { userId: target._id } } }, { new: true });
+        await releaseMic(roomCode, target._id);
+        await livekitRevoke(roomCode, target._id);
+        emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updated) });
+        emitRoom(roomCode, "mic:state", { uid: targetUid, enabled: false });
+        return ack({ ok: true });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
     socket.on("seat:take", async (payload = {}, ack = () => {}) => {
       try {
         const roomCode = socket.data.roomCode;
         const seat = Number(payload.seat);
-        if (!roomCode || !Number.isInteger(seat) || seat < 1 || seat > 25) {
+        if (!roomCode || !Number.isInteger(seat) || seat < 1 || seat > 24) {
           return ack({ ok: false, error: "INVALID_SEAT" });
         }
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
+        // Any authenticated room member may request a seat for themselves.
+        // Only seat:assign/remove and host controls are restricted to controllers.
         const userId = ctx.user._id;
         const room = await Room.findOneAndUpdate(
           {
@@ -341,7 +435,7 @@ async function seatSnapshot(room) {
               { speakerSeats: { $elemMatch: { userId } } },
               { $expr: { $lt: [
                 { $size: { $ifNull: ["$speakerSeats", []] } },
-                25
+                24
               ] } }
             ]
           },
@@ -380,8 +474,13 @@ async function seatSnapshot(room) {
         const roomCode = socket.data.roomCode;
         const ctx = roomCode && await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
+        // Controllers may clear their own seat; an assigned speaker may also
+        // release only their own seat, never another member's seat.
         const room = await Room.findOneAndUpdate(
-          { roomCode, status: "open" },
+          {
+            roomCode, status: "open",
+            ...(ctx.isController ? {} : { speakerSeats: { $elemMatch: { userId: ctx.user._id } } })
+          },
           { $pull: { speakerSeats: { userId: ctx.user._id } } },
           { new: true }
         );
@@ -401,10 +500,11 @@ async function seatSnapshot(room) {
         if (!roomCode) return ack({ ok: false, error: "NOT_IN_ROOM" });
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
-        const room = await Room.findOne({ roomCode, status: "open" }).select("owner speakerSeats").lean();
+        const room = await Room.findOne({ roomCode, status: "open" }).select("owner hostUser speakerSeats").lean();
         if (!room) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
         const isOwner = String(room.owner) === String(ctx.user._id);
-        const hasSeat = (room.speakerSeats || []).some(s => String(s.userId) === String(ctx.user._id));
+        const isHost = String(room.hostUser || "") === String(ctx.user._id);
+        const hasSeat = isHost || (room.speakerSeats || []).some(s => String(s.userId) === String(ctx.user._id));
         const muted = mutedUsers.get(String(roomCode) + ":" + socket.auth.sub) === true;
         if (payload.enabled === true && !isOwner && !hasSeat) {
           return ack({ ok: false, error: "SPEAKER_SEAT_REQUIRED" });
@@ -444,14 +544,14 @@ async function seatSnapshot(room) {
       try {
         const roomCode = socket.data.roomCode;
         const ctx = roomCode && await memberContext(socket, roomCode);
-        if (!ctx || (!ctx.isOwner && !ctx.isAdmin)) return ack({ ok: false, error: "FORBIDDEN" });
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
         const targetUid = Number(payload.uid);
         if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
         const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
         if (!target) return ack({ ok: false, error: "USER_NOT_FOUND" });
         const room = await Room.findOne({ roomCode, status: "open", members: target._id }).select("_id owner").lean();
         if (!room) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
-        if (String(room.owner) === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
+        if (String(room.owner) === String(target._id) || String(ctx.room.hostUser || "") === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
         const mute = payload.muted === true;
         mutedUsers.set(String(roomCode) + ":" + String(target._id), mute);
         if (mute) {
@@ -467,11 +567,11 @@ async function seatSnapshot(room) {
       try {
         const roomCode = socket.data.roomCode;
         const ctx = roomCode && await memberContext(socket, roomCode);
-        if (!ctx || (!ctx.isOwner && !ctx.isAdmin)) return ack({ ok: false, error: "FORBIDDEN" });
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
         const targetUid = Number(payload.uid);
         if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_TARGET" });
         const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
-        if (!target || String(target._id) === String(ctx.room.owner)) return ack({ ok: false, error: "INVALID_TARGET" });
+        if (!target || String(target._id) === String(ctx.room.owner) || String(target._id) === String(ctx.room.hostUser || "")) return ack({ ok: false, error: "INVALID_TARGET" });
         const updated = await Room.updateOne({ _id: ctx.room._id, members: target._id }, { $pull: { members: target._id, speakerSeats: { userId: target._id } } });
         if (!updated.modifiedCount) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
         mutedUsers.delete(String(roomCode) + ":" + String(target._id));
@@ -502,12 +602,31 @@ async function seatSnapshot(room) {
         await releaseMic(roomCode, socket.auth.sub, socket.id);
         await RoomPresence.deleteOne({ roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id });
         try {
+          const currentRoom = await Room.findOne({ roomCode: Number(roomCode), status: "open" })
+            .select("members owner hostUser").lean();
+          if (currentRoom) {
+            const activeRows = await RoomPresence.find({
+              roomCode: Number(roomCode), expiresAt: { $gt: new Date() },
+              userId: { $in: currentRoom.members }
+            }).select("userId uid displayName").sort({ createdAt: 1 }).lean();
+            const byUser = new Map();
+            for (const row of activeRows) byUser.set(String(row.userId), {
+              uid: row.uid, displayName: String(row.displayName || ""),
+              isOwner: String(row.userId) === String(currentRoom.owner),
+              isHost: String(row.userId) === String(currentRoom.hostUser || "")
+            });
+            emitRoom(roomCode, "room:roster", { roomCode: Number(roomCode), online: [...byUser.values()] });
+          }
           // A socket disconnect is not the same as the account leaving the room:
           // keep the shared LiveKit participant and seat while another socket remains.
-          const remainingSockets = await io.in("room:" + roomCode).fetchSockets();
-          const sameUserStillPresent = remainingSockets.some(
-            peer => String(peer.auth?.sub) === String(socket.auth.sub)
-          );
+          // Check the shared presence collection rather than local Socket.IO sockets:
+          // another device may be connected to a different API replica.
+          const sameUserStillPresent = await RoomPresence.exists({
+            roomCode: Number(roomCode),
+            userId: socket.auth.sub,
+            socketId: { $ne: socket.id },
+            expiresAt: { $gt: new Date() }
+          });
           if (!sameUserStillPresent) {
             await livekitRemove(roomCode, socket.auth.sub);
             emitRoom(roomCode, "room:peer-left", { socketId: socket.id, uid: socket.auth.uid });

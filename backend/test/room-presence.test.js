@@ -56,3 +56,50 @@ test("room presence server and client scripts parse without syntax errors", () =
     execFileSync(process.execPath, ["--check", path.join(root, file)]);
   }
 });
+
+
+test("only room owner and appointed host can control exactly 24 speaker seats", () => {
+  const model = fs.readFileSync(path.join(root, "backend/models/Room.js"), "utf8");
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  assert.match(model, /hostUser: \{ type: mongoose\.Schema\.Types\.ObjectId, ref: "User", default: null/);
+  assert.match(model, /speakerSeats:\s*\[\{[\s\S]*?max: 24/);
+  assert.match(realtime, /isController:\s*String\(room\.owner\)[\s\S]*?String\(room\.hostUser/);
+  for (const event of ["seat:assign", "seat:remove", "host:mute", "host:kick"]) {
+    const start = realtime.indexOf('socket.on("' + event + '"');
+    assert.notEqual(start, -1, event + " handler exists");
+    const handler = realtime.slice(start, start + 1100);
+    assert.match(handler, /ctx\.isController/, event + " checks controller permission");
+  }
+  const takeStart = realtime.indexOf('socket.on("seat:take"');
+  assert.notEqual(takeStart, -1, "seat:take handler exists");
+  const takeHandler = realtime.slice(takeStart, takeStart + 900);
+  assert.match(takeHandler, /if \(!ctx\) return ack\(\{ ok: false, error: "NOT_ROOM_MEMBER" \}\)/);
+  assert.doesNotMatch(takeHandler, /ctx\.isController/, "regular room members can request their own seat");
+  const leaveStart = realtime.indexOf('socket.on("seat:leave"');
+  assert.notEqual(leaveStart, -1, "seat:leave handler exists");
+  const leaveHandler = realtime.slice(leaveStart, leaveStart + 1300);
+  assert.match(leaveHandler, /ctx\.isController\s*\?\s*\{\}\s*:\s*\{\s*speakerSeats:\s*\{\s*\$elemMatch:\s*\{\s*userId:\s*ctx\.user\._id/);
+  assert.match(leaveHandler, /\$pull:\s*\{\s*speakerSeats:\s*\{\s*userId:\s*ctx\.user\._id/);
+  assert.match(realtime, /seat < 1 \|\| seat > 24/);
+  assert.match(realtime, /seat < 1 \|\| seat > 24\) continue/);
+  assert.match(realtime, /host:set-account/);
+});
+
+test("leaving room clears stale host privileges and broadcasts the new host state", () => {
+  const route = fs.readFileSync(path.join(root, "backend/routes/rooms.js"), "utf8");
+  const client = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.match(route, /const wasHost = String\(room\.hostUser \|\| ""\) === req\.auth\.sub/);
+  assert.match(route, /if \(wasHost\) room\.hostUser = null/);
+  assert.match(route, /String\(room\.hostUser \|\| ""\) === String\(nextOwnerId\)/);
+  assert.match(route, /emit\("room:host-account", \{[\s\S]*?uid: room\.hostUser[\s\S]*?: null/);
+  assert.match(client, /room\.host = data\.uid \? localKeyForUid\(data\.uid, "مضيف الغرفة"\) : null/);
+});
+
+
+test("concert room keeps the 24 speaker seats in a consistent six-column grid at every mobile width", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.ok(bridge.includes("#room-float-panel .seats"));
+  assert.ok(bridge.includes("grid-template-columns:repeat(6,minmax(0,1fr))"));
+  assert.ok(!bridge.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
+  assert.ok(bridge.includes("for(let n=1;n<=24;n++)"));
+});
