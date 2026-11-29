@@ -414,7 +414,7 @@ async function seatSnapshot(room) {
               { speakerSeats: { $elemMatch: { userId } } },
               { $expr: { $lt: [
                 { $size: { $ifNull: ["$speakerSeats", []] } },
-                25
+                24
               ] } }
             ]
           },
@@ -475,7 +475,7 @@ async function seatSnapshot(room) {
         if (!roomCode) return ack({ ok: false, error: "NOT_IN_ROOM" });
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
-        const room = await Room.findOne({ roomCode, status: "open" }).select("owner speakerSeats").lean();
+        const room = await Room.findOne({ roomCode, status: "open" }).select("owner hostUser speakerSeats").lean();
         if (!room) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
         const isOwner = String(room.owner) === String(ctx.user._id);
         const isHost = String(room.hostUser || "") === String(ctx.user._id);
@@ -526,7 +526,7 @@ async function seatSnapshot(room) {
         if (!target) return ack({ ok: false, error: "USER_NOT_FOUND" });
         const room = await Room.findOne({ roomCode, status: "open", members: target._id }).select("_id owner").lean();
         if (!room) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
-        if (String(room.owner) === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
+        if (String(room.owner) === String(target._id) || String(ctx.room.hostUser || "") === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
         const mute = payload.muted === true;
         mutedUsers.set(String(roomCode) + ":" + String(target._id), mute);
         if (mute) {
@@ -546,7 +546,7 @@ async function seatSnapshot(room) {
         const targetUid = Number(payload.uid);
         if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_TARGET" });
         const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
-        if (!target || String(target._id) === String(ctx.room.owner)) return ack({ ok: false, error: "INVALID_TARGET" });
+        if (!target || String(target._id) === String(ctx.room.owner) || String(target._id) === String(ctx.room.hostUser || "")) return ack({ ok: false, error: "INVALID_TARGET" });
         const updated = await Room.updateOne({ _id: ctx.room._id, members: target._id }, { $pull: { members: target._id, speakerSeats: { userId: target._id } } });
         if (!updated.modifiedCount) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
         mutedUsers.delete(String(roomCode) + ":" + String(target._id));
