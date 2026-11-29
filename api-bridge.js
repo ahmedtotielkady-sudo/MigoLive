@@ -986,7 +986,7 @@
           list.append(c)});
         stats.textContent='إجمالي الأعضاء: '+fmt(total)+' · المعروض: '+fmt(list.children.length);more.style.display=list.children.length<total?'block':'none';page++;
       }catch(e){stats.textContent=e.message||'تعذر تحميل الأعضاء';if(!list.children.length)list.textContent='تأكد من تسجيل الدخول بحساب المالك ونشر تحديث إدارة الأعضاء.';more.style.display='none'}finally{busy=false;more.disabled=false}}
-    root.querySelector('#ma-close').onclick=()=>root.remove();root.querySelector('#ma-agencies').onclick=openAgencyManagement;root.querySelector('#ma-audit').onclick=openOwnerAuditLog;root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
+    root.querySelector('#ma-close').onclick=()=>root.remove();window.addEventListener('migo:member-updated',()=>{if(root.isConnected)load(true)});root.querySelector('#ma-agencies').onclick=openAgencyManagement;root.querySelector('#ma-audit').onclick=openOwnerAuditLog;root.querySelector('#ma-broadcast').onclick=openGlobalAnnouncementDialog;more.onclick=()=>load(false);root.querySelector('#ma-status').onchange=()=>load(true);
     let timer;root.querySelector('#ma-q').oninput=e=>{clearTimeout(timer);timer=setTimeout(()=>{q=e.target.value.trim();load(true)},250)};root.querySelector('#ma-close').onclick=()=>{clearTimeout(timer);root.remove()};load(true);
   }
   document.addEventListener('click',event=>{if(event.target.closest('#migo-member-admin'))return;let n=event.target;for(let i=0;n&&i<7;i++,n=n.parentElement){const t=String(n.innerText||n.textContent||'').replace(/[›❯>]/g,'').trim();if(t==='الأعضاء'||(t.startsWith('الأعضاء')&&t.length<45)){event.preventDefault();event.stopImmediatePropagation();openMemberManagement();return}}},true);
@@ -1157,6 +1157,8 @@
   // Authenticated live updates from the API. Reconnects re-read canonical data.
   (function installOwnerLiveSync(){
     if(window.__migoLiveSyncInstalled)return;window.__migoLiveSyncInstalled=true;
+    // Reconcile shared recharge/payment settings periodically if a realtime packet is missed.
+    setInterval(()=>{if(token())refreshSharedSettings().catch(()=>{})},30000);
     const script=document.createElement('script');
     script.src=API.replace(/\/api$/,'')+'/socket.io/socket.io.js';script.async=true;
     script.onload=()=>{
@@ -1176,6 +1178,7 @@
           }
         });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
+        socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         const seenAnnouncementIds = new Set((()=>{try{return JSON.parse(localStorage.getItem('migo_seen_announcement_ids_v1')||'[]')}catch(_){return []}})());
         function showAnnouncement(payload){
           if(!payload||!payload.id||seenAnnouncementIds.has(String(payload.id)))return;
