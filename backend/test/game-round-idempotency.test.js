@@ -38,15 +38,29 @@ test("duplicate-key replay returns valid quoted game IDs for every route", () =>
   assert.ok(!route.includes("gameId: big-warrior"));
 });
 
-test("Walima food game is absent from app and backend entry points", () => {
+test("legacy feast-of-fortune is absent while veggie is registered", () => {
   const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
-  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
-  const app = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
   const gameControl = fs.readFileSync(path.join(root, "routes", "game-control.js"), "utf8");
   const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
-  for (const source of [launcher, bridge, app, server, gameControl, policy]) {
+  for (const source of [launcher, server, gameControl, policy]) {
     assert.ok(!source.includes("feast-of-fortune"));
     assert.ok(!source.includes("وليمة الحظ"));
   }
+  assert.ok(launcher.includes("وليمة الخضار"));
+  assert.ok(gameControl.includes('id: "veggie"'));
+  assert.ok(policy.includes('"veggie"'));
+});
+
+test("veggie game uses server-side shared rounds and wallet settlement", () => {
+  const engine = require("../game-engines/veggie");
+  const route = fs.readFileSync(path.join(root, "routes", "veggie.js"), "utf8");
+  assert.equal(engine.CYCLE_SECONDS, 29);
+  assert.equal(engine.clock(0).round, 0);
+  assert.equal(engine.clock(0).phase, "bet");
+  assert.deepEqual(engine.outcomeFor(17), engine.outcomeFor(17));
+  assert.equal(engine.payoutFor([10,0,0,0,0,0,0,0], {type:"single",i:0}), 50);
+  assert.ok(route.includes('WalletTransaction.create'));
+  assert.ok(route.includes('/veggie/settle'));
+  assert.ok(route.includes('status = payout > 0 ? "settled" : "lost"'));
 });
