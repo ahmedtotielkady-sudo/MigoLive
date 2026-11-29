@@ -336,7 +336,19 @@ async function seatSnapshot(room) {
         if (!target || !ctx.room.members.some(id => String(id) === String(target._id))) {
           return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
         }
+        const previousHostId = ctx.room.hostUser ? String(ctx.room.hostUser) : null;
         await Room.updateOne({ _id: ctx.room._id }, { $set: { hostUser: target._id } });
+        // Revoke the former host's live microphone immediately unless they still
+        // hold a normal speaker seat or are the room owner.
+        if (previousHostId && previousHostId !== String(target._id) && previousHostId !== String(ctx.room.owner)) {
+          const previousHost = await User.findById(previousHostId).select("_id uid").lean();
+          const stillHasSeat = (ctx.room.speakerSeats || []).some(seat => String(seat.userId) === previousHostId);
+          if (previousHost && !stillHasSeat) {
+            await releaseMic(roomCode, previousHost._id);
+            await livekitRevoke(roomCode, previousHost._id);
+            emitRoom(roomCode, "mic:state", { uid: previousHost.uid, enabled: false });
+          }
+        }
         emitRoom(roomCode, "room:host-account", { uid: targetUid });
         return ack({ ok: true, hostUid: targetUid });
       } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
