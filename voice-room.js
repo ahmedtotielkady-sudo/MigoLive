@@ -993,23 +993,23 @@
         body.inroom #room-float-panel .seats,
         body.inroom #room-float-panel .seats.many {
           grid-template-columns:repeat(6,minmax(0,1fr))!important;
-          gap:clamp(12px,3vw,20px) 4px!important;
+          gap:clamp(8px,2vw,12px) 3px!important;
           max-height:45dvh!important;
           overflow-x:hidden!important;
-          padding:9px 3px 14px!important;
+          padding:6px 2px 10px!important;
         }
         body.inroom #room-float-panel .seat {
-          gap:5px!important;
+          gap:4px!important;
           color:#ffe7a0!important;
           text-shadow:0 2px 5px #000!important;
         }
         body.inroom #room-float-panel .seat .av {
-          width:clamp(46px,12.5vw,72px)!important;
-          height:clamp(46px,12.5vw,72px)!important;
-          border:3px solid #f5d36d!important;
+          width:clamp(36px,10vw,38px)!important;
+          height:clamp(36px,10vw,38px)!important;
+          border:2px solid #f5d36d!important;
           border-radius:50%!important;
           background:radial-gradient(circle at 35% 25%,#9a60d5,#482071 70%,#211032)!important;
-          box-shadow:0 0 0 4px rgba(255,212,103,.13),0 0 15px rgba(255,204,75,.38)!important;
+          box-shadow:0 0 0 2px rgba(255,212,103,.12),0 0 9px rgba(255,204,75,.3)!important;
         }
         body.inroom #room-float-panel .seat.on .av,
         body.inroom #room-float-panel .seat.talk .av {
