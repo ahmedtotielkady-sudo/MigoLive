@@ -19,6 +19,7 @@ on:
       - feat/livekit-client-room-audio
       - feature/owner-control-unified-rooms-realtime
       - fix/global-owner-search-recharge-sync
+      - fix/owner-dashboard-global-user-totals
   pull_request:
     paths:
       - "android/**"

@@ -43,6 +43,20 @@ function memberView(user) {
   };
 }
 
+// GET /api/admin/users/summary — global totals from the shared MongoDB user collection.
+router.get("/summary", async (req, res, next) => {
+  try {
+    const [totalUsers, totals] = await Promise.all([
+      User.countDocuments({}),
+      User.aggregate([
+        { $group: { _id: null, totalCoins: { $sum: { $ifNull: ["$coins", 0] } } } }
+      ])
+    ]);
+    const totalCoins = Number(totals[0] && totals[0].totalCoins) || 0;
+    return res.json({ ok: true, totalUsers, totalCoins });
+  } catch (error) { return next(error); }
+});
+
 // GET /api/admin/users?q=&status=all|active|banned&page=1&limit=30
 router.get("/", async (req, res, next) => {
   try {
