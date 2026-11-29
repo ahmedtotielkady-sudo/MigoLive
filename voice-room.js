@@ -628,7 +628,7 @@
           linear-gradient(72deg,transparent 0 74%,rgba(129,63,255,.14) 78%,transparent 83% 100%),
           linear-gradient(180deg,transparent 0 72%,rgba(0,0,0,.38) 100%);
       }
-      #room-float-panel > * { position:relative;z-index:1; }
+      #room-float-panel > *:not(.room-compose) { position:relative;z-index:1; }
       #room-float-panel .mygo-room-top {
         display:flex!important;align-items:center!important;gap:7px!important;
         min-height:54px!important;height:auto!important;padding:7px 9px!important;
