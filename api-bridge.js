@@ -1073,8 +1073,10 @@
   let sharedSettingsRevision = 0;
   function applySharedSettings(payload, source) {
     if (!payload || !payload.settings || typeof payload.settings !== 'object') return;
+    const incomingRevision = Number(payload.revision || 0);
+    if (Number.isFinite(incomingRevision) && incomingRevision < sharedSettingsRevision) return;
     sharedPublicSettings = payload.settings;
-    sharedSettingsRevision = Number(payload.revision || sharedSettingsRevision || 0);
+    sharedSettingsRevision = Number.isFinite(incomingRevision) ? incomingRevision : sharedSettingsRevision;
     try {
       localStorage.setItem('migo_public_settings_v1', JSON.stringify({
         settings: sharedPublicSettings, revision: sharedSettingsRevision,
