@@ -687,6 +687,7 @@
     'wheel-animals:spin': '/games/wheel-animals/spin',
     'fruit-luck:spin': '/games/fruit-luck/spin',
     'big-warrior:fight': '/games/big-warrior/fight',
+    'feast-of-fortune:spin': '/games/feast-of-fortune/spin',
     'big-warrior:fight': '/games/big-warrior/fight'
   };
   function gameFrameFor(source) {
@@ -739,6 +740,9 @@
     }
     if (gameId === 'fruit-luck' && !['m', '77', 'o'].includes(o.result)) {
       throw new Error('رمز نتيجة الفواكه غير صحيح');
+    }
+    if (gameId === 'feast-of-fortune' && (!['single','group'].includes(o.type) || !Number.isInteger(Number(o.target)) || Number(o.target)<0 || Number(o.target)>7 || !Array.isArray(o.winners))) {
+      throw new Error('نتيجة وليمة الحظ غير مكتملة من الخادم');
     }
     if (gameId === 'big-warrior' && !['lion', 'tiger', 'draw'].includes(o.winner)) {
       throw new Error('الفائز في المحارب الكبير غير محدد من الخادم');
