@@ -64,3 +64,14 @@ test("veggie game uses server-side shared rounds and wallet settlement", () => {
   assert.ok(route.includes('/veggie/settle'));
   assert.ok(route.includes('status = payout > 0 ? "settled" : "lost"'));
 });
+
+test("veggie rounds have a server-side automatic settlement worker", () => {
+  const worker = fs.readFileSync(path.join(root, "services", "veggie-settlement.js"), "utf8");
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  assert.ok(server.includes('startVeggieSettlement(io)'));
+  assert.ok(worker.includes('status: "accepted"'));
+  assert.ok(worker.includes('round.status = payout > 0 ? "settled" : "lost"'));
+  assert.ok(worker.includes('"veggie:round-result"'));
+  assert.ok(worker.includes('"wallet:updated"'));
+  assert.ok(worker.includes('setInterval(() => settlePending(io), 2000)'));
+});
