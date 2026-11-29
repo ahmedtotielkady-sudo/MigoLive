@@ -1004,8 +1004,8 @@
           text-shadow:0 2px 5px #000!important;
         }
         body.inroom #room-float-panel .seat .av {
-          width:clamp(36px,10vw,38px)!important;
-          height:clamp(36px,10vw,38px)!important;
+          width:clamp(32px,9vw,34px)!important;
+          height:clamp(32px,9vw,34px)!important;
           border:2px solid #f5d36d!important;
           border-radius:50%!important;
           background:radial-gradient(circle at 35% 25%,#9a60d5,#482071 70%,#211032)!important;
@@ -1025,8 +1025,8 @@
           border-radius:14px!important;
           background:rgba(19,9,31,.92)!important;
           color:#ffe9a6!important;
-          font-size:10px!important;
-          line-height:1.2!important;
+          font-size:9px!important;
+          line-height:1.15!important;
         }
         body.inroom .chat {
           background:rgba(11,6,22,.5)!important;
