@@ -278,14 +278,15 @@ async function seatSnapshot(room) {
           onlineByUser.set(String(peer.userId), {
             uid: peer.uid,
             displayName: String(peer.displayName || ""),
-            isOwner: String(peer.userId) === String(ctx.room.owner)
+            isOwner: String(peer.userId) === String(ctx.room.owner),
+            isHost: String(peer.userId) === String(ctx.room.hostUser || "")
           });
         }
         const online = [...onlineByUser.values()];
         const peers = online.filter(peer => Number(peer.uid) !== Number(ctx.user.uid));
         /* Keep Socket.IO room membership for same-process signaling; MongoDB presence
            is the cross-replica source of truth for the visible online roster. */
-        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, peers, online, seats: await seatSnapshot(ctx.room) });
+        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, seats: await seatSnapshot(ctx.room) });
         socket.to("room:" + key).emit("room:peer-joined", {
           socketId: socket.id, uid: ctx.user.uid, displayName: ctx.user.displayName, isOwner: ctx.isOwner
         });
