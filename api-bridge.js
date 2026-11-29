@@ -1207,59 +1207,49 @@
 
 
 
-  // Show "My Agency" only after the owner has assigned a host agency to this account.
-  (function installMyAgencyEntry(){
-    if(window.__migoMyAgencyEntryInstalled)return;
-    window.__migoMyAgencyEntryInstalled=true;
+  // Always show the live agency directory to every authenticated account.
+  (function installAgencyDirectoryEntry(){
+    if(window.__migoAgencyDirectoryInstalled)return;
+    window.__migoAgencyDirectoryInstalled=true;
     const panelStyle='position:fixed;inset:0;z-index:2147483002;background:#100827;color:#fff;overflow:auto;padding:22px 16px 40px;font-family:system-ui,sans-serif;direction:rtl';
     let agencyCache=null,checkedAt=0,checking=null;
-    async function getHostAgencies(force){
+    async function getAgencies(force){
       if(!force&&agencyCache&&Date.now()-checkedAt<10000)return agencyCache;
       if(checking)return checking;
-      checking=api('/agencies/mine').then(data=>{
-        agencyCache=(Array.isArray(data.agencies)?data.agencies:[]).filter(x=>x&&x.agency&&x.agency.type==='host');
+      checking=api('/agencies/discover').then(data=>{
+        agencyCache=Array.isArray(data.agencies)?data.agencies:[];
         checkedAt=Date.now();return agencyCache;
       }).finally(()=>{checking=null});
       return checking;
     }
-    function showAgencyPanel(agencies){
-      if(document.getElementById('migo-my-agency'))return;
-      const root=document.createElement('section');root.id='migo-my-agency';root.style.cssText=panelStyle;
-      root.innerHTML='<div style="max-width:560px;margin:auto"><button id="mya-close" style="float:left;background:#29164b;color:white;border:1px solid #a65cff;border-radius:12px;padding:9px 15px">إغلاق ✕</button><h2 style="color:#f6c34b;margin:8px 0 22px">🏢 وكالتي</h2><div id="mya-content" style="background:#1b1034;border:1px solid #7542bb;border-radius:18px;padding:18px"></div></div>';
+    function showAgencyDirectory(agencies){
+      const old=document.getElementById('migo-agency-directory');if(old)old.remove();
+      const root=document.createElement('section');root.id='migo-agency-directory';root.style.cssText=panelStyle;
+      root.innerHTML='<div style="max-width:560px;margin:auto"><button id="mya-close" style="float:left;background:#29164b;color:white;border:1px solid #a65cff;border-radius:12px;padding:9px 15px">إغلاق ✕</button><h2 style="color:#f6c34b;margin:8px 0 22px">🏢 انضم لوكالة</h2><div id="mya-content" style="background:#1b1034;border:1px solid #7542bb;border-radius:18px;padding:18px"></div></div>';
       document.body.append(root);root.querySelector('#mya-close').onclick=()=>root.remove();
       const box=root.querySelector('#mya-content');
       const esc=v=>String(v==null?'—':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      box.innerHTML=agencies.map(item=>{
-        const a=item.agency||{},m=item.membership||{};
-        return '<article style="padding:14px 0;border-bottom:1px solid #49306c"><h3 style="color:#f6c34b;margin:0 0 12px">'+esc(a.name)+'</h3><p>كود الوكالة: <b>'+esc(a.agencyCode)+'</b></p><p>النوع: وكالة مضيفين</p><p>الحالة: '+esc(a.status)+'</p><p>رصيد الوكالة: '+esc(Number(a.balanceCoins||0).toLocaleString('en-US'))+' عملة</p><p>صلاحيتك: '+(m.type==='manager'?'مدير الوكالة':esc(m.type))+'</p></article>';
-      }).join('');
+      box.innerHTML=agencies.length?agencies.map(a=>'<article style="padding:14px 0;border-bottom:1px solid #49306c"><h3 style="color:#f6c34b;margin:0 0 10px">'+esc(a.name)+'</h3><p>كود الوكالة: <b>'+esc(a.agencyCode)+'</b></p><p>النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</p><p>الحالة: نشطة</p></article>').join(''):'<p style="text-align:center;color:#d7c9ee">لا توجد وكالات متاحة حاليًا</p>';
     }
     async function bindEntry(){
       const entries=[...document.querySelectorAll('button,a,[role="button"]')].filter(el=>{
-        const label=String(el.innerText||el.textContent||'').replace(/\s+/g,' ').trim();
-        return label==='الانضمام لوكالة'||label==='الانضمام لوكالة 🏢'||el.dataset.migoAgencyEntry==='1';
+        const label=String(el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim();
+        return label==='الانضمام لوكالة'||label==='الانضمام لوكالة 🏢'||el.dataset.migoAgencyDirectory==='1';
       });
-      if(!entries.length)return;
-      let agencies;
-      try{agencies=await getHostAgencies(false)}catch(_){return}
       entries.forEach(el=>{
-        if(!el.isConnected)return;
-        if(!agencies.length){
-          if(el.dataset.migoAgencyEntry==='1'){el.textContent='الانضمام لوكالة';delete el.dataset.migoAgencyEntry}
-          return;
-        }
-        if(el.dataset.migoAgencyEntry==='1')return;
-        el.dataset.migoAgencyEntry='1';el.textContent='وكالتي 🏢';
-        el.addEventListener('click',event=>{
+        if(!el.isConnected||el.dataset.migoAgencyDirectory==='1')return;
+        el.dataset.migoAgencyDirectory='1';el.textContent='الانضمام لوكالة 🏢';
+        el.addEventListener('click',async event=>{
           event.preventDefault();event.stopPropagation();
           if(event.stopImmediatePropagation)event.stopImmediatePropagation();
-          showAgencyPanel(agencies);
+          try{const agencies=await getAgencies(true);showAgencyDirectory(agencies)}
+          catch(error){alert(error.message||'تعذر تحميل الوكالات من الخادم')}
         },true);
       });
     }
     bindEntry();
     new MutationObserver(()=>bindEntry()).observe(document.documentElement,{childList:true,subtree:true});
-    setInterval(()=>{agencyCache=null;bindEntry()},10000);
+    setInterval(()=>{agencyCache=null;},10000);
     window.addEventListener('migo:member-updated',()=>{agencyCache=null;bindEntry()});
   })();
 
