@@ -10,7 +10,8 @@ const ROUTE_GAME = [
   [/^\/(?:fruit-luck)\//, "fruit-luck"],
   [/^\/(?:rocket-crash)\//, "rocket-crash"],
   [/^\/(?:big-warrior)\//, "big-warrior"],
-  [/^\/(?:veggie)\//, "veggie"]
+  [/^\/(?:veggie)\//, "veggie"],
+  [/^\/(?:feast-of-fortune)\//, "feast-of-fortune"]
 ];
 
 module.exports = async function requireGameEnabled(req, res, next) {

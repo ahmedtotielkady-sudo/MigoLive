@@ -200,6 +200,7 @@ function sync(){
   for(var k=settledRound+1;k<=r;k++){
     if(k<r||o>=SB){if(k>=r-9||k===betRound)settle(k,k===r);settledRound=k}else break;
   }
+  if(busy)return;
   var out=outcomeFor(r),key;
   if(o<BET_TIME){
     phase="bet";key="b"+Math.ceil(BET_TIME-o);
