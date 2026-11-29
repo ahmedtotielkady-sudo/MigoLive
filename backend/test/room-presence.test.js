@@ -89,3 +89,11 @@ test("leaving room clears stale host privileges and broadcasts the new host stat
   assert.match(route, /emit\("room:host-account", \{[\s\S]*?uid: room\.hostUser[\s\S]*?: null/);
   assert.match(client, /room\.host = data\.uid \? localKeyForUid\(data\.uid, "مضيف الغرفة"\) : null/);
 });
+
+
+test("concert room keeps the 24 speaker seats in a consistent six-column grid at every mobile width", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.match(bridge, /#room-float-panel \\.seats[\\s\\S]*?grid-template-columns:repeat\\(6,minmax\\(0,1fr\\)\\)/);
+  assert.doesNotMatch(bridge, /grid-template-columns:repeat\\(5,minmax\\(0,1fr\\)\\)/);
+  assert.match(bridge, /for\\(let n=1;n<=24;n\\+\\+\\)/);
+});
