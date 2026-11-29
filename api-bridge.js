@@ -1332,4 +1332,27 @@
     window.addEventListener('migo:member-updated',()=>{agencyCache=null;bindEntry()});
   })();
 
+  // Server settlement bridge for the embedded Feast of Fortune game.
+  window.addEventListener('message', async event => {
+    const data = event.data || {};
+    if (!data || data.t !== 'migo:feast:spin' || typeof data.requestId !== 'string' ||
+        !/^feast-[a-f0-9]{40}$/.test(data.requestId)) return;
+    const frames = [
+      document.querySelector('#gm iframe'),
+      document.querySelector('#migo-game-overlay iframe')
+    ].filter(Boolean);
+    if (!frames.some(frame => frame.contentWindow === event.source)) return;
+    try {
+      const result = await api('/games/feast-of-fortune/spin', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': data.requestId },
+        body: JSON.stringify({ bets: data.bets })
+      });
+      event.source.postMessage({ t: 'migo:feast:response', requestId: data.requestId, ok: true, result }, '*');
+    } catch (error) {
+      event.source.postMessage({ t: 'migo:feast:response', requestId: data.requestId, ok: false,
+        message: error.message, ...(Number.isSafeInteger(Number(error.coins)) ? { coins: Number(error.coins) } : {}) }, '*');
+    }
+  });
+
 })();
