@@ -760,6 +760,74 @@
         }
       }
     `;
+    style.textContent += `
+      /* Screenshot-matched concert room layout */
+      body.inroom #room-float-panel {
+        background:#08080d url("assets/migo-concert-stage.svg") center center / cover no-repeat!important;
+        color:#fff!important;
+      }
+      body.inroom #room-float-panel:before {
+        background:linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,.06) 34%,rgba(0,0,0,.16) 70%,rgba(0,0,0,.55))!important;
+      }
+      body.inroom .mygo-room-top {
+        background:linear-gradient(180deg,rgba(0,0,0,.86),rgba(0,0,0,.34))!important;
+        border:0!important;border-radius:0 0 18px 18px!important;
+        padding:8px 10px!important;min-height:62px!important;
+      }
+      body.inroom .mygo-room-stage {
+        min-height:132px!important;height:132px!important;
+        background:transparent!important;
+        align-items:flex-start!important;padding-top:8px!important;
+      }
+      body.inroom .rbg {
+        background:transparent!important;border:0!important;
+        padding:0 10px 8px!important;
+      }
+      body.inroom .seats,
+      body.inroom .seats.many {
+        display:grid!important;
+        grid-template-columns:repeat(5,minmax(0,1fr))!important;
+        gap:clamp(12px,3vw,22px) 5px!important;
+        max-height:42dvh!important;overflow-y:auto!important;
+        padding:10px 4px 16px!important;
+      }
+      body.inroom .seat {background:transparent!important;color:#fff!important}
+      body.inroom .seat .av {
+        width:clamp(48px,13vw,76px)!important;
+        height:clamp(48px,13vw,76px)!important;
+        border:2px solid #6bd9f5!important;
+        box-shadow:0 0 0 5px rgba(86,205,244,.14),0 0 20px rgba(75,195,255,.42)!important;
+      }
+      body.inroom .seat.on .av,body.inroom .seat.talk .av {
+        border-color:#ffce55!important;
+        box-shadow:0 0 0 5px rgba(255,207,82,.22),0 0 22px rgba(255,199,62,.75)!important;
+      }
+      body.inroom .chat {
+        background:transparent!important;
+        min-height:100px!important;max-height:31dvh!important;
+        padding:8px 10px!important;
+      }
+      body.inroom .msg .bb {
+        background:linear-gradient(135deg,rgba(15,10,14,.90),rgba(25,10,22,.78))!important;
+        border:2px solid #ff70c8!important;border-radius:18px!important;
+        box-shadow:0 0 12px rgba(255,70,190,.42),inset 0 0 10px rgba(255,255,255,.08)!important;
+      }
+      body.inroom .room-compose {
+        background:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.78))!important;
+        border-top:1px solid rgba(255,255,255,.12)!important;
+      }
+      body.inroom .room-compose button {
+        border:0!important;background:rgba(22,22,28,.78)!important;
+        box-shadow:0 3px 12px #0009!important;
+      }
+      body.inroom .room-compose #gift {background:linear-gradient(135deg,#ffcc55,#e8479c)!important}
+      body.inroom .room-compose #sd {background:linear-gradient(135deg,#ffb52e,#ed397c)!important}
+      @media(max-width:390px) {
+        body.inroom .seats,body.inroom .seats.many {
+          grid-template-columns:repeat(5,minmax(0,1fr))!important;
+        }
+      }
+    `;
     document.head.appendChild(style);
   }
   if (document.readyState === "loading") {
