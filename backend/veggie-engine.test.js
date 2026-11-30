@@ -33,3 +33,13 @@ test("chips and food multipliers match the supplied game",()=>{
   assert.deepEqual(engine.CHIPS,[10,50,100,1000,10000]);
   assert.deepEqual(engine.FOODS.map(x=>x.multiplier),[5,5,5,5,10,15,25,45]);
 });
+
+test("Veggie router exports authenticated state and bet endpoints",()=>{
+  const {router,settleDue}=require("./routes/veggie");
+  assert.equal(typeof settleDue,"function");
+  const routes=router.stack.filter(layer=>layer.route).map(layer=>({
+    path:layer.route.path,methods:Object.keys(layer.route.methods)
+  }));
+  assert.ok(routes.some(x=>x.path==="/veggie/state"&&x.methods.includes("get")));
+  assert.ok(routes.some(x=>x.path==="/veggie/bet"&&x.methods.includes("post")));
+});
