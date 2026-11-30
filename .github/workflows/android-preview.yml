@@ -27,6 +27,7 @@ on:
       - "api-bridge.js"
       - "voice-room.js"
       - "scripts/**"
+      - "games/**"
       - ".github/workflows/android-preview.yml"
   workflow_dispatch:
 
