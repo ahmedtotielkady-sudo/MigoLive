@@ -158,8 +158,7 @@ js = r"""
     (g.name==="عاصفة المحيط"&&/slot-ocean-storm/.test(raw))||
     (g.name==="سلوت 777"&&/slot-777/.test(raw))||
     (g.name==="المحارب الكبير"&&/big-warrior/.test(raw))||
-    (g.name==="فواكه الحظ"&&/fruit-luck/.test(raw))||
-    )||null;
+    (g.name==="فواكه الحظ"&&/fruit-luck/.test(raw)))||null;
  }
  function bindGamesEverywhere(){
   if(document.documentElement.dataset.migoGamesEverywhere==="1")return;
@@ -214,30 +213,6 @@ if script_id not in html:
     if "</body>" not in html: raise SystemExit("Missing </body>")
     html = html.replace("</body>", js + "\n</body>", 1)
 
-html = html.replace("const draw=available=>{", "const draw=(available,known)=>{", 1)
-html = html.replace(
-    "const list=Object.entries(GM).filter(([k])=>!available||available.has(idMap[k]));",
-    "const list=Object.entries(GM).filter(([k])=>!available||available.has(idMap[k]));",
-    1
-)
-html = html.replace(
-    "window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});",
-    "window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});",
-    1
-)
-
-html = html.replace(
-    "fruit:{n:'فواكه الحظ',i:'🍉',d:'عجلة الفواكه · عملات المحفظة'},};",
-    1
-)
-html = html.replace(
-    "const gamePath=k==='warrior'?'games/big-warrior.html':'games/fruit-luck.html';",
-    1
-)
-html = html.replace(
-    "const idMap={slot:'ocean-storm',wheel:'wheel-animals',slot777:'slot-777',warrior:'big-warrior',fruit:'fruit-luck'};",
-    1
-)
 # Keep the game title consistent in the Games section and inside the room picker.
 p.write_text(html, encoding="utf-8")
 
