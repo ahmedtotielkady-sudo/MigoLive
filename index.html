@@ -719,7 +719,9 @@ addEventListener('message',e=>{const d=e.data;if(!d||!me||e.source!==$('#gf').co
     const paths={'/api/state':'/games/veggie/state','/api/bet':'/games/veggie/bet'},target=paths[d.path];
     if(!target||typeof d.requestId!=='string')return;
     const headers={};if(d.idempotencyKey)headers['idempotency-key']=d.idempotencyKey;
-    apiRequest(target,{method:d.body?'POST':'GET',headers,body:d.body?JSON.stringify(d.body):undefined})
+    const gameApi=window.migoApi;
+    if(typeof gameApi!=='function'){e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:false,message:'خدمة الاتصال بميجو غير جاهزة',status:503},'*');return}
+    gameApi(target,{method:d.body?'POST':'GET',headers,body:d.body?JSON.stringify(d.body):undefined})
       .then(result=>e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:true,result},'*'))
       .catch(error=>e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:false,message:error.message,status:error.status||500},'*'));
   }
