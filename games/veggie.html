@@ -163,7 +163,7 @@ async function placeBet(i){
   if(!Array.isArray(publicBets))publicBets=bets.slice();
   publicBets[i]=(Number(publicBets[i])||0)+amount;
   cards[i].classList.add("pending");render();
-  var key="vg_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,14);
+  var key="vg_"+(window.crypto&&typeof window.crypto.randomUUID==="function"?window.crypto.randomUUID():Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,18));
   try{
     var data=await api("/games/veggie/bet",{method:"POST",headers:{"idempotency-key":key},body:JSON.stringify({index:i,amount:amount})});
     if(!data||data.ok!==true)throw new Error(data&&data.message||"تعذر تأكيد الرهان");

@@ -49,9 +49,18 @@ router.post("/veggie/bet", async (req, res, next) => {
       const user = await User.findOne({_id:userId,status:"active"}).session(session).select("coins");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"),{status:404});
       if (priorTx) {
+        if (priorTx.requestHash !== requestHash) {
+          throw Object.assign(new Error("مفتاح الرهان مستخدم لطلب مختلف"), {status:409});
+        }
         const existing = await GameRound.findOne({userId,gameId:"veggie",roundId}).session(session);
         result = {coins:user.coins,bets:existing && existing.outcome && existing.outcome.bets || [],repeated:true};
         return;
+      }
+      // Re-check the authoritative round inside the transaction: every distinct
+      // click is a new debit, but no new debit is accepted after spinning starts.
+      const liveClock = veggie.clock();
+      if (String(liveClock.round) !== roundId || liveClock.phase !== "bet") {
+        throw Object.assign(new Error("بدأ دوران الجولة؛ تم إغلاق الرهان"), {status:409,currentCoins:user.coins});
       }
       if (user.coins < amount) throw Object.assign(new Error("رصيدك غير كافٍ"),{status:409,currentCoins:user.coins});
       let round = await GameRound.findOne({userId,gameId:"veggie",roundId}).session(session);
