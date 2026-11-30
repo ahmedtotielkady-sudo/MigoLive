@@ -118,7 +118,7 @@ var IMG={"0": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFQAAAA0CAYAAAAUnx+
 var $=function(id){return document.getElementById(id)};
 var stage=$("stage"),cards=[];
 var token="",coins=0,today=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",offset=0,lastKey="",last=null;
-var curRound=0,curO=0,roundSeen=-1,histRound=-1,seenRound=-1,timer=0,historyData=[],currentOutcome=null,visualTarget=0;
+var curRound=0,curO=0,roundSeen=-1,histRound=-1,seenRound=-1,timer=0,historyData=[],currentOutcome=null,visualTarget=0,lastOutcomePoll=0;
 token="";try{seenRound=+(localStorage.getItem("seen")||-1)}catch(e){}
 function now(){return Date.now()+offset}
 function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(function(){el.classList.remove("show")},2200)}
@@ -207,7 +207,7 @@ function sync(){
     }
   }else{
     phase="result";
-    if(!currentOutcome){key="wait"+r;if(key!==lastKey){lastKey=key;$("cd").textContent="…";$("lb").textContent="جاري تأكيد النتيجة من الخادم";refresh()}return}
+    if(!currentOutcome){key="wait"+r;if(key!==lastKey){lastKey=key;$("cd").textContent="…";$("lb").textContent="جاري تأكيد النتيجة من الخادم"}if(now()-lastOutcomePoll>=1000){lastOutcomePoll=now();refresh()}return}
     out=currentOutcome;key="r"+r+(o<SB+3?"a":"b")+JSON.stringify(out);
     if(key!==lastKey){
       var first=lastKey.indexOf("r"+r)!==0;
