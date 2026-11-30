@@ -140,7 +140,7 @@ function hideAuth(){}
 function doAuth(){refresh()}
 function refresh(){api("/api/state").then(apply).catch(function(e){toast(e.message)})}
 function apply(j){
-  coins=j.coins;today=j.today||0;bets=j.pending||[0,0,0,0,0,0,0,0];last=j.last;historyData=j.history||[];currentOutcome=j.currentOutcome||null;offset=j.serverTime-Date.now();paintHist();
+  coins=j.coins;today=j.today||0;bets=j.pending||[0,0,0,0,0,0,0,0];last=j.last;historyData=j.history||[];currentOutcome=j.currentOutcome||null;if(currentOutcome&&Number.isInteger(currentOutcome.target))visualTarget=currentOutcome.target;offset=j.serverTime-Date.now();paintHist();
   if(last&&last.round>seenRound){
     if(last.round<curRound&&last.staked>0)toast("جولة انتهت أثناء غيابك: "+(last.win>0?"ربحت "+last.win+" عملة":"لم تفز"));
     seenRound=last.round;try{localStorage.setItem("seen",String(seenRound))}catch(e){}
@@ -195,6 +195,7 @@ function sync(){
     if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BT-o);$("lb").textContent="اختيار طعام جديد"}
   }else if(o<SB){
     phase="spin";
+    if(!currentOutcome&&now()-lastOutcomePoll>=1000){lastOutcomePoll=now();refresh()}
     var p=(o-BT)/E.SPIN_TIME,e=0.7*p+0.3*(1-Math.pow(1-p,2)),total=40+out.target;
     var cur=p>=1?out.target:Math.floor(e*total+1e-9)%8,sec=Math.max(0,Math.ceil(SB-o));
     key="s"+cur+"_"+sec;
