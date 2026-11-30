@@ -11,13 +11,19 @@
   async function deviceHeaders() {
     if (!deviceInfoPromise) deviceInfoPromise = (async () => {
       let id = ''; let info = {};
+      // Keep the exact same device identity across app upgrades and WebView restarts.
+      // Prefer the persisted ID used when the account session was issued; native IDs
+      // are only a first-install fallback because plugin availability can vary by build.
+      try { id = localStorage.getItem(DEVICE_KEY) || ''; } catch (_) {}
       try {
         const nativeDevice = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device;
-        if (nativeDevice && typeof nativeDevice.getId === 'function') { const result = await nativeDevice.getId(); id = String(result && result.identifier || ''); }
         if (nativeDevice && typeof nativeDevice.getInfo === 'function') info = await nativeDevice.getInfo() || {};
+        if (!id && nativeDevice && typeof nativeDevice.getId === 'function') {
+          const result = await nativeDevice.getId();
+          id = String(result && result.identifier || '');
+        }
       } catch (_) {}
       try {
-        if (!id) id = localStorage.getItem(DEVICE_KEY) || '';
         if (!id) { const bytes = new Uint8Array(24); if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes); else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256); id = Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''); }
         localStorage.setItem(DEVICE_KEY,id);
       } catch (_) {}
@@ -52,6 +58,14 @@
     try { data = await response.json(); } catch (_) {}
     if (!response.ok || data.ok === false) {
       const error = new Error(data.message || ('HTTP ' + response.status));
+      error.code = data.code || '';
+      // A legacy token can be bound to a different device ID after an APK/WebView
+      // upgrade. Stop protected game calls and require a fresh login so the server
+      // can bind a new token to the stable persisted device identity.
+      if (response.status === 401 && data.code === 'DEVICE_MISMATCH') {
+        saveToken('');
+        if (typeof forceOut === 'function') forceOut('تم تحديث التحقق من الجهاز. سجّل الدخول مرة أخرى لمزامنة الرصيد والألعاب.');
+      }
       // Preserve authoritative server balance on rejected game bets so the iframe
       // can reconcile immediately instead of keeping a stale local wallet value.
       if (Number.isSafeInteger(Number(data.coins)) && Number(data.coins) >= 0) {
