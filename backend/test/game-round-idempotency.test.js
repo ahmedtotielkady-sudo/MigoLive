@@ -52,26 +52,31 @@ test("legacy feast-of-fortune is absent while veggie is registered", () => {
   assert.ok(policy.includes('"veggie"'));
 });
 
-test("veggie game uses server-side shared rounds and wallet settlement", () => {
+test("veggie game uses cryptographic shared rounds and the Migo wallet ledger", () => {
   const engine = require("../game-engines/veggie");
   const route = fs.readFileSync(path.join(root, "routes", "veggie.js"), "utf8");
-  assert.equal(engine.CYCLE_SECONDS, 29);
+  assert.equal(engine.CYCLE, 29);
   assert.equal(engine.clock(0).round, 0);
-  assert.equal(engine.clock(0).phase, "bet");
-  assert.deepEqual(engine.outcomeFor(17), engine.outcomeFor(17));
-  assert.equal(engine.payoutFor([10,0,0,0,0,0,0,0], {type:"single",i:0}), 50);
-  assert.ok(route.includes('WalletTransaction.create'));
-  assert.ok(route.includes('/veggie/settle'));
-  assert.ok(route.includes('status = payout > 0 ? "settled" : "lost"'));
+  assert.equal(engine.clock(0).offset, 0);
+  for (let i = 0; i < 100; i++) {
+    const outcome = engine.outcome();
+    assert.ok(["single", "group"].includes(outcome.type));
+    assert.ok(Number.isInteger(outcome.target) && outcome.target >= 0 && outcome.target < 8);
+  }
+  assert.equal(engine.wins({type:"single",i:0,target:0},0), true);
+  assert.equal(engine.wins({type:"single",i:0,target:0},1), false);
+  assert.ok(route.includes("WalletTransaction.create"));
+  assert.ok(route.includes("async function settleDue"));
+  assert.ok(route.includes("E.wins(result,food)"));
+  assert.ok(route.includes('status=payout>0?"settled":"lost"'));
 });
 
-test("veggie rounds have a server-side automatic settlement worker", () => {
-  const worker = fs.readFileSync(path.join(root, "services", "veggie-settlement.js"), "utf8");
+test("veggie accepted bets are settled by the server background worker", () => {
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
-  assert.ok(server.includes('startVeggieSettlement(io)'));
-  assert.ok(worker.includes('status: "accepted"'));
-  assert.ok(worker.includes('round.status = payout > 0 ? "settled" : "lost"'));
-  assert.ok(worker.includes('"veggie:round-result"'));
-  assert.ok(worker.includes('"wallet:updated"'));
-  assert.ok(worker.includes('setInterval(() => settlePending(io), 2000)'));
+  const route = fs.readFileSync(path.join(root, "routes", "veggie.js"), "utf8");
+  assert.ok(server.includes("veggieGames.settleDue(io)"));
+  assert.ok(server.includes("setInterval"));
+  assert.ok(route.includes('status:"accepted"'));
+  assert.ok(route.includes('bet.status=payout>0?"settled":"lost"'));
+  assert.ok(route.includes('io.to("user:"+notify.userId).emit("wallet:updated"'));
 });
