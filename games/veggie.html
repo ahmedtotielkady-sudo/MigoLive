@@ -127,13 +127,13 @@ function api(path,body){
  return new Promise(function(resolve,reject){
   var requestId="veggie-"+Date.now().toString(36)+"-"+(++bridgeSeq);
   var action=path==="/api/state"?"state":"bet";
-  var packet={t:"migo:game:request",gameId:"veggie",action:action,requestId:requestId,payload:body||{}};
+  var betKey=body?"vg_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2)+"_"+Math.random().toString(36).slice(2):"";var packet={t:"migo:veggie:request",path:path,requestId:requestId,body:body||null,idempotencyKey:betKey};
   var p={resolve:resolve,reject:reject,retries:0,timer:null};bridgePending[requestId]=p;
   function send(){parent.postMessage(packet,"*");p.timer=setTimeout(function(){if(p.retries++<2)send();else{delete bridgePending[requestId];reject(new Error("لم يصل رد الخادم؛ حاول مرة أخرى"))}},6000)}
   send();
  });
 }
-addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.t==="bal"&&Number.isSafeInteger(Number(d.v))&&Number(d.v)>=0){coins=Number(d.v);balanceReady=true;render();return}if(d.t==="bal-error"){balanceReady=false;render();if(d.message)toast(d.message);return}if(d.t!=="migo:game:response"||!bridgePending[d.requestId])return;var p=bridgePending[d.requestId];delete bridgePending[d.requestId];clearTimeout(p.timer);if(d.ok)p.resolve(d.result);else{var er=new Error(d.message||"تعذر تنفيذ الطلب");er.status=d.status||500;er.code=d.code||"";if(Number.isSafeInteger(Number(d.coins)))er.coins=Number(d.coins);p.reject(er)}});
+addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.t==="bal"&&Number.isSafeInteger(Number(d.v))&&Number(d.v)>=0){coins=Number(d.v);balanceReady=true;render();return}if(d.t==="bal-error"){balanceReady=false;render();if(d.message)toast(d.message);return}if(d.t!=="migo:veggie:response"||!bridgePending[d.requestId])return;var p=bridgePending[d.requestId];delete bridgePending[d.requestId];clearTimeout(p.timer);if(d.ok)p.resolve(d.result);else{var er=new Error(d.message||"تعذر تنفيذ الطلب");er.status=d.status||500;er.code=d.code||"";if(Number.isSafeInteger(Number(d.coins)))er.coins=Number(d.coins);p.reject(er)}});
 
 function showAuth(){}
 function hideAuth(){}
