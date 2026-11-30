@@ -14,7 +14,7 @@ function specialRoundForBlock(block){
   const digest=crypto.createHmac("sha256",secret).update("veggie-special:"+block).digest();
   return block*500+(digest.readUInt32BE(0)%500);
 }
-function outcome(roundNumber){
+function outcome(roundNumber=clock().round){
   if(!Number.isSafeInteger(roundNumber)||roundNumber<0)throw new TypeError("Invalid Veggie round number");
   const block=Math.floor(roundNumber/500);
   if(roundNumber===specialRoundForBlock(block)){
