@@ -52,7 +52,6 @@ if "migo-server-game-client-v1" not in html:
 index.write_text(html, encoding="utf-8")
 
 files = [
-    Path("www/slot-777.html"), Path("www/slot-ocean-storm.html"),
     Path("www/wheel-animals.html"), Path("www/games/fruit-luck.html"),
     Path("www/games/big-warrior.html")
 ]
