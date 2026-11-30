@@ -156,7 +156,7 @@ async function placeBet(i){
   if(phase!=="bet"){toast("انتهى وقت الرهان");return}
   var roundAtTap=clock().r;activateRound(roundAtTap);
   var api=window.parent&&window.parent.migoApi;
-  if(typeof api!=="function"){toast("اتصال الخادم غير متاح");return}
+  if(typeof api!=="function"||!clock().ready){toast("جاري الاتصال بالخادم، حاول بعد لحظة");return}
   var amount=Number(chip);
   if(!Number.isSafeInteger(amount)||amount<1||coins<amount){toast("رصيدك غير كافٍ");return}
   // لا نمنع الضغطات المتتالية؛ لكل ضغطة طلب مستقل ومفتاح فريد.
@@ -191,9 +191,17 @@ function rngFor(r){var a=(Math.imul(r,2654435761)^0x9e3779b9)>>>0;return functio
 function pickInGroup(g,rng){var idx=[];FOODS.forEach(function(f,i){if(f.g===g)idx.push(i)});return idx[Math.floor(rng()*idx.length)]}
 var _oc={};function outcomeFor(r){return _oc[r]||(_oc[r]=outcomeCalc(r))}
 function outcomeCalc(r){var g=rngFor(r),b=Math.floor(r/500),br=rngFor(b+7777777),sr=b*500+Math.floor(br()*500),sg=br()<0.5?"v":"m",o=(r===sr)?{type:"group",g:sg}:drawOutcome(g);o.target=o.type==="single"?o.i:pickInGroup(o.g,g);return o}
-function clock(){var ms=Date.now(),r=Math.floor(ms/(CYCLE*1000));return{r:r,o:(ms-r*CYCLE*1000)/1000}}
+var authoritativeState=null;
+function clock(){
+  if(!authoritativeState)return{r:0,o:0,ready:false};
+  var phase=authoritativeState.phase,remaining=Math.max(0,Number(authoritativeState.remaining)||0),elapsed;
+  if(phase==="bet")elapsed=BET_TIME-remaining;
+  else if(phase==="spin")elapsed=BET_TIME+SPIN_TIME-remaining;
+  else elapsed=BET_TIME+SPIN_TIME+WAIT_TIME-remaining;
+  return{r:Number(authoritativeState.round)||0,o:Math.max(0,Math.min(CYCLE,elapsed)),ready:true};
+}
 function winnersOf(o){var group=o&&(o.g||o.group);if(!o)return[];return o.type==="single"?[Number(o.i)]:FOODS.map(function(f,i){return f.g===group?i:-1}).filter(function(i){return i>=0})}
-function roundOutcome(r){return serverRoundOutcome[String(r)]||outcomeCache[String(r)]||outcomeFor(Number(r))}
+function roundOutcome(r){return serverRoundOutcome[String(r)]||outcomeCache[String(r)]||null}
 function rememberOutcome(r,o){if(!o)return;outcomeCache[String(r)]=o;serverRoundOutcome[String(r)]=o}
 function pushHistory(r,o){if(!o||historyRounds[String(r)])return;historyRounds[String(r)]=true;hist.push(o.type==="group"?(o.g||o.group):String(o.i));if(hist.length>40)hist.shift()}
 async function settle(r,live){
@@ -227,10 +235,11 @@ function drainSettlements(target){
   })();
 }
 function sync(){
-  var c=clock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME;
+  var c=clock();if(!c.ready)return;
+  var r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME;
   if(r>settledRound+1)drainSettlements(r-1);
   activateRound(r);
-  var out=roundOutcome(r),key; if(o>=BET_TIME+SPIN_TIME)pushHistory(r,out);
+  var out=roundOutcome(r),key;if(o>=BET_TIME&&!out)return;if(o>=BET_TIME+SPIN_TIME&&out)pushHistory(r,out);
   if(o<BET_TIME){
     phase="bet";key="b"+Math.ceil(BET_TIME-o);
     if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BET_TIME-o);$("lb").textContent="اختيار طعام جديد"}
@@ -287,13 +296,17 @@ build();render();
     var api=window.parent&&window.parent.migoApi;if(typeof api!=="function")return;
     try{
       var d=await api("/games/veggie/state");
+      if(!d||d.ok!==true||!d.round||!["bet","spin","wait"].includes(d.phase))return;
+      var prior=authoritativeState&&Number(authoritativeState.round);
+      authoritativeState={round:String(d.round),phase:d.phase,remaining:Number(d.remaining)||0};
       if(Array.isArray(d.publicBets))publicBets=d.publicBets;
-      if(d&&d.round&&d.result)rememberOutcome(d.round,d.result);
-      if(d&&d.round){activateRound(Number(d.round));if(d.phase==="bet"&&String(d.round)!==String(betRound))betRound=0}
-      render();
+      if(d.result)rememberOutcome(d.round,d.result);
+      activateRound(Number(d.round));
+      if(d.phase==="bet"&&String(d.round)!==String(betRound))betRound=0;
+      lastKey="";sync();render();
     }catch(_){}
   }
-  refreshSharedRound();setInterval(refreshSharedRound,5000);
+  refreshSharedRound();setInterval(refreshSharedRound,1000);
   // Keep this game display bound to the same authenticated account wallet as the rest of MigoLive.
   var walletApi=window.parent&&window.parent.migoApi;
   if(typeof walletApi==="function")syncAuthoritativeWallet(walletApi).catch(function(){});
