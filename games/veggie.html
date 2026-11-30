@@ -179,10 +179,21 @@ function paintHist(){
 }
 function placeBet(i){
   if(phase!=="bet"){toast("الرجاء الانتظار للجولة القادمة");return}
-  if(coins<chip){toast("رصيدك غير كافٍ");return}
-  var amt=chip;coins-=amt;bets[i]+=amt;render();
+  // The displayed balance is informational only. The server is the sole
+  // authority for affordability and atomically accepts or rejects every bet.
+  var amt=chip;
   if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
-  api("/api/bet",{food:i,amount:amt}).then(function(){refresh()}).catch(function(e){coins+=amt;bets[i]-=amt;render();toast(e.message);refresh()});
+  api("/api/bet",{food:i,amount:amt}).then(function(result){
+    if(result&&Number.isSafeInteger(Number(result.coins)))coins=Number(result.coins);
+    if(result&&Array.isArray(result.bets))bets=result.bets;
+    render();
+    refresh();
+  }).catch(function(e){
+    if(Number.isSafeInteger(Number(e.coins)))coins=Number(e.coins);
+    render();
+    toast(e.message);
+    refresh();
+  });
 }
 function clearMarks(){$("resbox").classList.remove("show");cards.forEach(function(d){d.classList.remove("hl","win","dim")});$("plateM").classList.remove("on");$("plateV").classList.remove("on")}
 function sync(){
