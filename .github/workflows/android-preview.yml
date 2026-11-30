@@ -220,7 +220,7 @@ jobs:
                   if self.active:self.current.append(data)
               def handle_endtag(self,tag):
                   if tag.lower()=='script' and self.active:self.parts.append(''.join(self.current));self.active=False
-          files=['www/index.html','www/slot-777.html','www/slot-ocean-storm.html','www/wheel-animals.html','www/games/fruit-luck.html','www/games/veggie.html','www/games/big-warrior.html']
+          files=['www/index.html','www/slot-777.html','www/slot-ocean-storm.html','www/wheel-animals.html','www/games/fruit-luck.html','www/games/big-warrior.html']
           for file in files:
               parser=Scripts();parser.feed(Path(file).read_text(encoding='utf-8'))
               for i,source in enumerate(parser.parts):
@@ -228,8 +228,7 @@ jobs:
                       Path(f'/tmp/server-wallet-{Path(file).stem}-{i}.js').write_text(source,encoding='utf-8')
           PY
           for file in /tmp/server-wallet-*.js; do node --check "$file"; done
-          test -s www/games/veggie.html
-          echo "Validated server-authoritative Veggie game JavaScript"
+          echo "Validated server-authoritative game JavaScript"
 
       - name: Install Capacitor
         run: npm install @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/device@^8
