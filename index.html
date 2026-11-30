@@ -719,7 +719,7 @@ addEventListener('message',e=>{const d=e.data;
   const frames=Array.from(document.querySelectorAll('iframe'));
   const legacy=$('#gf');if(legacy&&!frames.includes(legacy))frames.push(legacy);
   if(!d||!me||!frames.some(frame=>frame.contentWindow===e.source))return;
-  if(d.t==='get'){e.source.postMessage({t:'bal',v:U().coins},'*');e.source.postMessage({t:'me',name:U().name,avatar:okAv(U())?U().avatar:''},'*')}
+  if(d.t==='get'){const sendBalance=value=>e.source.postMessage({t:'bal',v:Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):0},'*');if(gameOn==='veggie'&&window.MigoWallet&&typeof window.MigoWallet.refresh==='function'){window.MigoWallet.refresh().then(data=>sendBalance(data&&data.coins)).catch(()=>sendBalance(U().coins))}else sendBalance(U().coins);e.source.postMessage({t:'me',name:U().name,avatar:okAv(U())?U().avatar:''},'*')}
   else if(d.t==='migo:veggie:request'){
     const paths={'/api/state':'/games/veggie/state','/api/bet':'/games/veggie/bet'},target=paths[d.path];
     if(!target||typeof d.requestId!=='string')return;
