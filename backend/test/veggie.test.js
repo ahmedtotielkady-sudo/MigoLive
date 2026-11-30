@@ -10,7 +10,8 @@ test("Veggie game uses the published chips and payout multipliers",()=>{
 });
 
 test("round clock stays within one 29-second cycle",()=>{
- const start=Date.UTC(2026,0,1);
+ const epoch=Date.UTC(2026,0,1);
+ const start=Math.floor(epoch/(29*1000))*29*1000;
  assert.deepEqual(E.clock(start),{round:Math.floor(start/(29*1000)),offset:0});
  const value=E.clock(start+28_999);
  assert.equal(value.offset,28.999);
