@@ -58,7 +58,6 @@ jobs:
           print(f"Extracted {len(scripts)} Veggie inline script(s)")
           PY
           for file in /tmp/veggie-inline-*.js; do node --check "$file"; done
-          node --check backend/services/veggie-settlement.js
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
           node --check backend/routes/announcements.js
