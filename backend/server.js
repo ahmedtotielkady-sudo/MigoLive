@@ -125,6 +125,22 @@ async function start() {
   const GameRound = require("./models/GameRound");
   const GameState = require("./models/GameState");
   const VeggieRound = require("./models/VeggieRound");
+  // Older deployments created a unique index on the removed "roundId" field.
+  // Since current documents use "roundNumber", that stale index sees every new
+  // document as roundId:null and blocks all rounds after the first one.
+  // Remove only that exact obsolete single-field index; preserve all other data
+  // and indexes, then let the current schema create roundNumber_1.
+  const veggieIndexes = await VeggieRound.collection.indexes();
+  const obsoleteRoundIdIndex = veggieIndexes.find(index =>
+    index.name === "roundId_1" &&
+    index.key &&
+    index.key.roundId === 1 &&
+    Object.keys(index.key).length === 1
+  );
+  if (obsoleteRoundIdIndex) {
+    await VeggieRound.collection.dropIndex("roundId_1");
+    console.log("Removed obsolete VeggieRound index roundId_1");
+  }
   await Promise.all([MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), VeggieRound.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   setInterval(() => veggieGames.settleDue(io).catch((e) => console.error("Veggie settlement:", e.message)), 1000);
