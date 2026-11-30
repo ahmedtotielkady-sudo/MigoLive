@@ -175,7 +175,7 @@ function render(){
   cards.forEach(function(d,i){d.classList.toggle("has",bets[i]>0);d.querySelector(".bet").textContent=bets[i]>0?"🪙"+bets[i]:""});
 }
 function paintHist(){
- var h="";for(var i=0;i<8;i++){var item=historyData[i],o=item&&item.outcome;if(!o){h+='<span class="e">?</span>';continue}h+='<img class="e" src="'+IMG[o.type==="group"?o.g:String(o.i)]+'" alt="">'}$("hist").innerHTML=h;
+ var h="";for(var i=0;i<8;i++){var item=historyData[i],o=item&&item.outcome;if(!o){h+='<span class="e" aria-label="بانتظار نتيجة الجولة">—</span>';continue}var key=o.type==="group"?(o.g||o.group):String(Number.isInteger(o.i)?o.i:o.target);var src=IMG[key];h+=src?'<img class="e" src="'+src+'" alt="نتيجة الجولة">':'<span class="e">—</span>'}$("hist").innerHTML=h;
 }
 function placeBet(i){
   if(phase!=="bet"){toast("الرجاء الانتظار للجولة القادمة");return}
@@ -199,8 +199,9 @@ function clearMarks(){$("resbox").classList.remove("show");cards.forEach(functio
 function sync(){
   var c=E.clock(now()),r=c.r,o=c.o;curRound=r;curO=o;
   var lr=o>=SB?r:r-1;if(lr!==histRound){histRound=lr;paintHist()}
-  if(r!==roundSeen){roundSeen=r;visualTarget=Math.floor(Math.random()*8);currentOutcome=null;bets=[0,0,0,0,0,0,0,0];render();refresh()}
-  var out={type:"single",i:visualTarget,target:visualTarget},key;
+  if(r!==roundSeen){roundSeen=r;visualTarget=0;currentOutcome=null;bets=[0,0,0,0,0,0,0,0];render();refresh()}
+  var out=currentOutcome||{type:"single",i:visualTarget,target:visualTarget},key;
+  if(currentOutcome&&Number.isInteger(currentOutcome.target))visualTarget=currentOutcome.target;
   if(o<BT){
     phase="bet";key="b"+Math.ceil(BT-o);
     if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BT-o);$("lb").textContent="اختيار طعام جديد"}
