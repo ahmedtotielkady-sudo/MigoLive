@@ -298,6 +298,7 @@ build();render();
       var d=await api("/games/veggie/state");
       if(!d||d.ok!==true||!d.round||!["bet","spin","wait"].includes(d.phase))return;
       var prior=authoritativeState&&Number(authoritativeState.round);
+      if(!authoritativeState)settledRound=Number(d.round)-1;
       authoritativeState={round:String(d.round),phase:d.phase,remaining:Number(d.remaining)||0};
       if(Array.isArray(d.publicBets))publicBets=d.publicBets;
       if(d.result)rememberOutcome(d.round,d.result);
@@ -312,7 +313,7 @@ build();render();
   if(typeof walletApi==="function")syncAuthoritativeWallet(walletApi).catch(function(){});
   setInterval(function(){var api=window.parent&&window.parent.migoApi;if(typeof api==="function")syncAuthoritativeWallet(api).catch(function(){});},5000);
 })();
-(function(){var c=clock();settledRound=c.r-1;sync();loop()})();
+(function(){sync();loop()})();
 })();
 </script>
 </body>
