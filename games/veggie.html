@@ -182,7 +182,7 @@ function placeBet(i){
   if(coins<chip){toast("رصيدك غير كافٍ");return}
   var amt=chip;coins-=amt;bets[i]+=amt;render();
   if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
-  api("/api/bet",{food:i,amount:amt}).then(function(j){coins=j.coins;bets=j.bets;render()}).catch(function(e){coins+=amt;bets[i]-=amt;render();toast(e.message)});
+  api("/api/bet",{food:i,amount:amt}).then(function(){refresh()}).catch(function(e){coins+=amt;bets[i]-=amt;render();toast(e.message);refresh()});
 }
 function clearMarks(){$("resbox").classList.remove("show");cards.forEach(function(d){d.classList.remove("hl","win","dim")});$("plateM").classList.remove("on");$("plateV").classList.remove("on")}
 function sync(){
