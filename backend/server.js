@@ -73,19 +73,8 @@ app.use("/api/games", (req, res, next) => {
   next();
 });
 
-app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, skip: (req) => req.path.startsWith("/veggie/"), standardHeaders: true, legacyHeaders: false }), require("./routes/games"));
-app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, skip: (req) => req.path.startsWith("/veggie/"), standardHeaders: true, legacyHeaders: false }), require("./routes/ocean-storm"));
-app.use("/api/games", rateLimit({
-  windowMs: 60_000,
-  limit: 300,
-  // Authenticated players behind the same carrier/Wi-Fi NAT must not consume
-  // one shared IP quota; each account gets its own bounded request budget.
-  keyGenerator: (req) => String(req.auth && req.auth.sub || req.ip),
-  skip: (req) => !req.path.startsWith("/veggie/"),
-  standardHeaders: true,
-  legacyHeaders: false
-}), require("./routes/veggie"));
-
+app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/games"));
+app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/ocean-storm"));
 app.use("/api/rooms/ice-config", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/ice-config"));
 app.use("/api/rooms/livekit", rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), require("./routes/livekit"));
 
@@ -137,7 +126,6 @@ async function start() {
   await Promise.all([MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
-  require("./services/veggie-settlement").startVeggieSettlement(io);
   httpServer.listen(port, "0.0.0.0", () => console.log(`MigoLive API + realtime listening on port ${port}`));
 }
 start().catch((error) => {
