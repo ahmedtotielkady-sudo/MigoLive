@@ -521,42 +521,6 @@
   document.addEventListener('visibilitychange', refreshWalletSafely);
   window.addEventListener('migo:wallet-updated', refreshWalletSafely);
 
-  // Secure game-to-server bridge: the game iframe requests a server-settled
-  // round; it never supplies a resulting balance or payout.
-  function gameRequestKey(prefix) {
-    if (!window.crypto || !window.crypto.getRandomValues) throw new Error('تعذر تأمين الجولة');
-    const bytes = new Uint8Array(20);
-    window.crypto.getRandomValues(bytes);
-    return prefix + '-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-  }
-  window.addEventListener('message', async event => {
-    const request = event.data;
-    if (!gameFrameFor(event.source) || !request ||
-        request.t !== 'migo:game:slot-777:spin') return;
-    const reply = (payload) => {
-      try { event.source.postMessage(Object.assign({
-        t: 'migo:game:slot-777:result', requestId: request.requestId
-      }, payload), event.origin || '*'); } catch (_) {}
-    };
-    const bet = Number(request.bet);
-    if (typeof request.requestId !== 'string' || !/^[A-Za-z0-9_-]{16,80}$/.test(request.requestId) ||
-        !Number.isSafeInteger(bet) || bet <= 0) {
-      reply({ ok: false, message: 'بيانات الرهان غير صحيحة' });
-      return;
-    }
-    try {
-      const result = await api('/games/slot-777/spin', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': request.requestId },
-        body: JSON.stringify({ bet })
-      });
-      reply({ ok: true, result });
-      refreshWalletSafely();
-    } catch (error) {
-      reply({ ok: false, message: error.message || 'تعذر تنفيذ الجولة على الخادم' });
-    }
-  });
-
   // Keep the balance display synchronized with the server whenever the wallet opens.
   if (typeof rWallet === 'function') {
     const oldWallet = rWallet;
@@ -691,8 +655,6 @@
   // Server-authoritative settlement bridge for every game iframe.
   // Iframes submit bets/choices only; balances and payouts are never client supplied.
   const GAME_ACTIONS = {
-    'slot-777:spin': '/games/slot-777/spin',
-    'ocean-storm:spin': '/games/ocean-storm/spin',
     'wheel-animals:spin': '/games/wheel-animals/spin',
     'fruit-luck:spin': '/games/fruit-luck/spin',
     'big-warrior:fight': '/games/big-warrior/fight',
@@ -733,14 +695,6 @@
       throw new Error('نتيجة اللعبة أو قيمة الربح غير مكتملة من الخادم');
     }
     const o = result.outcome;
-    if (gameId === 'slot-777' &&
-        (!Array.isArray(o.grid) || o.grid.length !== 5 || o.grid.some(col => !Array.isArray(col) || col.length !== 3))) {
-      throw new Error('شبكة نتيجة سلوت 777 غير مكتملة');
-    }
-    if (gameId === 'ocean-storm' &&
-        (!Array.isArray(result.grid) || result.grid.length !== 6 || result.grid.some(col => !Array.isArray(col) || col.length !== 5))) {
-      throw new Error('شبكة نتيجة عاصفة المحيط غير مكتملة');
-    }
     if (gameId === 'wheel-animals' &&
         (!Number.isInteger(Number(o.index)) || Number(o.index) < 0 || Number(o.index) > 7 ||
          typeof o.animal !== 'string' || !o.animal)) {
