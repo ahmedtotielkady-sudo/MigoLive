@@ -53,6 +53,8 @@ router.get("/veggie/state",async(req,res)=>{
   const user=await User.findOne({_id:req.auth.sub,status:"active"}).select("coins").lean();
   if(!user)return res.status(401).json({ok:false,message:"الحساب غير نشط"});
   const c=E.clock();
+  const phase=c.offset<E.BET_TIME?"bet":c.offset<E.BET_TIME+E.SPIN_TIME?"spin":"wait";
+  const remaining=phase==="bet"?E.BET_TIME-c.offset:phase==="spin"?E.BET_TIME+E.SPIN_TIME-c.offset:E.CYCLE-c.offset;
   let currentOutcome=null;
   if(c.offset>=E.BET_TIME)currentOutcome=await outcomeForRound(c.round);
   const dayStart=new Date();dayStart.setUTCHours(0,0,0,0);
@@ -65,7 +67,7 @@ router.get("/veggie/state",async(req,res)=>{
   const pending=Array(8).fill(0);for(const row of openRows){const f=Number(row.outcome&&row.outcome.food);if(Number.isInteger(f)&&f>=0&&f<8)pending[f]+=Number(row.outcome.amount)||0;}
   const history=summarize(historyRows),last=history[0]||null;
   const today=todayRows.reduce((sum,row)=>sum+(Number(row.payout)||0)-(Number(row.bet)||0),0);
-  return res.json({ok:true,gameId:"veggie",coins:user.coins,today,pending,last,history:globalHistory.map(x=>({round:x.roundNumber,outcome:x.outcome})),currentOutcome,round:c.round,offset:c.offset,serverTime:Date.now(),betTime:E.BET_TIME,spinTime:E.SPIN_TIME,cycle:E.CYCLE});
+  return res.json({ok:true,gameId:"veggie",coins:user.coins,today,pending,last,history:globalHistory.map(x=>({round:x.roundNumber,outcome:x.outcome})),currentOutcome,result:currentOutcome,round:c.round,offset:c.offset,phase,remaining,serverTime:Date.now(),betTime:E.BET_TIME,spinTime:E.SPIN_TIME,cycle:E.CYCLE});
  }catch(err){console.error("Veggie state:",err.message);return res.status(500).json({ok:false,message:"تعذر تحديث حالة اللعبة"});}
 });
 router.post("/veggie/bet",async(req,res)=>{
