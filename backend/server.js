@@ -74,6 +74,8 @@ app.use("/api/games", (req, res, next) => {
 });
 
 app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/games"));
+const veggieGames = require("./routes/veggie");
+app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), veggieGames.router);
 app.use("/api/rooms/ice-config", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/ice-config"));
 app.use("/api/rooms/livekit", rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), require("./routes/livekit"));
 
@@ -122,8 +124,10 @@ async function start() {
   const Announcement = require("./models/Announcement");
   const GameRound = require("./models/GameRound");
   const GameState = require("./models/GameState");
-  await Promise.all([MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
+  const VeggieRound = require("./models/VeggieRound");
+  await Promise.all([MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), VeggieRound.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
+  setInterval(() => veggieGames.settleDue(io).catch((e) => console.error("Veggie settlement:", e.message)), 1000);
   app.set("io", io);
   httpServer.listen(port, "0.0.0.0", () => console.log(`MigoLive API + realtime listening on port ${port}`));
 }
