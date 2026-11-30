@@ -177,6 +177,7 @@ async function placeBet(i){
     if(state&&Array.isArray(state.publicBets))publicBets=state.publicBets;
     if(state&&state.round&&state.result)rememberOutcome(state.round,state.result);
   }catch(e){
+    var failedBets=(roundBets[String(roundAtTap)]||[0,0,0,0,0,0,0,0]).slice();failedBets[i]=Math.max(0,(Number(failedBets[i])||0)-amount);roundBets[String(roundAtTap)]=failedBets;if(Number(activeRound)===Number(roundAtTap))bets=failedBets.slice();
     try{await syncAuthoritativeWallet(api)}catch(_){}
     try{var st=await api("/games/veggie/state");if(st&&Array.isArray(st.publicBets))publicBets=st.publicBets}catch(_){}
     toast(e.message||"تعذر تسجيل الرهان");
@@ -201,7 +202,7 @@ async function settle(r,live){
     if(typeof api!=="function")throw new Error("اتصال الخادم غير متاح");
     var data=await api("/games/veggie/settle",{method:"POST",body:JSON.stringify({roundId:String(r)})});
     await syncAuthoritativeWallet(api);var win=Number(data.payout)||0;
-    lastWin=win;lastStaked=Number(data.bet)||roundStake;today+=win-lastStaked;
+    lastWin=win;lastStaked=Number.isFinite(Number(data.bet))?Number(data.bet):roundStake;today+=win-lastStaked;
     var o=data.outcome||roundOutcome(r);rememberOutcome(r,o);pushHistory(r,o);
     delete roundBets[String(r)];if(Number(activeRound)===Number(r)){bets=[0,0,0,0,0,0,0,0];betRound=0}
     if(lastStaked>0)toast((live?"":"جولة انتهت أثناء غيابك: ")+(win>0?"ربحت "+win+" عملة":"لم تفز"));
