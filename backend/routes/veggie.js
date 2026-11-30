@@ -65,7 +65,7 @@ router.get("/veggie/state",async(req,res)=>{
   const pending=Array(8).fill(0);for(const row of openRows){const f=Number(row.outcome&&row.outcome.food);if(Number.isInteger(f)&&f>=0&&f<8)pending[f]+=Number(row.outcome.amount)||0;}
   const history=summarize(historyRows),last=history[0]||null;
   const today=todayRows.reduce((sum,row)=>sum+(Number(row.payout)||0)-(Number(row.bet)||0),0);
-  return res.json({ok:true,coins:user.coins,today,pending,last,history:globalHistory.map(x=>({round:x.roundNumber,outcome:x.outcome})),currentOutcome,round:c.round,offset:c.offset,serverTime:Date.now(),betTime:E.BET_TIME,spinTime:E.SPIN_TIME,cycle:E.CYCLE});
+  return res.json({ok:true,gameId:"veggie",coins:user.coins,today,pending,last,history:globalHistory.map(x=>({round:x.roundNumber,outcome:x.outcome})),currentOutcome,round:c.round,offset:c.offset,serverTime:Date.now(),betTime:E.BET_TIME,spinTime:E.SPIN_TIME,cycle:E.CYCLE});
  }catch(err){console.error("Veggie state:",err.message);return res.status(500).json({ok:false,message:"تعذر تحديث حالة اللعبة"});}
 });
 router.post("/veggie/bet",async(req,res)=>{
