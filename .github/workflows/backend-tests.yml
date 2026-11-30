@@ -8,10 +8,12 @@ on:
       - feature/owner-control-unified-rooms-realtime
       - fix/global-owner-search-recharge-sync
       - fix/owner-dashboard-global-user-totals
+      - feature/veggie-server-integration
   pull_request:
     paths:
       - "backend/**"
       - "index.html"
+      - "games/**"
       - "api-bridge.js"
       - ".github/workflows/backend-tests.yml"
 
@@ -36,7 +38,27 @@ jobs:
           node --check api-bridge.js
           node --check voice-room.js
           node --check backend/server.js
-          node --check backend/services/veggie-settlement.js
+          node --check backend/routes/veggie.js
+          node --check backend/game-engines/veggie.js
+          node --check backend/models/VeggieRound.js
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class InlineScripts(HTMLParser):
+              def __init__(self): super().__init__(); self.active=False; self.parts=[]; self.current=[]
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower()=="script" and "src" not in dict(attrs): self.active=True; self.current=[]
+              def handle_data(self, data):
+                  if self.active: self.current.append(data)
+              def handle_endtag(self, tag):
+                  if tag.lower()=="script" and self.active: self.parts.append("".join(self.current)); self.active=False
+          parser=InlineScripts(); parser.feed(Path("games/veggie.html").read_text(encoding="utf-8"))
+          scripts=[x for x in parser.parts if x.strip()]
+          if not scripts: raise SystemExit("No inline scripts found in games/veggie.html")
+          for i, source in enumerate(scripts): Path(f"/tmp/veggie-inline-{i}.js").write_text(source, encoding="utf-8")
+          print(f"Extracted {len(scripts)} Veggie inline script(s)")
+          PY
+          for file in /tmp/veggie-inline-*.js; do node --check "$file"; done
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
           node --check backend/routes/announcements.js
