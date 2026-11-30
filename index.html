@@ -713,7 +713,12 @@ render();
 }
 $('#gx').onclick=()=>{if(history.state&&history.state.mygoGame)history.back();else closeGame()};
 addEventListener('popstate',()=>{const dialogs=document.querySelectorAll('.dlg');if(dialogs.length){dialogs.forEach(x=>x.remove());return}if(gameOn){closeGame();return}if(rs){rsPop();return}if(room){try{history.pushState({migoRoom:true},'','#'+(roomMinimized?tab:'room-'+room.id))}catch(e){}showRoomCloseChoice();return}route()});
-addEventListener('message',e=>{const d=e.data;if(!d||!me||e.source!==$('#gf').contentWindow)return;
+addEventListener('message',e=>{const d=e.data;
+  // Games can be opened in the legacy room iframe or in the newer full-screen
+  // game overlay. Accept messages only from an iframe owned by this app.
+  const frames=Array.from(document.querySelectorAll('iframe'));
+  const legacy=$('#gf');if(legacy&&!frames.includes(legacy))frames.push(legacy);
+  if(!d||!me||!frames.some(frame=>frame.contentWindow===e.source))return;
   if(d.t==='get'){e.source.postMessage({t:'bal',v:U().coins},'*');e.source.postMessage({t:'me',name:U().name,avatar:okAv(U())?U().avatar:''},'*')}
   else if(d.t==='migo:veggie:request'){
     const paths={'/api/state':'/games/veggie/state','/api/bet':'/games/veggie/bet'},target=paths[d.path];
@@ -722,7 +727,13 @@ addEventListener('message',e=>{const d=e.data;if(!d||!me||e.source!==$('#gf').co
     const gameApi=window.migoApi;
     if(typeof gameApi!=='function'){e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:false,message:'خدمة الاتصال بميجو غير جاهزة',status:503},'*');return}
     gameApi(target,{method:d.body?'POST':'GET',headers,body:d.body?JSON.stringify(d.body):undefined})
-      .then(result=>e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:true,result},'*'))
+      .then(result=>{
+        // Mirror the server-authoritative game balance into the main app wallet too.
+        if(result&&Number.isSafeInteger(Number(result.coins))&&Number(result.coins)>=0){
+          const user=U();if(user){user.coins=Number(result.coins);save();const node=$('#mycoins');if(node)node.textContent=String(user.coins)}
+        }
+        e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:true,result},'*');
+      })
       .catch(error=>e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:false,message:error.message,status:error.status||500},'*'));
   }
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
