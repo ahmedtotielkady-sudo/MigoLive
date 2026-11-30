@@ -77,7 +77,7 @@ app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 
 app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/ocean-storm"));
 app.use("/api/games", rateLimit({
   windowMs: 60_000,
-  limit: 180,
+  limit: 300,
   // Authenticated players behind the same carrier/Wi-Fi NAT must not consume
   // one shared IP quota; each account gets its own bounded request budget.
   keyGenerator: (req) => String(req.auth && req.auth.sub || req.ip),
