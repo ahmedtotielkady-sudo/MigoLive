@@ -3,6 +3,7 @@ name: MigoLive backend tests
 on:
   push:
     branches:
+      - main
       - feature/global-phone-registration-2026-11-20
       - hotfix/game-control-api-production-2026-11-19
       - feature/owner-control-unified-rooms-realtime
