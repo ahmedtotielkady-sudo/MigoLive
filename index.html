@@ -543,9 +543,25 @@ body.auth-screen #auth input:disabled,body.auth-screen #auth input[readonly]{opa
 try{if(window.Lenis){window.lenis=new Lenis();const raf=t=>{lenis.raf(t);requestAnimationFrame(raf)};requestAnimationFrame(raf)}}catch(e){}
 const $=s=>document.querySelector(s);
 const API_BASE='https://migolive-api-production.up.railway.app/api';
+function migoDeviceId() {
+  let id='';
+  try { id=localStorage.getItem('migolive_device_id')||''; } catch(_) {}
+  if(!/^[A-Za-z0-9_-]{20,100}$/.test(id)) {
+    id=(window.crypto&&typeof window.crypto.randomUUID==='function')
+      ? window.crypto.randomUUID().replace(/-/g,'')
+      : 'mg'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+    try { localStorage.setItem('migolive_device_id',id); } catch(_) {}
+  }
+  return id;
+}
 async function apiRequest(path, options={}) {
   const headers=new Headers(options.headers||{});
   headers.set('content-type','application/json');
+  // Keep the same device identity on login and every authenticated request.
+  headers.set('x-migo-device-id',migoDeviceId());
+  headers.set('x-migo-device-platform','android');
+  headers.set('x-migo-device-model','Android WebView');
+  headers.set('x-migo-app-version','1');
   const token=localStorage.getItem('migolive_token');
   if(token) headers.set('authorization','Bearer '+token);
   let response;
