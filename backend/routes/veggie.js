@@ -14,7 +14,7 @@ const keyPattern=/^[A-Za-z0-9_-]{16,100}$/;
 async function outcomeForRound(roundNumber){
   let row=await VeggieRound.findOne({roundNumber}).lean();
   if(row)return row.outcome;
-  try{row=await VeggieRound.create({roundNumber,outcome:E.outcome()});return row.outcome;}
+  try{row=await VeggieRound.create({roundNumber,outcome:E.outcome(roundNumber)});return row.outcome;}
   catch(err){if(err&&err.code===11000){row=await VeggieRound.findOne({roundNumber}).lean();if(row)return row.outcome;}throw err;}
 }
 function summarize(rows){
