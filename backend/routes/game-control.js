@@ -14,7 +14,6 @@ const GAMES = [
   { id: "wheel-animals", name: "عجلة الحيوانات" },
   { id: "fruit-luck", name: "فواكه الحظ" },
   { id: "big-warrior", name: "المحارب الكبير" },
-  { id: "veggie", name: "وليمة الخضار" },
 ];
 async function ownerOnly(req, res, next) {
   try {
