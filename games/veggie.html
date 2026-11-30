@@ -186,6 +186,7 @@ async function placeBet(i){
 function clearMarks(){$("resbox").classList.remove("show");cards.forEach(function(d){d.classList.remove("hl","win","dim")});$("plateM").classList.remove("on");$("plateV").classList.remove("on")}
 
 var SPIN_TIME=5,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME,settledRound=0,betRound=0,lastKey="",lastWin=0,lastStaked=0,settling={};
+var settlementRunning=false,settlementTarget=0;
 function rngFor(r){var a=(Math.imul(r,2654435761)^0x9e3779b9)>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var x=a;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return((x^x>>>14)>>>0)/4294967296}}
 function pickInGroup(g,rng){var idx=[];FOODS.forEach(function(f,i){if(f.g===g)idx.push(i)});return idx[Math.floor(rng()*idx.length)]}
 var _oc={};function outcomeFor(r){return _oc[r]||(_oc[r]=outcomeCalc(r))}
@@ -196,7 +197,7 @@ function roundOutcome(r){return serverRoundOutcome[String(r)]||outcomeCache[Stri
 function rememberOutcome(r,o){if(!o)return;outcomeCache[String(r)]=o;serverRoundOutcome[String(r)]=o}
 function pushHistory(r,o){if(!o||historyRounds[String(r)])return;historyRounds[String(r)]=true;hist.push(o.type==="group"?(o.g||o.group):String(o.i));if(hist.length>40)hist.shift()}
 async function settle(r,live){
-  if(settling[r])return;settling[r]=true;
+  if(settling[r])return false;settling[r]=true;
   var api=window.parent&&window.parent.migoApi,roundStake=(roundBets[String(r)]||[0,0,0,0,0,0,0,0]).reduce(function(a,b){return a+b},0);
   try{
     if(typeof api!=="function")throw new Error("اتصال الخادم غير متاح");
@@ -206,15 +207,28 @@ async function settle(r,live){
     var o=data.outcome||roundOutcome(r);rememberOutcome(r,o);pushHistory(r,o);
     delete roundBets[String(r)];if(Number(activeRound)===Number(r)){bets=[0,0,0,0,0,0,0,0];betRound=0}
     if(lastStaked>0)toast((live?"":"جولة انتهت أثناء غيابك: ")+(win>0?"ربحت "+win+" عملة":"لم تفز"));
-    settledRound=Math.max(settledRound,Number(r));
+    settledRound=Number(r);
     render();
-  }catch(e){settling[r]=false;toast(e.message||"تعذر استلام نتيجة الجولة")}
+    return true;
+  }catch(e){settling[r]=false;toast(e.message||"تعذر استلام نتيجة الجولة");return false}
+}
+function drainSettlements(target){
+  settlementTarget=Math.max(settlementTarget,Number(target)||0);
+  if(settlementRunning)return;
+  settlementRunning=true;
+  (async function(){
+    try{
+      while(settledRound<settlementTarget){
+        var next=settledRound+1;
+        var ok=await settle(next,false);
+        if(!ok)break;
+      }
+    }finally{settlementRunning=false}
+  })();
 }
 function sync(){
   var c=clock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME;
-  for(var k=settledRound+1;k<=r;k++){
-    if(k<r){settle(k,false)}else break;
-  }
+  if(r>settledRound+1)drainSettlements(r-1);
   activateRound(r);
   var out=roundOutcome(r),key; if(o>=BET_TIME+SPIN_TIME)pushHistory(r,out);
   if(o<BET_TIME){
