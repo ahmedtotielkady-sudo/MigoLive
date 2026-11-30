@@ -133,7 +133,7 @@ function api(path,body){
   send();
  });
 }
-addEventListener("message",function(e){var d=e.data;if(!d||d.t!=="migo:veggie:response"||!bridgePending[d.requestId])return;var p=bridgePending[d.requestId];delete bridgePending[d.requestId];clearTimeout(p.timer);if(d.ok)p.resolve(d.result);else{var er=new Error(d.message||"تعذر تنفيذ الطلب");er.status=d.status||500;p.reject(er)}});
+addEventListener("message",function(e){var d=e.data;if(!d)return;if(d.t==="bal"&&Number.isSafeInteger(Number(d.v))&&Number(d.v)>=0){coins=Number(d.v);render();return}if(d.t!=="migo:veggie:response"||!bridgePending[d.requestId])return;var p=bridgePending[d.requestId];delete bridgePending[d.requestId];clearTimeout(p.timer);if(d.ok)p.resolve(d.result);else{var er=new Error(d.message||"تعذر تنفيذ الطلب");er.status=d.status||500;if(Number.isSafeInteger(Number(d.coins)))er.coins=Number(d.coins);p.reject(er)}});
 
 function showAuth(){}
 function hideAuth(){}
