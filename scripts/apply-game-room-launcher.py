@@ -65,6 +65,7 @@ js = r"""
   {name:"عجلة الحيوانات",url:"wheel-animals.html"},
   {name:"المحارب الكبير",url:"games/big-warrior.html"},
   {name:"فواكه الحظ",url:"games/fruit-luck.html"},
+  {name:"وليمة الخضار",url:"games/veggie.html"},
  ];
  const uniqueGames = [...new Map(games.map(g=>[g.url,g])).values()];
  const cleanText=()=>{
@@ -135,6 +136,13 @@ js = r"""
     // Never accept client-side balance writes from a game iframe.
     // Game wagers and payouts must be committed by the authenticated backend.
     console.warn("Ignored client-side game wallet write; server settlement is required");
+   }else if(d.t==="migo:veggie:request"){
+    const paths={"/api/state":"/games/veggie/state","/api/bet":"/games/veggie/bet"},target=paths[d.path];
+    if(!target||typeof d.requestId!=="string"||typeof window.apiRequest!=="function")return;
+    const headers={};if(d.idempotencyKey)headers["idempotency-key"]=d.idempotencyKey;
+    window.apiRequest(target,{method:d.body?"POST":"GET",headers,body:d.body?JSON.stringify(d.body):undefined})
+     .then(result=>e.source.postMessage({t:"migo:veggie:response",requestId:d.requestId,ok:true,result},"*"))
+     .catch(error=>e.source.postMessage({t:"migo:veggie:response",requestId:d.requestId,ok:false,message:error.message,status:error.status||500},"*"));
    }else if(d.t==="wallet"){
     window.dispatchEvent(new CustomEvent("migo:open-wallet"));
    }
