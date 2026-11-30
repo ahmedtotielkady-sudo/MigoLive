@@ -24,6 +24,7 @@ on:
     paths:
       - "android/**"
       - "index.html"
+      - "games/**"
       - "api-bridge.js"
       - "voice-room.js"
       - "scripts/**"
