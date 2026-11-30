@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>الخضار</title>
+<title>وليمة الخضار</title>
 <style>
 :root{--bg1:#4b0f8f;--bg2:#1a0b66;--card:#27d3b0;--card2:#0e8f9a;--gold:#ffd21f;--pink:#ff3fb4;--panel:#5c4fe0;--ink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
@@ -13,7 +13,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 @media (max-height:720px){.note{display:none}.chip{min-height:38px}.chips-panel{padding:8px 6px;margin-top:4px}.chips-panel .hint{margin-bottom:6px;font-size:12px}.hist{margin-top:6px;padding:5px 10px}.row{margin:4px 0}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ib{width:36px;height:36px;border-radius:10px;border:0;background:#2a0b5e;color:#fff;font-size:18px;font-weight:700}
-h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
+h1{font-size:18px;margin:0;flex:1;text-align:center;color:#ffe49a;text-shadow:0 2px 8px #18002f;font-weight:900}
 .row{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
 .today{color:var(--gold);font-size:14px;line-height:1.2}.today b{display:block;font-size:22px}
 .coins{background:var(--gold);color:#4a2c00;border-radius:22px 0 0 22px;padding:6px 16px;font-weight:800;font-size:20px;min-width:130px;text-align:center}
@@ -38,13 +38,13 @@ h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
 .center{position:absolute;left:49.9%;top:52.4%;width:27%;height:10.6%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .center .cd{font-size:8.5cqw;font-weight:900;color:var(--gold);line-height:1;text-shadow:0 2px 6px #000a}
 .center .lb{font-size:3.2cqw;font-weight:800;text-shadow:0 1px 4px #000}
-.chips-panel{background:var(--panel);border-radius:16px;padding:12px 8px;margin-top:8px;box-shadow:0 6px 0 #3a2fa8}
+.chips-panel{background:linear-gradient(145deg,#7047c8,#392078);border:1px solid #b78bff;border-radius:16px;padding:12px 8px;margin-top:8px;box-shadow:0 6px 0 #24104f,0 0 14px #17002f66}
 .chips-panel .hint{text-align:center;font-size:13px;margin-bottom:10px;opacity:.95}
 .chips{display:flex;gap:6px;justify-content:center}
 .chip{flex:1;max-width:76px;min-height:46px;border:0;border-radius:10px;background:#f1f1f1;color:#222;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:3px}
 .chip i{font-style:normal}
-.chip.sel{background:linear-gradient(#ff8a3d,#e8512a);color:#fff;transform:translateY(-3px);box-shadow:0 4px 0 #9b2d12}
-.hist{display:flex;align-items:center;gap:8px;background:#3b2fa8aa;border-radius:14px;padding:8px 12px;margin-top:6px;margin-bottom:6px;font-size:14px;overflow:hidden;white-space:nowrap}
+.chip.sel{background:linear-gradient(180deg,#fff0a6,#ffc928);color:#4a2c00;transform:translateY(-3px);box-shadow:0 4px 0 #9b6810,0 0 12px #ffd21f99;outline:2px solid #fff2b8}
+.hist{display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,#24104fdd,#5031a8dd);border:1px solid #9b70df;border-radius:14px;padding:8px 12px;margin-top:6px;margin-bottom:6px;font-size:14px;overflow:hidden;white-space:nowrap;min-height:46px}
 .hist .l{color:var(--gold);font-weight:800}
 .hist img.e{height:30px;width:auto;max-width:38px;object-fit:contain}
 .note{text-align:center;font-size:11px;opacity:.7;margin-top:6px}
@@ -68,7 +68,7 @@ input{user-select:text;-webkit-user-select:text}
 <div class="app">
   <div class="top">
     <button class="ib" id="helpBtn" aria-label="القواعد">؟</button>
-    <h1>الخضار 🥗</h1>
+    <h1>وليمة الخضار 🥗</h1>
     <button class="ib" id="outBtn" aria-label="خروج" title="خروج">⏻</button>
   </div>
   <div class="row">
@@ -81,7 +81,7 @@ input{user-select:text;-webkit-user-select:text}
     <div class="resbox" id="resbox"><div>الرهان المجمل: <b id="rbBet">0</b></div><div>المكسب: <b id="rbWin">0</b></div></div>
     <div class="center"><div class="cd" id="cd">20</div><div class="lb" id="lb">اختيار طعام جديد</div></div>
   </div></div>
-  <div class="hist"><span class="l">نتيجة:</span><span id="hist"></span></div>
+  <div class="hist" aria-label="آخر نتائج الجولات"><span class="l">آخر النتائج:</span><span id="hist"></span></div>
   <div class="chips-panel">
     <div class="hint">اختيار مقدار الرهان &gt; اختيار الطعام</div>
     <div class="chips" id="chips"></div>
@@ -102,7 +102,7 @@ input{user-select:text;-webkit-user-select:text}
   </ol>
 </div></div>
 <div class="modal" id="auth"><div class="box">
-  <h2>الخضار 🥗</h2>
+  <h2>وليمة الخضار 🥗</h2>
   <input id="uName" placeholder="اسم المستخدم" autocomplete="username" maxlength="20">
   <input id="uPass" type="password" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="current-password" maxlength="64">
   <div class="err" id="authErr"></div>
