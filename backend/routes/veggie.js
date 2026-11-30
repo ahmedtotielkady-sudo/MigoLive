@@ -54,7 +54,7 @@ router.get("/veggie/state",async(req,res)=>{
   if(!user)return res.status(401).json({ok:false,message:"الحساب غير نشط"});
   const c=E.clock();
   let currentOutcome=null;
-  if(c.offset>=E.BET_TIME+E.SPIN_TIME)currentOutcome=await outcomeForRound(c.round);
+  if(c.offset>=E.BET_TIME)currentOutcome=await outcomeForRound(c.round);
   const dayStart=new Date();dayStart.setUTCHours(0,0,0,0);
   const [openRows,historyRows,globalHistory,todayRows]=await Promise.all([
    GameRound.find({userId:req.auth.sub,gameId:"veggie",roundId:String(c.round),status:"accepted"}).lean(),
