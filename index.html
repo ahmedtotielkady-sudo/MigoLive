@@ -734,7 +734,7 @@ addEventListener('message',e=>{const d=e.data;
         }
         e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:true,result},'*');
       })
-      .catch(error=>e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:false,message:error.message,status:error.status||500},'*'));
+      .catch(error=>e.source.postMessage({t:'migo:veggie:response',requestId:d.requestId,ok:false,message:error.message,status:error.status||500,...(Number.isSafeInteger(Number(error.coins))?{coins:Number(error.coins)}:{})},'*'));
   }
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
 function rImg(f,mx,cb){if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};im.onerror=()=>toast('الملف ليس صورة');im.src=rd.result};rd.readAsDataURL(f)}
