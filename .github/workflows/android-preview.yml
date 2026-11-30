@@ -123,7 +123,6 @@ jobs:
           print(f'Extracted {len(scripts)} inline JavaScript block(s)')
           PY
           for file in /tmp/migolive-inline-*.js; do node --check "$file"; done
-          cp games/slot-777.html games/slot-ocean-storm.html www/
           cp games/wheel-animals.html www/wheel-animals.html
           mkdir -p www/games
           if [ -d games ]; then cp -R games/. www/games/; fi
@@ -220,7 +219,7 @@ jobs:
                   if self.active:self.current.append(data)
               def handle_endtag(self,tag):
                   if tag.lower()=='script' and self.active:self.parts.append(''.join(self.current));self.active=False
-          files=['www/index.html','www/slot-777.html','www/slot-ocean-storm.html','www/wheel-animals.html','www/games/fruit-luck.html','www/games/big-warrior.html']
+          files=['www/index.html','www/wheel-animals.html','www/games/fruit-luck.html','www/games/big-warrior.html']
           for file in files:
               parser=Scripts();parser.feed(Path(file).read_text(encoding='utf-8'))
               for i,source in enumerate(parser.parts):
