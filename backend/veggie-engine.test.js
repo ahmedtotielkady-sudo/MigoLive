@@ -5,7 +5,7 @@ const engine=require("./game-engines/veggie");
 
 test("server outcome always selects a valid food or valid group",()=>{
   for(let i=0;i<5000;i++){
-    const result=engine.outcome();
+    const result=engine.outcome(i);
     assert.ok(result&&["single","group"].includes(result.type));
     assert.ok(Number.isInteger(result.target)&&result.target>=0&&result.target<engine.FOODS.length);
     if(result.type==="single")assert.ok(Number.isInteger(result.i)&&result.i>=0&&result.i<engine.FOODS.length);
@@ -42,4 +42,17 @@ test("Veggie router exports authenticated state and bet endpoints",()=>{
   }));
   assert.ok(routes.some(x=>x.path==="/veggie/state"&&x.methods.includes("get")));
   assert.ok(routes.some(x=>x.path==="/veggie/bet"&&x.methods.includes("post")));
+});
+
+test("each 500-round block has exactly one special plate round",()=>{
+  for(const block of [0,1,2]){
+    let special=0;
+    for(let offset=0;offset<500;offset++){
+      const round=block*500+offset;
+      if(engine.outcome(round).type==="group")special++;
+    }
+    assert.equal(special,1);
+    assert.equal(engine.specialRoundForBlock(block)>=block*500,true);
+    assert.equal(engine.specialRoundForBlock(block)<(block+1)*500,true);
+  }
 });
