@@ -104,7 +104,7 @@ var FOODS=[
 ];
 var CHIPS=[10,50,100,1000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
 var coins=0,today=0,serverOffset=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
-var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,history=[];
+var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,history=[],serverSyncBusy=false;
 var $=function(id){return document.getElementById(id)};
 var stage=$("stage");
 function fmt(n){return Math.max(0,Number(n)||0).toLocaleString("en-US")}
@@ -112,7 +112,7 @@ function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show"
 function makeId(){try{return crypto.randomUUID().replace(/-/g,"")}catch(e){return "pizza_"+Date.now()+"_"+(++requestCounter)}}
 function request(action,payload,stableRequestId){
  return new Promise(function(resolve,reject){
-  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم"))},12000);
+  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم؛ ستتم مزامنة الرصيد والمحاولة بنفس رقم الجولة"))},20000);
   pending[requestId]={resolve:resolve,reject:reject,timer:timer};
   parent.postMessage({t:"migo:game:request",gameId:"pizza",action:action,requestId:requestId,payload:payload||{}}, "*");
  });
