@@ -671,10 +671,7 @@
   const GAME_ACTIONS = {
     'wheel-animals:spin': '/games/wheel-animals/spin',
     'fruit-luck:spin': '/games/fruit-luck/spin',
-    'big-warrior:fight': '/games/big-warrior/fight',
-    'big-warrior:fight': '/games/big-warrior/fight',
-    'veggie:state': '/games/veggie/state',
-    'veggie:bet': '/games/veggie/bet'
+    'big-warrior:fight': '/games/big-warrior/fight'
   };
   function gameFrameFor(source) {
     // Game launchers use more than one container across rooms and the full-screen
@@ -690,15 +687,6 @@
       throw new Error('رد الخادم غير مكتمل: لم يتم تأكيد رصيد الجولة');
     }
     if (action === 'state' || action === 'wallet') {
-      return result;
-    }
-    // Veggie uses an atomic bet endpoint: the server returns the updated wallet
-    // and the accepted bet totals, while the round outcome is published by state.
-    if (gameId === 'veggie' && action === 'bet') {
-      if (!Array.isArray(result.bets) || result.bets.length !== 8 ||
-          result.bets.some(value => !Number.isSafeInteger(Number(value)) || Number(value) < 0)) {
-        throw new Error('رد الخادم لا يحتوي على رهانات الجولة بشكل صحيح');
-      }
       return result;
     }
     if (typeof result.roundId !== 'string' || !result.roundId) {
