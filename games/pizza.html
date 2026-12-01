@@ -110,9 +110,9 @@ var stage=$("stage");
 function fmt(n){return Math.max(0,Number(n)||0).toLocaleString("en-US")}
 function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("show")},2200)}
 function makeId(){try{return crypto.randomUUID().replace(/-/g,"")}catch(e){return "pizza_"+Date.now()+"_"+(++requestCounter)}}
-function request(action,payload){
+function request(action,payload,stableRequestId){
  return new Promise(function(resolve,reject){
-  var requestId=makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم"))},12000);
+  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم"))},12000);
   pending[requestId]={resolve:resolve,reject:reject,timer:timer};
   parent.postMessage({t:"migo:game:request",gameId:"pizza",action:action,requestId:requestId,payload:payload||{}}, "*");
  });
@@ -173,10 +173,10 @@ async function settleRound(round){
  if(submittedRound===round)return;submittedRound=round;
  var total=bets.reduce(function(a,b){return a+b},0);
  if(!total){bets=[0,0,0,0,0,0,0,0];render();return}
- var payload={round:round,bets:bets.slice()};
+ var payload={round:round,bets:bets.slice()},roundKey=makeId();
  async function send(tries){
   try{
-   var result=await request("spin",payload);
+   var result=await request("spin",payload,roundKey);
    coins=Number(result.coins);showOutcome(result.outcome,result);bets=[0,0,0,0,0,0,0,0];render();
   }catch(err){
    if(tries<3){toast("الاتصال بالخادم... إعادة المحاولة");setTimeout(function(){send(tries+1)},900)}
