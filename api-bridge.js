@@ -671,7 +671,9 @@
   const GAME_ACTIONS = {
     'wheel-animals:spin': '/games/wheel-animals/spin',
     'fruit-luck:spin': '/games/fruit-luck/spin',
-    'big-warrior:fight': '/games/big-warrior/fight'
+    'big-warrior:fight': '/games/big-warrior/fight',
+    'pizza:spin': '/games/pizza/spin',
+    'pizza:state': '/games/pizza/state'
   };
   function gameFrameFor(source) {
     // Game launchers use more than one container across rooms and the full-screen
@@ -715,6 +717,9 @@
     }
     if (gameId === 'fruit-luck' && !['m', '77', 'o'].includes(o.result)) {
       throw new Error('رمز نتيجة الفواكه غير صحيح');
+    }
+    if (gameId === 'pizza' && (!Number.isInteger(Number(o.index)) || Number(o.index) < 0 || Number(o.index) > 7 || !Array.isArray(o.winners) || o.winners.some(i => !Number.isInteger(i) || i < 0 || i > 7))) {
+      throw new Error('نتيجة لعبة بيتزا غير صحيحة من الخادم');
     }
     if (gameId === 'big-warrior' && !['lion', 'tiger', 'draw'].includes(o.winner)) {
       throw new Error('الفائز في المحارب الكبير غير محدد من الخادم');
