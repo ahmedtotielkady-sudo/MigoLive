@@ -20,13 +20,13 @@ function play(bets, randomBytes = crypto.randomBytes) {
   if (!Number.isSafeInteger(totalBet) || totalBet < 1 || totalBet > MAX_TOTAL_BET) {
     throw Object.assign(new Error("إجمالي الرهان خارج الحد المسموح"), { status: 400 });
   }
-  const bytes = randomBytes(8);
+  const bytes = randomBytes(12);
   const rand = (offset = 0) => bytes.readUInt32BE(offset) / 0x100000000;
   let outcome;
   if (rand() < 0.002) {
     const group = rand(4) < 0.5 ? "v" : "m";
     const winners = FOODS.map((f, i) => f.group === group ? i : -1).filter(i => i >= 0);
-    outcome = { type: "group", group, g: group, index: winners[Math.floor(rand(0) * winners.length)], winners };
+    outcome = { type: "group", group, g: group, index: winners[Math.floor(rand(8) * winners.length)], winners };
   } else {
     const weights = FOODS.map(f => 1 / f.multiplier);
     const totalWeight = weights.reduce((a, b) => a + b, 0);
