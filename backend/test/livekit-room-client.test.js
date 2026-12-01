@@ -33,6 +33,10 @@ test("LiveKit audio is attached for remote tracks and local publishing requires 
   assert.ok(bridge.includes("track.attach()"));
   assert.ok(bridge.includes("response.enabled !== true"));
   assert.ok(bridge.includes("setMicrophoneEnabled(true)"));
+  assert.ok(bridge.includes("LIVEKIT_RETRY_DELAYS"));
+  assert.ok(bridge.includes("connectLiveKit(session)"));
+  assert.ok(bridge.includes("unlockRemoteAudio"));
+  assert.ok(bridge.includes("session.wantMic"));
 });
 
 test("Capacitor localhost origins are allowed by the API and realtime CORS gates", () => {
