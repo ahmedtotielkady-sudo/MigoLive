@@ -103,7 +103,7 @@ var FOODS=[
  {e:"🌯",m:10,g:"m"},{e:"🌭",m:15,g:"m"},{e:"🍕",m:25,g:"m"},{e:"🍗",m:45,g:"m"}
 ];
 var CHIPS=[10,50,100,1000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
-var coins=0,today=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
+var coins=0,today=0,serverOffset=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
 var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,history=[];
 var $=function(id){return document.getElementById(id)};
 var stage=$("stage");
@@ -157,7 +157,7 @@ function clearMarks(){
  cards.forEach(function(d){d.classList.remove("hl","win","dim")});
  $("plateM").classList.remove("on");$("plateV").classList.remove("on");
 }
-function roundClock(){var ms=Date.now(),r=Math.floor(ms/(CYCLE*1000));return {r:r,o:(ms-r*CYCLE*1000)/1000}}
+function roundClock(){var ms=Date.now()+serverOffset,r=Math.floor(ms/(CYCLE*1000));return {r:r,o:(ms-r*CYCLE*1000)/1000}}
 function showOutcome(out,result){
  var winners=Array.isArray(out.winners)?out.winners:(out.type==="group"?FOODS.map(function(f,i){return f.g===out.g?i:-1}).filter(function(i){return i>=0}):[out.index]);
  winners.forEach(function(i){if(cards[i]){cards[i].classList.remove("dim");cards[i].classList.add("win")}});
@@ -180,7 +180,7 @@ async function settleRound(round){
    coins=Number(result.coins);showOutcome(result.outcome,result);bets=[0,0,0,0,0,0,0,0];render();
   }catch(err){
    if(tries<3){toast("الاتصال بالخادم... إعادة المحاولة");setTimeout(function(){send(tries+1)},900)}
-   else{toast(err.message||"تعذر تأكيد الجولة من الخادم");bets=[0,0,0,0,0,0,0,0];request("state",{}).then(function(s){coins=Number(s.coins);render()}).catch(function(){});}
+   else{toast(err.message||"تعذر تأكيد الجولة من الخادم");bets=[0,0,0,0,0,0,0,0];request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render()}).catch(function(){});}
   }
  }
  send(0);
