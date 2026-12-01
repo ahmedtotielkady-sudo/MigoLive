@@ -300,7 +300,7 @@ router.post("/pizza/spin", async (req, res) => {
       }
       const now = Date.now(), cycleMs = 29000, betWindowMs = 20000;
       const serverRound = Math.floor(now / cycleMs), phaseMs = now - serverRound * cycleMs;
-      if (roundNumber !== serverRound || phaseMs < betWindowMs) {
+      if (roundNumber !== serverRound || phaseMs < betWindowMs - 1500) {
         throw Object.assign(new Error("انتهى وقت الجولة أو رقم الجولة غير مطابق"), { status: 409 });
       }
       let game;
