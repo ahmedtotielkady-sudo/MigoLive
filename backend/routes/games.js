@@ -283,10 +283,6 @@ router.post("/pizza/spin", async (req, res) => {
   if (!Number.isSafeInteger(roundNumber)) {
     return res.status(400).json({ ok: false, message: "رقم الجولة غير صحيح" });
   }
-  let game;
-  try { game = pizzaGame.play(bets); }
-  catch (error) { return res.status(error.status || 400).json({ ok: false, message: error.message }); }
-
   const session = await mongoose.startSession();
   try {
     let result;
@@ -307,6 +303,9 @@ router.post("/pizza/spin", async (req, res) => {
       if (roundNumber !== serverRound || phaseMs < betWindowMs) {
         throw Object.assign(new Error("انتهى وقت الجولة أو رقم الجولة غير مطابق"), { status: 409 });
       }
+      let game;
+      try { game = pizzaGame.play(bets); }
+      catch (error) { throw error; }
       const user = await User.findOne({ _id: req.auth.sub, status: "active" })
         .session(session).select("coins");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
