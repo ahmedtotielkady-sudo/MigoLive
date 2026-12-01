@@ -73,9 +73,10 @@ app.use("/api/games", (req, res, next) => {
   next();
 });
 
-app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/games"));
 const veggieGames = require("./routes/veggie");
+// Give وليمة الخضار its own rate limit before the shared limiter used by other games.
 app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), veggieGames.router);
+app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/games"));
 app.use("/api/rooms/ice-config", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/ice-config"));
 app.use("/api/rooms/livekit", rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), require("./routes/livekit"));
 
