@@ -493,9 +493,16 @@
       node.textContent = coins.toLocaleString('en-US');
     });
     // Push the canonical server balance to every active game immediately.
-    const gameFrames = [$id('gf'), ...document.querySelectorAll('#migo-game-overlay iframe')].filter(Boolean);
+    // Pizza and other games can be opened in room launchers, overlays, or
+    // standalone game containers. Push the canonical wallet to every live iframe;
+    // limiting this to #gf and one overlay leaves room-launched games stale.
+    const gameFrames = Array.from(document.querySelectorAll('iframe'));
+    const legacyFrame = $id('gf');
+    if (legacyFrame && !gameFrames.includes(legacyFrame)) gameFrames.push(legacyFrame);
     gameFrames.forEach(frame => {
-      try { frame.contentWindow.postMessage({ t: 'bal', v: coins }, '*'); } catch (_) {}
+      try {
+        if (frame.contentWindow) frame.contentWindow.postMessage({ t: 'bal', v: coins }, '*');
+      } catch (_) {}
     });
     return coins;
   }
