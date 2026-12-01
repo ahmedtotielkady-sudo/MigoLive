@@ -298,10 +298,13 @@ router.post("/pizza/spin", async (req, res) => {
           payout: prior.payout, outcome: prior.outcome, repeated: true };
         return;
       }
-      const now = Date.now(), cycleMs = 29000, betWindowMs = 20000;
-      const serverRound = Math.floor(now / cycleMs), phaseMs = now - serverRound * cycleMs;
-      if (roundNumber !== serverRound || phaseMs < betWindowMs - 1500) {
-        throw Object.assign(new Error("انتهى وقت الجولة أو رقم الجولة غير مطابق"), { status: 409 });
+      // A mobile WebView may time out while the server is still settling the round.
+      // Accept a delayed first delivery for the current or previous two server cycles;
+      // idempotency is checked above, so retries can only recover the same exact bet.
+      const cycleMs = 29000;
+      const serverRound = Math.floor(Date.now() / cycleMs);
+      if (roundNumber > serverRound || roundNumber < serverRound - 2) {
+        throw Object.assign(new Error("انتهت صلاحية الجولة؛ لم يتم خصم أي عملات"), { status: 409 });
       }
       let game;
       try { game = pizzaGame.play(bets); }
