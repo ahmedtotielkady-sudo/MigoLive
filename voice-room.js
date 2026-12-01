@@ -10,6 +10,7 @@
   let voiceSession = null;
   let connectingRoom = null;
   const migrationPromises = new Map();
+  const LIVEKIT_RETRY_DELAYS = [1000, 2000, 4000, 8000, 15000, 30000];
 
   function currentToken() {
     try { return localStorage.getItem("migolive_token") || ""; } catch (_) { return ""; }
@@ -81,6 +82,9 @@
     if (typeof renderRoom === "function") renderRoom(document.querySelector("#room-float-panel"));
   }
 
+  document.addEventListener("click", unlockRemoteAudio, true);
+  document.addEventListener("touchend", unlockRemoteAudio, true);
+
   function voiceBadge() {
     let badge = document.getElementById("migo-voice-status");
     const host = document.querySelector(".room-title-card");
@@ -120,6 +124,68 @@
     if (play && typeof play.catch === "function") play.catch(() => {
       setVoiceStatus("اضغط داخل الغرفة لتفعيل صوت المستمعين", false);
     });
+  }
+
+  function unlockRemoteAudio() {
+    const root = document.getElementById("migo-live-audio");
+    if (!root) return;
+    root.querySelectorAll("audio").forEach(audio => {
+      if (audio.paused) {
+        const play = audio.play();
+        if (play && typeof play.catch === "function") play.catch(() => {});
+      }
+    });
+  }
+
+  async function connectLiveKit(session) {
+    if (!session || session.closing || voiceSession !== session) return;
+    if (session.liveRoom && session.liveRoom.state === "connected") return;
+    if (session.liveKitConnecting) return session.liveKitConnecting;
+    session.liveKitConnecting = (async () => {
+      const tokenData = await apiRequest("/rooms/livekit/" + session.roomCode + "/token", { method: "POST" });
+      if (session.closing || voiceSession !== session) return;
+      const lk = new window.LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+      const events = window.LivekitClient.RoomEvent;
+      lk.on(events.TrackSubscribed, (track, _publication, participant) => attachRemoteAudio(track, participant));
+      lk.on(events.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()));
+      lk.on(events.Disconnected, () => {
+        if (session.closing || voiceSession !== session) return;
+        session.liveRoom = null;
+        setVoiceStatus("انقطع الصوت — جارٍ إعادة الاتصال تلقائيًا", false);
+        if (session.liveKitRetryTimer) clearTimeout(session.liveKitRetryTimer);
+        const attempt = session.liveKitRetryCount || 0;
+        const delay = LIVEKIT_RETRY_DELAYS[Math.min(attempt, LIVEKIT_RETRY_DELAYS.length - 1)];
+        session.liveKitRetryCount = attempt + 1;
+        session.liveKitRetryTimer = setTimeout(async () => {
+          session.liveKitRetryTimer = null;
+          try {
+            await connectLiveKit(session);
+            session.liveKitRetryCount = 0;
+            if (session.wantMic) await setLocalMicrophone(true);
+          } catch (_) {
+            if (!session.closing && voiceSession === session) {
+              setVoiceStatus("الصوت غير متاح — سنحاول الاتصال مجددًا", false);
+              session.liveKitRetryTimer = setTimeout(() => {
+                session.liveKitRetryTimer = null;
+                connectLiveKit(session).then(() => {
+                  session.liveKitRetryCount = 0;
+                  if (session.wantMic) return setLocalMicrophone(true);
+                }).catch(() => {});
+              }, delay);
+            }
+          }
+        }, delay);
+      });
+      await lk.connect(tokenData.serverUrl, tokenData.token);
+      if (session.closing || voiceSession !== session) {
+        try { await lk.disconnect(); } catch (_) {}
+        return;
+      }
+      session.liveRoom = lk;
+      session.liveKitRetryCount = 0;
+      setVoiceStatus("الصوت المباشر متصل", true);
+    })().finally(() => { session.liveKitConnecting = null; });
+    return session.liveKitConnecting;
   }
 
   function refreshMicManagerRoster() {
@@ -326,17 +392,7 @@
         setVoiceStatus("مكتبة الصوت غير متاحة", false);
         throw new Error("تعذر تحميل مكتبة الصوت المباشر");
       }
-      const tokenData = await apiRequest("/rooms/livekit/" + roomCode + "/token", { method: "POST" });
-      const lk = new window.LivekitClient.Room({ adaptiveStream: true, dynacast: true });
-      const events = window.LivekitClient.RoomEvent;
-      lk.on(events.TrackSubscribed, (track, _publication, participant) => attachRemoteAudio(track, participant));
-      lk.on(events.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()));
-      lk.on(events.Disconnected, () => {
-        if (voiceSession && voiceSession.roomCode === roomCode) setVoiceStatus("الصوت غير متصل", false);
-      });
-      await lk.connect(tokenData.serverUrl, tokenData.token);
-      if (voiceSession && voiceSession.roomCode === roomCode) voiceSession.liveRoom = lk;
-      setVoiceStatus("الصوت المباشر متصل", true);
+      await connectLiveKit(voiceSession);
     } catch (error) {
       if (voiceSession && voiceSession.roomCode === roomCode && !voiceSession.liveRoom) {
         // Room presence is independent from the LiveKit audio transport.
@@ -360,11 +416,13 @@
     const session = voiceSession;
     if (!session || !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد");
     if (!enabled) {
+      session.wantMic = false;
       try { await session.liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
     }
     const response = await emitAck(session.socket, "mic:state", { enabled: enabled === true, transport: "livekit" });
     if (enabled && response.enabled !== true) throw new Error("المايك مكتوم أو لا تملك مقعد متحدث صالحًا");
     if (enabled) {
+      session.wantMic = true;
       try {
         await session.liveRoom.localParticipant.setMicrophoneEnabled(true);
       } catch (error) {
@@ -391,6 +449,7 @@
     const session = voiceSession;
     if (!session || session.closing) return;
     session.closing = true;
+    if (session.liveKitRetryTimer) clearTimeout(session.liveKitRetryTimer);
     stopPresenceSync(session);
     voiceSession = null;
     try {
