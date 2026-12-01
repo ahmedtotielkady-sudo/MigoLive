@@ -260,4 +260,99 @@ router.post("/big-warrior/fight", async (req, res) => {
   } finally { await session.endSession(); }
 });
 
+const pizzaGame = require("../game-engines/pizza");
+
+router.get("/pizza/state", async (req, res) => {
+  try {
+    const user = await User.findOne({ _id: req.auth.sub, status: "active" }).select("coins").lean();
+    if (!user) return res.status(404).json({ ok: false, message: "الحساب غير موجود أو غير نشط" });
+    return res.json({ ok: true, gameId: "pizza", coins: user.coins, serverTime: Date.now() });
+  } catch (_) { return res.status(500).json({ ok: false, message: "تعذر قراءة رصيد اللعبة" }); }
+});
+
+router.post("/pizza/spin", async (req, res) => {
+  const bets = req.body && req.body.bets;
+  const roundNumber = Number(req.body && req.body.round);
+  const key = String(req.get("idempotency-key") || "");
+  const requestHash = crypto.createHash("sha256").update(JSON.stringify({
+    gameId: "pizza", userId: String(req.auth.sub), round: roundNumber, bets
+  })).digest("hex");
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(key)) {
+    return res.status(400).json({ ok: false, message: "معرّف الجولة مطلوب" });
+  }
+  if (!Number.isSafeInteger(roundNumber)) {
+    return res.status(400).json({ ok: false, message: "رقم الجولة غير صحيح" });
+  }
+  let game;
+  try { game = pizzaGame.play(bets); }
+  catch (error) { return res.status(error.status || 400).json({ ok: false, message: error.message }); }
+
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const prior = await GameRound.findOne({ idempotencyKey: key }).session(session);
+      if (prior) {
+        const same = String(prior.userId) === req.auth.sub && prior.gameId === "pizza" &&
+          prior.requestHash === requestHash;
+        if (!same) throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
+        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
+        result = { roundId: prior.roundId, coins: current.coins, bet: prior.bet,
+          payout: prior.payout, outcome: prior.outcome, repeated: true };
+        return;
+      }
+      const now = Date.now(), cycleMs = 29000, betWindowMs = 20000;
+      const serverRound = Math.floor(now / cycleMs), phaseMs = now - serverRound * cycleMs;
+      if (roundNumber !== serverRound || phaseMs < betWindowMs) {
+        throw Object.assign(new Error("انتهى وقت الجولة أو رقم الجولة غير مطابق"), { status: 409 });
+      }
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" })
+        .session(session).select("coins");
+      if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
+      if (user.coins < game.totalBet) {
+        throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
+      }
+      user.coins -= game.totalBet;
+      await WalletTransaction.create([{
+        from: user._id, amount: game.totalBet, type: "game_bet",
+        description: "رهان لعبة بيتزا", idempotencyKey: key + "_bet"
+      }], { session });
+      if (game.payout > 0) {
+        user.coins += game.payout;
+        await WalletTransaction.create([{
+          to: user._id, amount: game.payout, type: "game_reward",
+          description: "مكسب لعبة بيتزا", idempotencyKey: key + "_win"
+        }], { session });
+      }
+      await user.save({ session });
+      await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
+      const roundId = crypto.randomUUID();
+      const outcome = { ...game, requestedBets: bets };
+      const [saved] = await GameRound.create([{
+        userId: user._id, gameId: "pizza", roundId, idempotencyKey: key, requestHash,
+        bet: game.totalBet, payout: game.payout,
+        status: game.payout > 0 ? "settled" : "lost", outcome, settledAt: new Date()
+      }], { session });
+      result = { roundId: saved.roundId, coins: user.coins, bet: game.totalBet,
+        payout: game.payout, outcome: saved.outcome, repeated: false };
+    });
+    return res.json({ ok: true, gameId: "pizza", ...result });
+  } catch (error) {
+    if (error && error.code === 11000) {
+      try {
+        const replay = await recoverDuplicateRound(key, req.auth.sub, "pizza", requestHash);
+        if (replay) return res.json({ ok: true, gameId: "pizza", ...replay });
+        return res.status(409).json({ ok: false, message: "معرّف الجولة مستخدم لطلب مختلف" });
+      } catch (_) {
+        return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة بنفس المعرّف" });
+      }
+    }
+    return res.status(error.status || 500).json({
+      ok: false, message: error.status ? error.message : "تعذر تنفيذ جولة بيتزا",
+      ...(Number.isSafeInteger(error.currentCoins) ? { coins: error.currentCoins } : {})
+    });
+  } finally { await session.endSession(); }
+});
+
 module.exports = router;
