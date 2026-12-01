@@ -36,6 +36,7 @@ function safePublicSettings(value) {
 
 router.get("/public", async (_req, res, next) => {
   try {
+    res.set({ "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", "Expires": "0" });
     const doc = await AppSettings.findById("global").lean();
     return res.json({
       ok: true,
@@ -48,6 +49,7 @@ router.get("/public", async (_req, res, next) => {
 
 router.get("/owner", ownerOnly, async (_req, res, next) => {
   try {
+    res.set({ "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", "Expires": "0" });
     const doc = await AppSettings.findById("global").lean();
     return res.json({
       ok: true,
