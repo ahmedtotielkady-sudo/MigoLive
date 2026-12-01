@@ -1462,7 +1462,7 @@ function ownerGamesHTML(){
 }
 async function ownerGamesBind(m){
  const host=m.querySelector('#owner-games-list'); if(!host)return;
- const labels={'wheel-animals':'عجلة الحيوانات','fruit-luck':'فواكه الحظ','rocket-crash':'الصاروخ','big-warrior':'المحارب الكبير','pizza-yam':'بيتزا يم'};
+ const labels={'wheel-animals':'عجلة الحيوانات','fruit-luck':'فواكه الحظ','rocket-crash':'الصاروخ','big-warrior':'المحارب الكبير','pizza':'بيتزا','pizza-yam':'بيتزا يم'};
  const load=async()=>{try{
   const data=await window.migoApi('/game-control/policy');
   const games=Array.isArray(data.games)?data.games:[];
