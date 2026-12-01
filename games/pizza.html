@@ -57,6 +57,15 @@ h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
 .box .x{float:inline-start;border:0;background:none;font-size:22px;font-weight:800}
 .box ol{padding-inline-start:20px;margin:6px 0}
 @media (prefers-reduced-motion:reduce){.food.win,.plate.on{animation:none}}
+
+/* Smooth selection motion on mobile WebView */
+.food{transition:transform .18s cubic-bezier(.2,.75,.25,1),filter .18s ease,opacity .18s ease}
+.food.hl{animation:pizzaPulse .34s ease-in-out infinite alternate;will-change:transform,filter}
+@keyframes pizzaPulse{
+ from{transform:translate(-50%,-50%) scale(1);filter:drop-shadow(0 0 2px rgba(255,255,255,.55))}
+ to{transform:translate(-50%,-50%) scale(1.055);filter:drop-shadow(0 0 12px rgba(255,210,31,.95))}
+}
+@media(prefers-reduced-motion:reduce){.food.hl{animation:none}.food{transition:none}}
 </style>
 </head>
 <body>
@@ -220,7 +229,7 @@ function sync(){
   phase="bet";key="b"+Math.ceil(BET_TIME-o);
   if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BET_TIME-o);$("lb").textContent="اختيار الطعام والرهان"}
  }else if(o<SB){
-  phase="spin";var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));key="s"+cur+"_"+sec;
+  phase="spin";var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));if(bets.some(function(v){return v>0})||activeSettlement){$("resbox").classList.add("show");$("rbBet").textContent=fmt(bets.reduce(function(a,b){return a+b},0)||activeSettlement.payload.bets.reduce(function(a,b){return a+b},0));$("rbWin").textContent="…";}key="s"+cur+"_"+sec;
   if(key!==lastKey){lastKey=key;cards.forEach(function(d){d.classList.remove("hl","win");d.classList.add("dim")});cards[cur].classList.add("hl");cards[cur].classList.remove("dim");$("plateM").classList.remove("on");$("plateV").classList.remove("on");$("cd").textContent=sec;$("lb").textContent="جاري تدوير البيتزا"}
  }else{
   phase="result";key="r"+r;
@@ -233,7 +242,7 @@ $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("moda
 build();render();layout();
 request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render()}).catch(function(e){toast(e.message||"تعذر الاتصال بالخادم")});
 var c=roundClock();settledRound=c.o>=BET_TIME?c.r:c.r-1;sync();
-setInterval(sync,200);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
+setInterval(sync,50);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
 })();
 </script>
 </body>
