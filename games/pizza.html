@@ -206,7 +206,7 @@ $("helpBtn").addEventListener("click",function(){$("modal").classList.add("show"
 $("closeM").addEventListener("click",function(){$("modal").classList.remove("show")});
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("modal").classList.remove("show")});
 build();render();layout();
-request("state",{}).then(function(s){coins=Number(s.coins);render()}).catch(function(e){toast(e.message||"تعذر الاتصال بالخادم")});
+request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render()}).catch(function(e){toast(e.message||"تعذر الاتصال بالخادم")});
 var c=roundClock();settledRound=c.o>=BET_TIME?c.r:c.r-1;sync();
 setInterval(sync,200);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
 })();
