@@ -12,14 +12,13 @@ test("game rounds persist a bounded request fingerprint", () => {
   assert.equal(schema.path("requestHash").options.maxlength, 64);
 });
 
-test("all live game settlement routes persist request fingerprints", () => {
+test("all remaining live game settlement routes persist request fingerprints", () => {
   const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
   for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior"]) {
     assert.ok(route.includes('gameId: "' + gameId + '"'));
   }
   assert.equal((route.match(/idempotencyKey: key, requestHash/g) || []).length, 3);
-  const veggieRoute = fs.readFileSync(path.join(root, "routes", "veggie.js"), "utf8");
-  assert.ok(veggieRoute.includes("idempotencyKey:key,requestHash"));
+  assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
 });
 
 test("concurrent game round duplicates recover only the committed matching round", () => {
@@ -30,7 +29,7 @@ test("concurrent game round duplicates recover only the committed matching round
   assert.ok(route.includes("تعذر تأكيد نتيجة الجولة"));
 });
 
-test("duplicate-key replay returns valid quoted game IDs for every route", () => {
+test("duplicate-key replay returns valid quoted game IDs for every remaining route", () => {
   const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
   for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior"]) {
     assert.ok(route.includes('gameId: "' + gameId + '", ...replay'));
@@ -40,45 +39,17 @@ test("duplicate-key replay returns valid quoted game IDs for every route", () =>
   assert.ok(!route.includes("gameId: big-warrior"));
 });
 
-test("legacy feast-of-fortune is absent while veggie is registered", () => {
+test("removed games are absent from app, room launcher, and server controls", () => {
   const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
+  const index = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
   const gameControl = fs.readFileSync(path.join(root, "routes", "game-control.js"), "utf8");
   const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
-  for (const source of [launcher, server, gameControl, policy]) {
-    assert.ok(!source.includes("feast-of-fortune"));
-    assert.ok(!source.includes("وليمة الحظ"));
+  for (const source of [launcher, index, server, gameControl, policy]) {
+    assert.ok(!/veggie|وليمة الخضار/i.test(source));
   }
-  assert.ok(launcher.includes("وليمة الخضار"));
-  assert.ok(gameControl.includes('id: "veggie"'));
-  assert.ok(policy.includes('"veggie"'));
-});
-
-test("veggie game uses cryptographic shared rounds and the Migo wallet ledger", () => {
-  const engine = require("../game-engines/veggie");
-  const route = fs.readFileSync(path.join(root, "routes", "veggie.js"), "utf8");
-  assert.equal(engine.CYCLE, 29);
-  assert.equal(engine.clock(0).round, 0);
-  assert.equal(engine.clock(0).offset, 0);
-  for (let i = 0; i < 100; i++) {
-    const outcome = engine.outcome();
-    assert.ok(["single", "group"].includes(outcome.type));
-    assert.ok(Number.isInteger(outcome.target) && outcome.target >= 0 && outcome.target < 8);
-  }
-  assert.equal(engine.wins({type:"single",i:0,target:0},0), true);
-  assert.equal(engine.wins({type:"single",i:0,target:0},1), false);
-  assert.ok(route.includes("WalletTransaction.create"));
-  assert.ok(route.includes("async function settleDue"));
-  assert.ok(route.includes("E.wins(result,food)"));
-  assert.ok(route.includes('status=payout>0?"settled":"lost"'));
-});
-
-test("veggie accepted bets are settled by the server background worker", () => {
-  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
-  const route = fs.readFileSync(path.join(root, "routes", "veggie.js"), "utf8");
-  assert.ok(server.includes("veggieGames.settleDue(io)"));
-  assert.ok(server.includes("setInterval"));
-  assert.ok(route.includes('status:"accepted"'));
-  assert.ok(route.includes('bet.status=payout>0?"settled":"lost"'));
-  assert.ok(route.includes('io.to("user:"+notify.userId).emit("wallet:updated"'));
+  assert.ok(!fs.existsSync(path.resolve(root, "..", "games", "veggie.html")));
+  assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
+  assert.ok(!fs.existsSync(path.join(root, "game-engines", "veggie.js")));
+  assert.ok(!fs.existsSync(path.join(root, "models", "VeggieRound.js")));
 });
