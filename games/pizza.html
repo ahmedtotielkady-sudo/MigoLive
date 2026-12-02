@@ -127,7 +127,7 @@ window.addEventListener("message",function(e){
  }
 });
 function render(){
- $("coins").textContent=fmt(coins);
+ // Show spendable balance immediately while wagers are pending; server settles the exact total atomically.\n  var pendingBet=bets.reduce(function(a,b){return a+b},0);\n  $("coins").textContent=fmt(Math.max(0,coins-pendingBet));
  $("today").textContent=(today>=0?"+":"")+fmt(Math.abs(today));
  cards.forEach(function(d,i){d.classList.toggle("has",bets[i]>0);d.querySelector(".bet").textContent=bets[i]>0?"🪙"+fmt(bets[i]):""});
  $("hist").innerHTML=history.slice(-8).reverse().map(function(x){return "<span class='e' style='font-size:23px'>"+x+"</span>"}).join("");
