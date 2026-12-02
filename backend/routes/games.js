@@ -263,11 +263,43 @@ router.post("/big-warrior/fight", async (req, res) => {
 const pizzaGame = require("../game-engines/pizza");
 
 router.get("/pizza/state", async (req, res) => {
+  const session = await mongoose.startSession();
   try {
-    const user = await User.findOne({ _id: req.auth.sub, status: "active" }).select("coins").lean();
-    if (!user) return res.status(404).json({ ok: false, message: "الحساب غير موجود أو غير نشط" });
-    return res.json({ ok: true, gameId: "pizza", coins: user.coins, serverTime: Date.now() });
-  } catch (_) { return res.status(500).json({ ok: false, message: "تعذر قراءة رصيد اللعبة" }); }
+    let snapshot;
+    await session.withTransaction(async () => {
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
+      // If the app was closed mid-round, return any un-settled wager after two minutes.
+      const staleBefore = new Date(Date.now() - 120000);
+      const stale = (await WalletTransaction.find({
+        from: user._id, type: "game_bet",
+        description: { $regex: pizzaWagerPattern(0) },
+        createdAt: { $lt: staleBefore }
+      }).session(session)).filter(w => w.description.startsWith("رهان وليمة الخضار | الجولة:"));
+      const refund = stale.reduce((sum, wager) => sum + wager.amount, 0);
+      if (refund > 0) {
+        user.coins += refund;
+        await user.save({ session });
+        await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
+        await WalletTransaction.updateMany(
+          { _id: { $in: stale.map(w => w._id) } },
+          { $set: { description: "استرجاع تلقائي لرهانات وليمة الخضار" } },
+          { session }
+        );
+        const recoveryKey = "pizza_stale_refund_" + String(stale[0]._id);
+        await WalletTransaction.create([{
+          to: user._id, amount: refund, type: "game_reward",
+          description: "استرجاع تلقائي لرهانات وليمة الخضار",
+          idempotencyKey: recoveryKey,
+          requestHash: crypto.createHash("sha256").update(recoveryKey).digest("hex")
+        }], { session });
+      }
+      snapshot = { coins: user.coins };
+    });
+    return res.json({ ok: true, gameId: "pizza", coins: snapshot.coins, serverTime: Date.now() });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر قراءة رصيد اللعبة" });
+  } finally { await session.endSession(); }
 });
 
 function pizzaWagerDescription(roundNumber, index) {
