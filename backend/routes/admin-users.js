@@ -70,12 +70,12 @@ router.get("/", async (req, res, next) => {
     const q = rawQuery
       .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
       .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-      .replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i, "")
+      .replace(/^[#＃\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\s]*/i, "")
       .trim();
     const filter = {};
     if (status) filter.status = status;
     if (q) {
-      const numericUid = /^\\d{1,10}$/.test(q) ? Number(q) : null;
+      const numericUid = /^\d{1,10}$/.test(q) ? Number(q) : null;
       const regex = new RegExp(escapeRegex(q), "i");
       filter.$or = [
         { username: regex },
