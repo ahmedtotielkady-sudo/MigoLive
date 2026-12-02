@@ -680,6 +680,8 @@
     'fruit-luck:spin': '/games/fruit-luck/spin',
     'big-warrior:fight': '/games/big-warrior/fight',
     'pizza:spin': '/games/pizza/spin',
+    'pizza:bet': '/games/pizza/bet',
+    'pizza:refund': '/games/pizza/refund',
     'pizza:state': '/games/pizza/state'
   };
   function gameFrameFor(source) {
@@ -705,8 +707,12 @@
       if (!Number.isFinite(Number(result.startAt))) throw new Error('بيانات بدء الجولة غير مكتملة');
       return result;
     }
-    if (action === 'cancel') {
+    if (action === 'cancel' || action === 'refund') {
       if (!Number.isFinite(Number(result.refunded))) throw new Error('بيانات استرداد الرهان غير مكتملة');
+      return result;
+    }
+    if (action === 'bet') {
+      if (!Number.isSafeInteger(Number(result.bet)) || Number(result.bet) < 1) throw new Error('لم يتم تأكيد خصم الرهان');
       return result;
     }
     if (action === 'cashout') {

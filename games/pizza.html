@@ -105,7 +105,7 @@ var FOODS=[
 ];
 var CHIPS=[10,50,100,1000,10000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
 var coins=0,today=0,serverOffset=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
-var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],activeSettlement=null,settlementRetryAt=0;
+var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],activeSettlement=null,settlementRetryAt=0,betRequestBusy=false;
 var $=function(id){return document.getElementById(id)},stage=$("stage");
 function fmt(n){return Math.max(0,Number(n)||0).toLocaleString("en-US")}
 function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("show")},2400)}
@@ -127,9 +127,8 @@ window.addEventListener("message",function(e){
  }
 });
 function render(){
- // Show spendable balance immediately while wagers are pending; server settles the exact total atomically.
-  var pendingBet=bets.reduce(function(a,b){return a+b},0);
-  $("coins").textContent=fmt(Math.max(0,coins-pendingBet));
+ // The server debits each accepted wager immediately; display its canonical wallet balance.
+  $("coins").textContent=fmt(coins);
  $("today").textContent=(today>=0?"+":"")+fmt(Math.abs(today));
  cards.forEach(function(d,i){d.classList.toggle("has",bets[i]>0);d.querySelector(".bet").textContent=bets[i]>0?"🪙"+fmt(bets[i]):""});
  $("hist").innerHTML=history.slice(-8).reverse().map(function(x){return "<span class='e' style='font-size:23px'>"+x+"</span>"}).join("");
@@ -150,11 +149,21 @@ function layout(){
  var P=[[596,220],[895,357],[995,652],[913,978],[596,1049],[278,978],[198,652],[300,357]];
  cards.forEach(function(d,i){d.style.left=(P[i][0]/11.92)+"%";d.style.top=(P[i][1]/13.19)+"%"});
 }
-function placeBet(i){
- if(activeSettlement){toast("جارٍ تأكيد الجولة السابقة من الخادم؛ انتظر لحظة");return}
+async function placeBet(i){
+ if(activeSettlement||betRequestBusy){toast("جارٍ تأكيد الرهان؛ انتظر لحظة");return}
  if(phase!=="bet"){toast("انتهى وقت الرهان؛ انتظر الجولة القادمة");return}
- if(coins-bets.reduce(function(a,b){return a+b},0)<chip){toast("رصيدك غير كافٍ");return}
- bets[i]+=chip;if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}render();
+ if(coins<chip){toast("رصيدك غير كافٍ");return}
+ var round=roundClock().r,amount=chip;
+ if(roundClock().o>=BET_TIME-1){toast("اقترب إغلاق الرهان؛ انتظر الجولة القادمة");return}
+ betRequestBusy=true;
+ try{
+  var accepted=await request("bet",{round:round,index:i,amount:amount});
+  if(!accepted||!Number.isSafeInteger(Number(accepted.coins))||Number(accepted.bet)!==amount)throw new Error("الخادم لم يؤكد خصم الرهان");
+  coins=Number(accepted.coins);bets[i]+=amount;
+  if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
+  render();toast("تم خصم "+fmt(amount)+" من محفظتك");
+ }catch(err){if(Number.isSafeInteger(Number(err.coins)))coins=Number(err.coins);toast(err.message||"تعذر تأكيد الرهان");render()}
+ finally{betRequestBusy=false;sync()}
 }
 function clearMarks(){
  $("resbox").classList.remove("show");
@@ -169,16 +178,26 @@ function showOutcome(out,result,round){
  if(out.type==="group")$( (out.g||out.group)==="v"?"plateV":"plateM").classList.add("on");
  lastStaked=Number(result.bet)||0;lastWin=Number(result.payout)||0;today+=lastWin-lastStaked;
  $("rbBet").textContent=fmt(lastStaked);$("rbWin").textContent=fmt(lastWin);$("resbox").classList.add("show");
- $("cd").textContent="0";$("lb").textContent=lastWin>0?"فزت "+fmt(lastWin):"النتيجة";
- history.push(out.type==="group"?((out.g||out.group)==="v"?"🥗":"🍕"):FOODS[Number(out.index)].e);
+ var resultMark=out.type==="group"?((out.g||out.group)==="v"?"🥗":"🍕"):FOODS[Number(out.index)].e;
+ $("cd").textContent="0";$("lb").textContent="النتيجة "+resultMark+(lastWin>0?" · مكسب "+fmt(lastWin):" · بدون مكسب");
+ history.push(resultMark);
  toast(lastWin>0?"مبروك! كسبت "+fmt(lastWin)+" عملة":"الجولة انتهت بدون مكسب");render();
 }
 function isFinalRejection(err){var st=Number(err&&err.status)||0;return st>=400&&st<500&&st!==408&&st!==429}
-function dropSettlement(job,err){
+async function dropSettlement(job,err){
  if(activeSettlement!==job)return;
- activeSettlement=null;settlementRetryAt=0;submittedRound=job.round;bets=[0,0,0,0,0,0,0,0];
- $("resbox").classList.remove("show");$("cd").textContent="0";$("lb").textContent="لم يتم احتساب الجولة";
- toast((err.message||"تعذر تنفيذ الجولة")+" — لم يتم خصم أي عملات");render();
+ try{
+  if(!job.refundKey)job.refundKey=makeId();
+  var recovery=await request("refund",{round:job.round},job.refundKey);
+  coins=Number(recovery.coins);activeSettlement=null;settlementRetryAt=0;submittedRound=job.round;
+  bets=[0,0,0,0,0,0,0,0];
+  $("resbox").classList.remove("show");$("cd").textContent="0";$("lb").textContent="تم استرجاع الرهان";
+  toast("تعذر اعتماد الجولة؛ تم استرجاع "+fmt(Number(recovery.refunded)||0)+" عملة لمحفظتك");render();
+ }catch(refundError){
+  settlementRetryAt=Date.now()+5000;$("lb").textContent="تعذر تأكيد النتيجة؛ جارٍ استرجاع الرهان";
+  toast("رصيد الرهان محفوظ، جارٍ إعادة محاولة الاسترجاع");
+  setTimeout(function(){if(activeSettlement===job)dropSettlement(job,refundError)},5000);
+ }
 }
 async function settleRound(round){
  if(activeSettlement){if(Date.now()<settlementRetryAt)return;round=activeSettlement.round}
@@ -211,6 +230,7 @@ async function settleRound(round){
 }
 function sync(){
  var c=roundClock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME,key;
+ if(betRequestBusy)return;
  if(activeSettlement){if(Date.now()>=settlementRetryAt&&submittedRound===-1)settleRound(activeSettlement.round)}
  else if(r!==settledRound&&o>=BET_TIME){if(submittedRound!==r)settleRound(r);settledRound=r}
  if(o<BET_TIME){

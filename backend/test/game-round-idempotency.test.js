@@ -17,7 +17,7 @@ test("all remaining live game settlement routes persist request fingerprints", (
   for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior", "pizza"]) {
     assert.ok(route.includes('gameId: "' + gameId + '"'));
   }
-  assert.equal((route.match(/idempotencyKey: key, requestHash/g) || []).length, 4);
+  assert.equal((route.match(/idempotencyKey: key, requestHash/g) || []).length, 5);
   assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
 });
 
@@ -25,7 +25,7 @@ test("concurrent game round duplicates recover only the committed matching round
   const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
   assert.ok(route.includes("async function recoverDuplicateRound"));
   assert.ok(route.includes("prior.requestHash !== requestHash"));
-  assert.equal((route.match(/error && error.code === 11000/g) || []).length, 4);
+  assert.equal((route.match(/error && error.code === 11000/g) || []).length, 5);
   assert.ok(route.includes("تعذر تأكيد نتيجة الجولة"));
 });
 
@@ -53,4 +53,21 @@ test("removed games are absent from app, room launcher, and server controls", ()
   assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
   assert.ok(!fs.existsSync(path.join(root, "game-engines", "veggie.js")));
   assert.ok(!fs.existsSync(path.join(root, "models", "VeggieRound.js")));
+});
+
+
+test("pizza wagers debit the canonical wallet immediately and settle from ledger-backed bets", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
+  const html = fs.readFileSync(path.resolve(root, "..", "games", "pizza.html"), "utf8");
+  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
+  assert.ok(route.includes('router.post("/pizza/bet"'));
+  assert.ok(route.includes('router.post("/pizza/refund"'));
+  assert.ok(route.includes('user.coins -= amount'));
+  assert.ok(route.includes('description: "مكسب لعبة وليمة الخضار"'));
+  assert.ok(route.includes('JSON.stringify(requestedBets) !== JSON.stringify(actualBets)'));
+  assert.ok(html.includes('request("bet",{round:round,index:i,amount:amount})'));
+  assert.ok(html.includes('request("refund",{round:job.round},job.refundKey)'));
+  assert.ok(html.includes('$("coins").textContent=fmt(coins)'));
+  assert.ok(bridge.includes("'pizza:bet': '/games/pizza/bet'"));
+  assert.ok(bridge.includes("'pizza:refund': '/games/pizza/refund'"));
 });

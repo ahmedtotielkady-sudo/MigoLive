@@ -270,27 +270,147 @@ router.get("/pizza/state", async (req, res) => {
   } catch (_) { return res.status(500).json({ ok: false, message: "تعذر قراءة رصيد اللعبة" }); }
 });
 
-router.post("/pizza/spin", async (req, res) => {
-  const bets = req.body && req.body.bets;
+function pizzaWagerDescription(roundNumber, index) {
+  return "رهان وليمة الخضار | الجولة:" + roundNumber + " | الطعام:" + index;
+}
+function pizzaWagerPattern(roundNumber) {
+  return new RegExp("^رهان وليمة الخضار \\\\| الجولة:" + roundNumber + " \\\\| الطعام:[0-7]$");
+}
+
+router.post("/pizza/bet", async (req, res) => {
+  const amount = Number(req.body && req.body.amount);
+  const index = Number(req.body && req.body.index);
+  const roundNumber = Number(req.body && req.body.round);
+  const key = String(req.get("idempotency-key") || "");
+  const description = pizzaWagerDescription(roundNumber, index);
+  const requestHash = crypto.createHash("sha256").update(JSON.stringify({
+    gameId: "pizza", userId: String(req.auth.sub), round: roundNumber, index, amount
+  })).digest("hex");
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(key)) return res.status(400).json({ ok: false, message: "معرّف الرهان مطلوب" });
+  if (!Number.isSafeInteger(roundNumber) || !Number.isInteger(index) || index < 0 || index > 7 ||
+      !Number.isSafeInteger(amount) || amount < 10 || amount > 5000000 || amount % 10 !== 0) {
+    return res.status(400).json({ ok: false, message: "بيانات الرهان غير صحيحة" });
+  }
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const prior = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
+      if (prior) {
+        if (String(prior.from) !== req.auth.sub || prior.type !== "game_bet" ||
+            prior.amount !== amount || prior.description !== description ||
+            prior.requestHash !== requestHash) {
+          throw Object.assign(new Error("معرّف الرهان مستخدم لطلب مختلف"), { status: 409 });
+        }
+        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
+        result = { roundId: String(roundNumber), index, bet: amount, coins: current.coins, repeated: true };
+        return;
+      }
+      const serverRound = Math.floor(Date.now() / 29000);
+      if (roundNumber !== serverRound) throw Object.assign(new Error("انتهى وقت الرهان؛ انتظر الجولة القادمة"), { status: 409 });
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
+      if (user.coins < amount) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
+      user.coins -= amount;
+      await user.save({ session });
+      await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
+      await WalletTransaction.create([{
+        from: user._id, amount, type: "game_bet", description,
+        idempotencyKey: key, requestHash
+      }], { session });
+      result = { roundId: String(roundNumber), index, bet: amount, coins: user.coins, repeated: false };
+    });
+    return res.json({ ok: true, gameId: "pizza", ...result });
+  } catch (error) {
+    if (error && error.code === 11000) {
+      const [prior, user] = await Promise.all([
+        WalletTransaction.findOne({ idempotencyKey: key }).lean(),
+        User.findById(req.auth.sub).select("coins").lean()
+      ]);
+      if (prior && user && String(prior.from) === req.auth.sub && prior.type === "game_bet" &&
+          prior.amount === amount && prior.description === description && prior.requestHash === requestHash) {
+        return res.json({ ok: true, gameId: "pizza", roundId: String(roundNumber), index, bet: amount, coins: user.coins, repeated: true });
+      }
+      return res.status(409).json({ ok: false, message: "معرّف الرهان مستخدم لطلب مختلف" });
+    }
+    return res.status(error.status || 500).json({
+      ok: false, message: error.status ? error.message : "تعذر خصم الرهان من محفظتك",
+      ...(Number.isSafeInteger(error.currentCoins) ? { coins: error.currentCoins } : {})
+    });
+  } finally { await session.endSession(); }
+});
+
+router.post("/pizza/refund", async (req, res) => {
   const roundNumber = Number(req.body && req.body.round);
   const key = String(req.get("idempotency-key") || "");
   const requestHash = crypto.createHash("sha256").update(JSON.stringify({
-    gameId: "pizza", userId: String(req.auth.sub), round: roundNumber, bets
+    gameId: "pizza", action: "refund", userId: String(req.auth.sub), round: roundNumber
   })).digest("hex");
-  if (!/^[A-Za-z0-9_-]{16,80}$/.test(key)) {
-    return res.status(400).json({ ok: false, message: "معرّف الجولة مطلوب" });
+  if (!Number.isSafeInteger(roundNumber) || !/^[A-Za-z0-9_-]{16,80}$/.test(key)) {
+    return res.status(400).json({ ok: false, message: "بيانات استرجاع الرهان غير صحيحة" });
   }
-  if (!Number.isSafeInteger(roundNumber)) {
-    return res.status(400).json({ ok: false, message: "رقم الجولة غير صحيح" });
-  }
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const prior = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
+      if (prior) {
+        if (String(prior.to) !== req.auth.sub || prior.type !== "game_reward" || prior.requestHash !== requestHash) {
+          throw Object.assign(new Error("معرّف الاسترجاع مستخدم لعملية مختلفة"), { status: 409 });
+        }
+        result = { roundId: String(roundNumber), refunded: prior.amount, coins: user.coins, repeated: true };
+        return;
+      }
+      const wagers = await WalletTransaction.find({
+        from: user._id, type: "game_bet", description: { $regex: pizzaWagerPattern(roundNumber) }
+      }).session(session);
+      const refunded = wagers.reduce((sum, wager) => sum + wager.amount, 0);
+      if (refunded > 0) {
+        user.coins += refunded;
+        await user.save({ session });
+        await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
+        await WalletTransaction.updateMany(
+          { _id: { $in: wagers.map(w => w._id) } },
+          { $set: { description: "استرجاع رهانات وليمة الخضار | الجولة:" + roundNumber } },
+          { session }
+        );
+        await WalletTransaction.create([{
+          to: user._id, amount: refunded, type: "game_reward",
+          description: "استرجاع رهانات وليمة الخضار",
+          idempotencyKey: key, requestHash
+        }], { session });
+      } else {
+        // Persist a zero-value recovery marker is not allowed by the ledger schema.
+        result = { roundId: String(roundNumber), refunded: 0, coins: user.coins, repeated: false };
+        return;
+      }
+      result = { roundId: String(roundNumber), refunded, coins: user.coins, repeated: false };
+    });
+    return res.json({ ok: true, gameId: "pizza", ...result });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر استرجاع الرهان" });
+  } finally { await session.endSession(); }
+});
+
+router.post("/pizza/spin", async (req, res) => {
+  const requestedBets = req.body && req.body.bets;
+  const roundNumber = Number(req.body && req.body.round);
+  const key = String(req.get("idempotency-key") || "");
+  const requestHash = crypto.createHash("sha256").update(JSON.stringify({
+    gameId: "pizza", userId: String(req.auth.sub), round: roundNumber, bets: requestedBets
+  })).digest("hex");
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(key)) return res.status(400).json({ ok: false, message: "معرّف الجولة مطلوب" });
+  if (!Number.isSafeInteger(roundNumber)) return res.status(400).json({ ok: false, message: "رقم الجولة غير صحيح" });
   const session = await mongoose.startSession();
   try {
     let result;
     await session.withTransaction(async () => {
       const prior = await GameRound.findOne({ idempotencyKey: key }).session(session);
       if (prior) {
-        const same = String(prior.userId) === req.auth.sub && prior.gameId === "pizza" &&
-          prior.requestHash === requestHash;
+        const same = String(prior.userId) === req.auth.sub && prior.gameId === "pizza" && prior.requestHash === requestHash;
         if (!same) throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
         const current = await User.findById(req.auth.sub).session(session).select("coins");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
@@ -298,39 +418,44 @@ router.post("/pizza/spin", async (req, res) => {
           payout: prior.payout, outcome: prior.outcome, repeated: true };
         return;
       }
-      // A mobile WebView may time out while the server is still settling the round.
-      // Accept a delayed first delivery for the current or previous two server cycles;
-      // idempotency is checked above, so retries can only recover the same exact bet.
-      const cycleMs = 29000;
-      const serverRound = Math.floor(Date.now() / cycleMs);
+      const serverRound = Math.floor(Date.now() / 29000);
       if (roundNumber > serverRound || roundNumber < serverRound - 2) {
-        throw Object.assign(new Error("انتهت صلاحية الجولة؛ لم يتم خصم أي عملات"), { status: 409 });
+        throw Object.assign(new Error("انتهت صلاحية الجولة؛ سيتم استرجاع الرهان"), { status: 409 });
+      }
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
+      const wagers = await WalletTransaction.find({
+        from: user._id, type: "game_bet", description: { $regex: pizzaWagerPattern(roundNumber) }
+      }).session(session);
+      const actualBets = [0,0,0,0,0,0,0,0];
+      wagers.forEach(wager => {
+        const match = wager.description.match(/الطعام:(\d+)$/);
+        if (match) actualBets[Number(match[1])] += wager.amount;
+      });
+      if (!Array.isArray(requestedBets) || JSON.stringify(requestedBets) !== JSON.stringify(actualBets)) {
+        throw Object.assign(new Error("رهانات اللعبة لا تطابق الخصم المسجل في المحفظة"), { status: 409, currentCoins: user.coins });
       }
       let game;
-      try { game = pizzaGame.play(bets); }
+      try { game = pizzaGame.play(actualBets); }
       catch (error) { throw error; }
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" })
-        .session(session).select("coins");
-      if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
-      if (user.coins < game.totalBet) {
-        throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
-      }
-      user.coins -= game.totalBet;
-      await WalletTransaction.create([{
-        from: user._id, amount: game.totalBet, type: "game_bet",
-        description: "رهان لعبة بيتزا", idempotencyKey: key + "_bet"
-      }], { session });
       if (game.payout > 0) {
         user.coins += game.payout;
         await WalletTransaction.create([{
           to: user._id, amount: game.payout, type: "game_reward",
-          description: "مكسب لعبة بيتزا", idempotencyKey: key + "_win"
+          description: "مكسب لعبة وليمة الخضار", idempotencyKey: key + "_win"
         }], { session });
       }
       await user.save({ session });
       await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
+      if (wagers.length) {
+        await WalletTransaction.updateMany(
+          { _id: { $in: wagers.map(w => w._id) } },
+          { $set: { description: "رهانات وليمة الخضار | الجولة:" + roundNumber + " | تمت التسوية" } },
+          { session }
+        );
+      }
       const roundId = crypto.randomUUID();
-      const outcome = { ...game, requestedBets: bets };
+      const outcome = { ...game, requestedBets: actualBets };
       const [saved] = await GameRound.create([{
         userId: user._id, gameId: "pizza", roundId, idempotencyKey: key, requestHash,
         bet: game.totalBet, payout: game.payout,
@@ -351,10 +476,9 @@ router.post("/pizza/spin", async (req, res) => {
       }
     }
     return res.status(error.status || 500).json({
-      ok: false, message: error.status ? error.message : "تعذر تنفيذ جولة بيتزا",
+      ok: false, message: error.status ? error.message : "تعذر تنفيذ جولة وليمة الخضار",
       ...(Number.isSafeInteger(error.currentCoins) ? { coins: error.currentCoins } : {})
     });
   } finally { await session.endSession(); }
 });
-
 module.exports = router;
