@@ -52,6 +52,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Cache Gradle dependencies and wrapper
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: Apply MigoLive room interaction fixes
         run: python3 scripts/apply-room-repairs.py
 
@@ -330,7 +335,20 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          # Maven Central may temporarily return HTTP 429. Retry with backoff;
+          # Gradle's cache preserves successfully downloaded dependencies.
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon --max-workers=2; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "Gradle build failed after $attempt attempts"
+              exit 1
+            fi
+            delay=$((attempt * 30))
+            echo "Gradle dependency/build attempt $attempt failed; retrying in ${delay}s"
+            sleep "$delay"
+          done
 
       - name: Give APK a unique test filename
         run: cp android/app/build/outputs/apk/debug/app-debug.apk MigoLive_Test_V2_2026.apk
