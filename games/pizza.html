@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>بيتزا</title>
+<title>وليمة الخضار - ميجو لايف</title>
 <style>
 :root{--bg1:#4b0f8f;--bg2:#1a0b66;--card:#27d3b0;--card2:#0e8f9a;--gold:#ffd21f;--pink:#ff3fb4;--panel:#5c4fe0;--ink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
@@ -57,22 +57,14 @@ h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
 .box .x{float:inline-start;border:0;background:none;font-size:22px;font-weight:800}
 .box ol{padding-inline-start:20px;margin:6px 0}
 @media (prefers-reduced-motion:reduce){.food.win,.plate.on{animation:none}}
-
-/* Smooth selection motion on mobile WebView */
-.food{transition:transform .18s cubic-bezier(.2,.75,.25,1),filter .18s ease,opacity .18s ease}
-.food.hl{animation:pizzaPulse .34s ease-in-out infinite alternate;will-change:transform,filter}
-@keyframes pizzaPulse{
- from{transform:translate(-50%,-50%) scale(1);filter:drop-shadow(0 0 2px rgba(255,255,255,.55))}
- to{transform:translate(-50%,-50%) scale(1.055);filter:drop-shadow(0 0 12px rgba(255,210,31,.95))}
-}
-@media(prefers-reduced-motion:reduce){.food.hl{animation:none}.food{transition:none}}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="top">
     <button class="ib" id="helpBtn" aria-label="القواعد">؟</button>
-    <h1>بيتزا 🍕</h1>
+    <h1>وليمة الخضار 🍽️</h1>
+    
   </div>
   <div class="row">
     <div class="today">حصيلة اليوم<b id="today">0</b></div>
@@ -89,7 +81,7 @@ h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
     <div class="chips" id="chips"></div>
   </div>
   <div class="hist"><span class="l">نتيجة:</span><span id="hist"></span></div>
-  <div class="note">لعبة ترفيهية بعملات ميجو لايف الافتراضية، والرهانات والنتائج تُعتمد من الخادم.</div>
+  <div class="note">لعبة ترفيهية بعملات افتراضية فقط، لا يوجد أي لعب بأموال حقيقية.</div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="modal" id="modal"><div class="box">
@@ -100,8 +92,8 @@ h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
     <li>قم باختيار الطعام الذي تريد المراهنة عليه.</li>
     <li>سوف يتم تكرار الرهان في حالة الضغط أكثر من مرة.</li>
     <li>إذا راهنت على الطعام الفائز، فستحصل على الجائزة في النهاية (الجائزة = الرهان × مرات).</li>
-    <li>يتم خصم الرهان وإضافة المكسب من محفظتك بعد تأكيد الخادم للنتيجة.</li>
-    <li>عند ظهور السلطة تفوز الخضراوات، وعند ظهور البيتزا تفوز الأطعمة الأخرى.</li>
+    <li>يتم إضافة المكسب إلى رصيدك بعد تأكيد الخادم للنتيجة.</li>
+    <li>في حالة تم إضافة طبق السلطة هذا يعني فوز جميع الخضراوات، وفي حالة تم إضافة البيتزا هذا يعني فوز جميع اللحوم.</li>
   </ol>
 </div></div>
 <script>
@@ -111,27 +103,27 @@ var FOODS=[
  {e:"🥕",m:5,g:"v"},{e:"🥑",m:5,g:"v"},{e:"🥬",m:5,g:"v"},{e:"🍅",m:5,g:"v"},
  {e:"🌯",m:10,g:"m"},{e:"🌭",m:15,g:"m"},{e:"🍕",m:25,g:"m"},{e:"🍗",m:45,g:"m"}
 ];
-var CHIPS=[10,50,100,1000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
+var CHIPS=[10,50,100,1000,10000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
 var coins=0,today=0,serverOffset=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
-var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],serverSyncBusy=false,activeSettlement=null,settlementRetryAt=0;
-var $=function(id){return document.getElementById(id)};
-var stage=$("stage");
+var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],activeSettlement=null,settlementRetryAt=0;
+var $=function(id){return document.getElementById(id)},stage=$("stage");
 function fmt(n){return Math.max(0,Number(n)||0).toLocaleString("en-US")}
-function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("show")},2200)}
+function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("show")},2400)}
 function makeId(){try{return crypto.randomUUID().replace(/-/g,"")}catch(e){return "pizza_"+Date.now()+"_"+(++requestCounter)}}
 function request(action,payload,stableRequestId){
  return new Promise(function(resolve,reject){
-  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم؛ ستتم مزامنة الرصيد والمحاولة بنفس رقم الجولة"))},20000);
+  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم؛ ستتم إعادة المحاولة بنفس رقم الجولة"))},20000);
   pending[requestId]={resolve:resolve,reject:reject,timer:timer};
   parent.postMessage({t:"migo:game:request",gameId:"pizza",action:action,requestId:requestId,payload:payload||{}}, "*");
  });
 }
 window.addEventListener("message",function(e){
  var d=e.data||{};
- if(d.t==="bal"&&Number.isSafeInteger(Number(d.v))&&Number(d.v)>=0){coins=Number(d.v);render();}
+ if(d.t==="bal"&&Number.isSafeInteger(Number(d.v))&&Number(d.v)>=0){coins=Number(d.v);render()}
  if(d.t==="migo:game:response"&&pending[d.requestId]){
   var p=pending[d.requestId];delete pending[d.requestId];clearTimeout(p.timer);
-  if(d.ok)p.resolve(d.result);else{if(Number.isSafeInteger(Number(d.coins)))coins=Number(d.coins);p.reject(new Error(d.message||"تعذر تنفيذ الجولة"));}
+  if(d.ok)p.resolve(d.result);
+  else{if(Number.isSafeInteger(Number(d.coins)))coins=Number(d.coins);p.reject(Object.assign(new Error(d.message||"تعذر تنفيذ الجولة"),{status:Number(d.status)||0}))}
  }
 });
 function render(){
@@ -169,94 +161,67 @@ function clearMarks(){
 }
 function roundClock(){var ms=Date.now()+serverOffset,r=Math.floor(ms/(CYCLE*1000));return {r:r,o:(ms-r*CYCLE*1000)/1000}}
 function showOutcome(out,result,round){
- resultShownRound=Number.isSafeInteger(Number(round))?Number(round):roundClock().r;
- lastKey="done"+resultShownRound;
- var winners=Array.isArray(out.winners)?out.winners:(out.type==="group"?FOODS.map(function(f,i){return f.g===out.g?i:-1}).filter(function(i){return i>=0}):[out.index]);
+ resultShownRound=Number.isSafeInteger(Number(round))?Number(round):roundClock().r;lastKey="done"+resultShownRound;
+ var winners=Array.isArray(out.winners)?out.winners:(out.type==="group"?FOODS.map(function(f,i){return f.g===(out.g||out.group)?i:-1}).filter(function(i){return i>=0}):[Number(out.index)]);
  winners.forEach(function(i){if(cards[i]){cards[i].classList.remove("dim");cards[i].classList.add("win")}});
- if(out.type==="group")$(out.g==="v"?"plateV":"plateM").classList.add("on");
+ if(out.type==="group")$( (out.g||out.group)==="v"?"plateV":"plateM").classList.add("on");
  lastStaked=Number(result.bet)||0;lastWin=Number(result.payout)||0;today+=lastWin-lastStaked;
  $("rbBet").textContent=fmt(lastStaked);$("rbWin").textContent=fmt(lastWin);$("resbox").classList.add("show");
  $("cd").textContent="0";$("lb").textContent=lastWin>0?"فزت "+fmt(lastWin):"النتيجة";
- if(out.type==="group")history.push(out.g==="v"?"🥗":"🍕");else history.push(FOODS[out.index].e);
- toast(lastWin>0?"مبروك! كسبت "+fmt(lastWin)+" عملة":"الجولة انتهت بدون مكسب");
- render();
+ history.push(out.type==="group"?((out.g||out.group)==="v"?"🥗":"🍕"):FOODS[Number(out.index)].e);
+ toast(lastWin>0?"مبروك! كسبت "+fmt(lastWin)+" عملة":"الجولة انتهت بدون مكسب");render();
 }
-function isFinalRejection(err){
- // Final 4xx responses (except timeout/rate-limit) mean the bet was rejected and was not charged.
- // Network errors and 5xx responses remain retryable with the same idempotency key.
- var st=Number(err&&err.status)||0;
- return st>=400&&st<500&&st!==408&&st!==429;
-}
+function isFinalRejection(err){var st=Number(err&&err.status)||0;return st>=400&&st<500&&st!==408&&st!==429}
 function dropSettlement(job,err){
  if(activeSettlement!==job)return;
- activeSettlement=null;settlementRetryAt=0;submittedRound=job.round;
- bets=[0,0,0,0,0,0,0,0];
- $("resbox").classList.remove("show");
- $("cd").textContent="0";$("lb").textContent="لم يتم احتساب الجولة";
- toast((err.message||"تعذر تنفيذ الجولة")+" — لم يتم خصم أي عملات");
- render();
+ activeSettlement=null;settlementRetryAt=0;submittedRound=job.round;bets=[0,0,0,0,0,0,0,0];
+ $("resbox").classList.remove("show");$("cd").textContent="0";$("lb").textContent="لم يتم احتساب الجولة";
+ toast((err.message||"تعذر تنفيذ الجولة")+" — لم يتم خصم أي عملات");render();
 }
 async function settleRound(round){
- if(activeSettlement){
-  if(Date.now()<settlementRetryAt)return;
-  round=activeSettlement.round;
- }else{
+ if(activeSettlement){if(Date.now()<settlementRetryAt)return;round=activeSettlement.round}
+ else{
   if(submittedRound===round)return;
   var total=bets.reduce(function(a,b){return a+b},0);
   if(!total){bets=[0,0,0,0,0,0,0,0];render();return}
   activeSettlement={round:round,payload:{round:round,bets:bets.slice()},key:makeId(),attempts:0};
  }
- submittedRound=round;
- var job=activeSettlement;
+ submittedRound=round;var job=activeSettlement;
  async function send(){
   job.attempts++;
   try{
    var result=await request("spin",job.payload,job.key);
    if(!result||!result.outcome||!Number.isSafeInteger(Number(result.coins)))throw new Error("رد الخادم ناقص: لم يتم تأكيد الرصيد والنتيجة");
-   coins=Number(result.coins);
-   activeSettlement=null;settlementRetryAt=0;
-   showOutcome(result.outcome,result,job.round);
-   bets=[0,0,0,0,0,0,0,0];render();
+   coins=Number(result.coins);activeSettlement=null;settlementRetryAt=0;
+   showOutcome(result.outcome,result,job.round);bets=[0,0,0,0,0,0,0,0];render();
   }catch(err){
    if(activeSettlement!==job)return;
    if(isFinalRejection(err)){dropSettlement(job,err);return}
-   settlementRetryAt=Date.now()+5000;
-   $("resbox").classList.add("show");
-   $("rbBet").textContent=fmt(job.payload.bets.reduce(function(a,b){return a+b},0));
-   $("rbWin").textContent="—";
-   $("lb").textContent="النتيجة معلّقة — جارٍ تأكيدها من الخادم";
-   $("cd").textContent="…";
+   settlementRetryAt=Date.now()+5000;$("resbox").classList.add("show");
+   $("rbBet").textContent=fmt(job.payload.bets.reduce(function(a,b){return a+b},0));$("rbWin").textContent="—";
+   $("lb").textContent="النتيجة معلّقة — جارٍ تأكيدها من الخادم";$("cd").textContent="…";
    toast((err.message||"تعذر الاتصال بالخادم")+" — لم يتم حذف رهانك");
-   if(job.attempts<4){
-    setTimeout(function(){if(activeSettlement===job){settlementRetryAt=0;send()}},5000);
-   }else{
-    submittedRound=-1;
-   }
+   if(job.attempts<4)setTimeout(function(){if(activeSettlement===job){settlementRetryAt=0;send()}},5000);
+   else submittedRound=-1;
   }
  }
  send();
 }
 function sync(){
  var c=roundClock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME,key;
- if(activeSettlement){
-  if(Date.now()>=settlementRetryAt&&submittedRound===-1)settleRound(activeSettlement.round);
- }else if(r!==settledRound&&o>=BET_TIME){
-  if(submittedRound!==r)settleRound(r);
-  settledRound=r;
- }
+ if(activeSettlement){if(Date.now()>=settlementRetryAt&&submittedRound===-1)settleRound(activeSettlement.round)}
+ else if(r!==settledRound&&o>=BET_TIME){if(submittedRound!==r)settleRound(r);settledRound=r}
  if(o<BET_TIME){
-  phase="bet";
-  if(resultShownRound!==r)resultShownRound=-1;
-  key="b"+Math.ceil(BET_TIME-o);
+  phase="bet";if(resultShownRound!==r)resultShownRound=-1;key="b"+Math.ceil(BET_TIME-o);
   if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BET_TIME-o);$("lb").textContent="اختيار الطعام والرهان"}
  }else if(o<SB){
-  phase="spin";
-  if(resultShownRound===r){$("cd").textContent=Math.max(0,Math.ceil(SB-o));return;}
-  var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));if(bets.some(function(v){return v>0})||activeSettlement){$("resbox").classList.add("show");$("rbBet").textContent=fmt(bets.reduce(function(a,b){return a+b},0)||activeSettlement.payload.bets.reduce(function(a,b){return a+b},0));$("rbWin").textContent="…";}key="s"+cur+"_"+sec;
-  if(key!==lastKey){lastKey=key;cards.forEach(function(d){d.classList.remove("hl","win");d.classList.add("dim")});cards[cur].classList.add("hl");cards[cur].classList.remove("dim");$("plateM").classList.remove("on");$("plateV").classList.remove("on");$("cd").textContent=sec;$("lb").textContent="جاري تدوير البيتزا"}
+  phase="spin";if(resultShownRound===r){$("cd").textContent=Math.max(0,Math.ceil(SB-o));return}
+  var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));
+  if(bets.some(function(v){return v>0})||activeSettlement){$("resbox").classList.add("show");$("rbBet").textContent=fmt(bets.reduce(function(a,b){return a+b},0)||(activeSettlement?activeSettlement.payload.bets.reduce(function(a,b){return a+b},0):0));$("rbWin").textContent="…"}
+  key="s"+cur+"_"+sec;
+  if(key!==lastKey){lastKey=key;cards.forEach(function(d){d.classList.remove("hl","win");d.classList.add("dim")});cards[cur].classList.add("hl");cards[cur].classList.remove("dim");$("plateM").classList.remove("on");$("plateV").classList.remove("on");$("cd").textContent=sec;$("lb").textContent="جاري تدوير وليمة الخضار"}
  }else{
-  phase="result";key="r"+r;
-  if(resultShownRound===r){$("cd").textContent="0";return;}
+  phase="result";key="r"+r;if(resultShownRound===r){$("cd").textContent="0";return}
   if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent="…";$("lb").textContent="جاري تأكيد النتيجة من الخادم"}
  }
 }
@@ -264,8 +229,7 @@ $("helpBtn").addEventListener("click",function(){$("modal").classList.add("show"
 $("closeM").addEventListener("click",function(){$("modal").classList.remove("show")});
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("modal").classList.remove("show")});
 build();render();layout();
-request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render()}).catch(function(e){toast(e.message||"تعذر الاتصال بالخادم")});
-var c=roundClock();settledRound=c.o>=BET_TIME?c.r:c.r-1;sync();
+request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render();var c=roundClock();settledRound=c.o>=BET_TIME?c.r:c.r-1;sync()}).catch(function(e){toast(e.message||"تعذر الاتصال بالخادم")});
 setInterval(sync,50);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
 })();
 </script>
