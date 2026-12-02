@@ -181,6 +181,21 @@ function showOutcome(out,result,round){
  toast(lastWin>0?"مبروك! كسبت "+fmt(lastWin)+" عملة":"الجولة انتهت بدون مكسب");
  render();
 }
+function isFinalRejection(err){
+ // Final 4xx responses (except timeout/rate-limit) mean the bet was rejected and was not charged.
+ // Network errors and 5xx responses remain retryable with the same idempotency key.
+ var st=Number(err&&err.status)||0;
+ return st>=400&&st<500&&st!==408&&st!==429;
+}
+function dropSettlement(job,err){
+ if(activeSettlement!==job)return;
+ activeSettlement=null;settlementRetryAt=0;submittedRound=job.round;
+ bets=[0,0,0,0,0,0,0,0];
+ $("resbox").classList.remove("show");
+ $("cd").textContent="0";$("lb").textContent="لم يتم احتساب الجولة";
+ toast((err.message||"تعذر تنفيذ الجولة")+" — لم يتم خصم أي عملات");
+ render();
+}
 async function settleRound(round){
  if(activeSettlement){
   if(Date.now()<settlementRetryAt)return;
@@ -203,6 +218,8 @@ async function settleRound(round){
    showOutcome(result.outcome,result,job.round);
    bets=[0,0,0,0,0,0,0,0];render();
   }catch(err){
+   if(activeSettlement!==job)return;
+   if(isFinalRejection(err)){dropSettlement(job,err);return}
    settlementRetryAt=Date.now()+5000;
    $("resbox").classList.add("show");
    $("rbBet").textContent=fmt(job.payload.bets.reduce(function(a,b){return a+b},0));
@@ -211,7 +228,7 @@ async function settleRound(round){
    $("cd").textContent="…";
    toast((err.message||"تعذر الاتصال بالخادم")+" — لم يتم حذف رهانك");
    if(job.attempts<4){
-    setTimeout(function(){if(activeSettlement===job) {settlementRetryAt=0;send()}},5000);
+    setTimeout(function(){if(activeSettlement===job){settlementRetryAt=0;send()}},5000);
    }else{
     submittedRound=-1;
    }
