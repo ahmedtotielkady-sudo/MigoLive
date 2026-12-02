@@ -778,14 +778,21 @@
       } else {
         coins = applyServerWalletCoins(coins);
       }
+      const failure = {
+        ok: false,
+        status: Number(error && error.status) || 0,
+        code: error && error.code ? String(error.code) : '',
+        message: error && error.message ? error.message : 'تعذر تنفيذ الجولة على الخادم'
+      };
       if (coins !== null) {
         window.dispatchEvent(new CustomEvent('migo:wallet-updated', {
           detail: { coins, source: 'server-game-rejected' }
         }));
-        reply({ ok: false, message: error && error.message ? error.message : 'تعذر تنفيذ الجولة', coins });
-      } else {
-        reply({ ok: false, message: error && error.message ? error.message : 'تعذر تنفيذ الجولة على الخادم' });
+        failure.coins = coins;
       }
+      // Preserve HTTP status so game clients can distinguish final 4xx
+      // rejections from retryable network/server failures.
+      reply(failure);
     }
   });
 
