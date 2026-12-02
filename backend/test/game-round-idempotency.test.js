@@ -17,7 +17,7 @@ test("all remaining live game settlement routes persist request fingerprints", (
   for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior", "pizza"]) {
     assert.ok(route.includes('gameId: "' + gameId + '"'));
   }
-  assert.equal((route.match(/idempotencyKey: key, requestHash/g) || []).length, 5);
+  assert.equal((route.match(/idempotencyKey: key, requestHash/g) || []).length, 6);
   assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
 });
 
@@ -62,6 +62,7 @@ test("pizza wagers debit the canonical wallet immediately and settle from ledger
   const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
   assert.ok(route.includes('router.post("/pizza/bet"'));
   assert.ok(route.includes('router.post("/pizza/refund"'));
+  assert.ok(route.includes('return new RegExp("^رهان وليمة الخضار")'));
   assert.ok(route.includes('user.coins -= amount'));
   assert.ok(route.includes('description: "مكسب لعبة وليمة الخضار"'));
   assert.ok(route.includes('JSON.stringify(requestedBets) !== JSON.stringify(actualBets)'));

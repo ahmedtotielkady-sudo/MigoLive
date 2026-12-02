@@ -274,7 +274,7 @@ function pizzaWagerDescription(roundNumber, index) {
   return "رهان وليمة الخضار | الجولة:" + roundNumber + " | الطعام:" + index;
 }
 function pizzaWagerPattern(roundNumber) {
-  return new RegExp("^رهان وليمة الخضار \\\\| الجولة:" + roundNumber + " \\\\| الطعام:[0-7]$");
+  return new RegExp("^رهان وليمة الخضار");
 }
 
 router.post("/pizza/bet", async (req, res) => {
@@ -364,9 +364,9 @@ router.post("/pizza/refund", async (req, res) => {
         result = { roundId: String(roundNumber), refunded: prior.amount, coins: user.coins, repeated: true };
         return;
       }
-      const wagers = await WalletTransaction.find({
+      const wagers = (await WalletTransaction.find({
         from: user._id, type: "game_bet", description: { $regex: pizzaWagerPattern(roundNumber) }
-      }).session(session);
+      }).session(session)).filter(w => w.description.startsWith("رهان وليمة الخضار | الجولة:" + roundNumber + " | الطعام:"));
       const refunded = wagers.reduce((sum, wager) => sum + wager.amount, 0);
       if (refunded > 0) {
         user.coins += refunded;
@@ -424,9 +424,9 @@ router.post("/pizza/spin", async (req, res) => {
       }
       const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
-      const wagers = await WalletTransaction.find({
+      const wagers = (await WalletTransaction.find({
         from: user._id, type: "game_bet", description: { $regex: pizzaWagerPattern(roundNumber) }
-      }).session(session);
+      }).session(session)).filter(w => w.description.startsWith("رهان وليمة الخضار | الجولة:" + roundNumber + " | الطعام:"));
       const actualBets = [0,0,0,0,0,0,0,0];
       wagers.forEach(wager => {
         const match = wager.description.match(/الطعام:(\d+)$/);
