@@ -186,13 +186,14 @@ function showOutcome(out,result,round){
 }
 function revealPendingOutcome(){
  if(!pendingOutcome)return;
- var clock=roundClock();
- if(clock.o < BET_TIME+SPIN_TIME)return;
+ var clock=roundClock(),queuedRound=Number(pendingOutcome.round);
+ // Reveal when the original round has finished, even if the server reply arrives in a later round.
+ if(clock.r < queuedRound || (clock.r === queuedRound && clock.o < BET_TIME+SPIN_TIME))return;
  var queued=pendingOutcome;pendingOutcome=null;
  renderOutcome(queued.out,queued.result,queued.round);
 }
 function renderOutcome(out,result,round){
- resultShownRound=roundClock().r;lastKey="done"+round;
+ resultShownRound=Number(round);lastKey="done"+round;
  var winners=Array.isArray(out.winners)?out.winners:(out.type==="group"?FOODS.map(function(f,i){return f.g===(out.g||out.group)?i:-1}).filter(function(i){return i>=0}):[Number(out.index)]);
  winners.forEach(function(i){if(cards[i]){cards[i].classList.remove("dim");cards[i].classList.add("win")}});
  if(out.type==="group")$( (out.g||out.group)==="v"?"plateV":"plateM").classList.add("on");
