@@ -1504,7 +1504,7 @@ function ownerFinancialHTML(){
  return `<div class="card"><div class="row"><div class="grow"><b>📊 الإحصائيات المالية</b><div class="mu">أرقام مباشرة من قاعدة بيانات الخادم</div></div><span class="badge">المالك</span></div>
  <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
  <div class="card"><div class="mu">عدد المستخدمين</div><b id="of-users">—</b></div><div class="card"><div class="mu">إجمالي العملات</div><b id="of-coins">—</b></div>
- <div class="card"><div class="mu">إجمالي الحركات</div><b id="of-count">—</b></div><div class="card"><div class="mu">مجموع الشحن</div><b id="of-credit">—</b></div>
+ <div class="card"><div class="mu">المستخدمون النشطون آخر 5 دقائق</div><b id="of-online">—</b></div><div class="card"><div class="mu">المستخدمون الجدد آخر 24 ساعة</div><b id="of-newusers">—</b></div><div class="card"><div class="mu">الغرف المفتوحة الآن</div><b id="of-rooms">—</b></div><div class="card"><div class="mu">الجولات قيد التسوية</div><b id="of-rounds">—</b></div><div class="card"><div class="mu">إجمالي الحركات</div><b id="of-count">—</b></div><div class="card"><div class="mu">مجموع الشحن</div><b id="of-credit">—</b></div>
  <div class="card"><div class="mu">مجموع الخصم والرهانات</div><b id="of-debit">—</b></div><div class="card"><div class="mu">حالة الخادم وقاعدة البيانات</div><b id="of-server">جارٍ الفحص…</b></div></div>
  <div id="of-breakdown" class="mu" style="margin-top:10px"></div><button class="btn o s w" id="of-refresh" style="margin-top:10px">تحديث الإحصائيات</button></div>
  <div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">الشحن والخصم والتحويلات والهدايا والألعاب ورسوم الوكالات</div></div><span class="badge">سجل الخادم</span></div>
@@ -1520,12 +1520,12 @@ async function ownerFinancialBind(m){
   const refresh=$f('of-refresh');if(refresh)refresh.disabled=true;
   try{
    const d=await window.migoApi('/wallet/admin/overview'),types=d.byType||{};
-   $f('of-users').textContent=fmt(d.users||0);$f('of-coins').textContent=fmt(d.totalCoins||0);
+   $f('of-users').textContent=fmt(d.users||0);$f('of-coins').textContent=fmt(d.totalCoins||0);$f('of-online').textContent=fmt(d.activeUsers5m||0);$f('of-newusers').textContent=fmt(d.newUsers24h||0);$f('of-rooms').textContent=fmt(d.openRooms||0);$f('of-rounds').textContent=fmt(d.activeRounds||0);
    const count=Object.values(types).reduce((n,x)=>n+(Number(x.count)||0),0);
    const credits=['admin_adjustment','game_reward','gift','agency_charge','transfer'].reduce((n,k)=>n+(Number(types[k]?.amount)||0),0);
    const debits=['admin_deduction','game_bet'].reduce((n,k)=>n+(Number(types[k]?.amount)||0),0);
    $f('of-count').textContent=fmt(count);$f('of-credit').textContent=fmt(credits);$f('of-debit').textContent=fmt(debits);
-   $f('of-server').textContent=d.server?.database==='connected'?'متصل · قاعدة البيانات متصلة':'الخادم متاح · قاعدة البيانات غير متصلة';
+   $f('of-server').textContent=d.server?.database==='connected'?'متصل · قاعدة البيانات متصلة · تشغيل '+fmt(d.server.uptimeSeconds||0)+' ثانية':'الخادم متاح · قاعدة البيانات غير متصلة';
    $f('of-breakdown').textContent=Object.entries(types).map(([k,v])=>(labels[k]||k)+': '+fmt(v.count)+' عملية / '+fmt(v.amount)+' عملة').join(' · ')||'لا توجد حركات مسجلة';
   }catch(e){$f('of-server').textContent='تعذر الاتصال بالخادم';}
   finally{if(refresh)refresh.disabled=false}
