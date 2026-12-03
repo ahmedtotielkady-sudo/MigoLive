@@ -73,7 +73,7 @@ router.post("/send", async (req, res) => {
       await Wallet.updateOne({ userId: sender._id }, { $set: { balance: sender.coins } }, { upsert: true, session });
       await Wallet.updateOne({ userId: recipient._id }, { $set: { balance: recipientAfter.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
-        from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: "مستخدم", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - gift.coins, afterBalance: Number(recipientAfter.coins), amount: gift.coins, type: "gift",
+        from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - gift.coins, afterBalance: Number(recipientAfter.coins), amount: gift.coins, type: "gift",
         description: gift.name, idempotencyKey: key, requestHash
       }], { session });
       result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
