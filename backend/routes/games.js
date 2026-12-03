@@ -13,7 +13,7 @@ router.use(requireAuth);
 async function recoverDuplicateRound(key, userId, gameId, requestHash) {
   const [prior, user] = await Promise.all([
     GameRound.findOne({ idempotencyKey: key }).lean(),
-    User.findById(userId).select("coins").lean()
+    User.findById(userId).select("coins username displayName").lean()
   ]);
   if (!prior || !user || String(prior.userId) !== String(userId) ||
       prior.gameId !== gameId || !prior.requestHash || prior.requestHash !== requestHash) return null;
@@ -49,7 +49,7 @@ router.post("/wheel-animals/spin", async (req, res) => {
         if (String(prior.userId) !== req.auth.sub || prior.gameId !== "wheel-animals" || !sameBets) {
           throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
         }
-        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        const current = await User.findById(req.auth.sub).session(session).select("coins username displayName");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { roundId: prior.roundId, coins: current.coins, bet: prior.bet,
           payout: prior.payout, outcome: prior.outcome, repeated: true };
@@ -57,13 +57,14 @@ router.post("/wheel-animals/spin", async (req, res) => {
       }
 
       const user = await User.findOne({ _id: req.auth.sub, status: "active" })
-        .session(session).select("coins");
+        .session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       if (user.coins < game.totalBet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
 
+      const balanceBeforeBet = user.coins;
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
-        from: user._id, amount: game.totalBet, type: "game_bet",
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount: game.totalBet, type: "game_bet",
         description: "رهان عجلة الحيوانات", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
@@ -128,14 +129,14 @@ router.post("/fruit-luck/spin", async (req, res) => {
         if (String(prior.userId) !== req.auth.sub || prior.gameId !== "fruit-luck" || !sameBets) {
           throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
         }
-        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        const current = await User.findById(req.auth.sub).session(session).select("coins username displayName");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { roundId: prior.roundId, coins: current.coins, bet: prior.bet,
           payout: prior.payout, outcome: prior.outcome, repeated: true };
         return;
       }
 
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       if (user.coins < game.totalBet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
 
@@ -207,21 +208,22 @@ router.post("/big-warrior/fight", async (req, res) => {
             String(prior.outcome && prior.outcome.pick) !== pick) {
           throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
         }
-        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        const current = await User.findById(req.auth.sub).session(session).select("coins username displayName");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { roundId: prior.roundId, coins: current.coins, bet: prior.bet,
           payout: prior.payout, outcome: prior.outcome, repeated: true };
         return;
       }
       const user = await User.findOne({ _id: req.auth.sub, status: "active" })
-        .session(session).select("coins");
+        .session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       if (user.coins < bet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
 
       const outcome = bigWarrior.play({ bet, pick });
+      const balanceBeforeBet = user.coins;
       user.coins -= bet;
       await WalletTransaction.create([{
-        from: user._id, amount: bet, type: "game_bet",
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount: bet, type: "game_bet",
         description: "رهان المحارب الكبير", idempotencyKey: key + "_bet"
       }], { session });
       if (outcome.payout > 0) {
@@ -267,7 +269,7 @@ router.get("/pizza/state", async (req, res) => {
   try {
     let snapshot;
     await session.withTransaction(async () => {
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       // If the app was closed mid-round, return any un-settled wager after two minutes.
       const staleBefore = new Date(Date.now() - 120000);
@@ -334,21 +336,22 @@ router.post("/pizza/bet", async (req, res) => {
             prior.requestHash !== requestHash) {
           throw Object.assign(new Error("معرّف الرهان مستخدم لطلب مختلف"), { status: 409 });
         }
-        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        const current = await User.findById(req.auth.sub).session(session).select("coins username displayName");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { roundId: String(roundNumber), index, bet: amount, coins: current.coins, repeated: true };
         return;
       }
       const serverRound = Math.floor(Date.now() / 29000);
       if (roundNumber !== serverRound) throw Object.assign(new Error("انتهى وقت الرهان؛ انتظر الجولة القادمة"), { status: 409 });
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       if (user.coins < amount) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
+      const balanceBeforeBet = user.coins;
       user.coins -= amount;
       await user.save({ session });
       await Wallet.updateOne({ userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session });
       await WalletTransaction.create([{
-        from: user._id, amount, type: "game_bet", description,
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount, type: "game_bet", description,
         idempotencyKey: key, requestHash
       }], { session });
       result = { roundId: String(roundNumber), index, bet: amount, coins: user.coins, repeated: false };
@@ -358,7 +361,7 @@ router.post("/pizza/bet", async (req, res) => {
     if (error && error.code === 11000) {
       const [prior, user] = await Promise.all([
         WalletTransaction.findOne({ idempotencyKey: key }).lean(),
-        User.findById(req.auth.sub).select("coins").lean()
+        User.findById(req.auth.sub).select("coins username displayName").lean()
       ]);
       if (prior && user && String(prior.from) === req.auth.sub && prior.type === "game_bet" &&
           prior.amount === amount && prior.description === description && prior.requestHash === requestHash) {
@@ -387,7 +390,7 @@ router.post("/pizza/refund", async (req, res) => {
     let result;
     await session.withTransaction(async () => {
       const prior = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       if (prior) {
         if (String(prior.to) !== req.auth.sub || prior.type !== "game_reward" || prior.requestHash !== requestHash) {
@@ -444,7 +447,7 @@ router.post("/pizza/spin", async (req, res) => {
       if (prior) {
         const same = String(prior.userId) === req.auth.sub && prior.gameId === "pizza" && prior.requestHash === requestHash;
         if (!same) throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
-        const current = await User.findById(req.auth.sub).session(session).select("coins");
+        const current = await User.findById(req.auth.sub).session(session).select("coins username displayName");
         if (!current) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { roundId: prior.roundId, coins: current.coins, bet: prior.bet,
           payout: prior.payout, outcome: prior.outcome, repeated: true };
@@ -454,7 +457,7 @@ router.post("/pizza/spin", async (req, res) => {
       if (roundNumber > serverRound || roundNumber < serverRound - 2) {
         throw Object.assign(new Error("انتهت صلاحية الجولة؛ سيتم استرجاع الرهان"), { status: 409 });
       }
-      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins");
+      const user = await User.findOne({ _id: req.auth.sub, status: "active" }).session(session).select("coins username displayName");
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       const wagers = (await WalletTransaction.find({
         from: user._id, type: "game_bet", description: { $regex: pizzaWagerPattern(roundNumber) }
