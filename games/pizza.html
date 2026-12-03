@@ -105,7 +105,7 @@ var FOODS=[
 ];
 var CHIPS=[10,50,100,1000,10000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
 var coins=0,today=0,serverOffset=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
-var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],activeSettlement=null,settlementRetryAt=0,betRequestBusy=false;
+var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],activeSettlement=null,settlementRetryAt=0,betRequestBusy=false,betsRound=-1;
 var $=function(id){return document.getElementById(id)},stage=$("stage");
 function fmt(n){return Math.max(0,Number(n)||0).toLocaleString("en-US")}
 function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("show")},2400)}
@@ -152,15 +152,17 @@ function layout(){
 async function placeBet(i){
  if(activeSettlement||betRequestBusy){toast("انتظر لحظة");return}
  if(phase!=="bet"){toast("انتهى وقت الرهان؛ انتظر الجولة القادمة");return}
+ var round=roundClock().r;
+ if(betsRound>=0&&betsRound!==round&&bets.some(function(v){return v>0})){toast("جارٍ إنهاء رهانات الجولة السابقة؛ انتظر لحظة");return}
  if(coins<chip){toast("رصيدك غير كافٍ");return}
- var round=roundClock().r,amount=chip,balanceBefore=coins;
+ var amount=chip,balanceBefore=coins;
  if(roundClock().o>=BET_TIME-1){toast("اقترب إغلاق الرهان؛ انتظر الجولة القادمة");return}
  // Show the immediate deduction, then reconcile with the committed wallet balance.
  coins=Math.max(0,balanceBefore-amount);render();betRequestBusy=true;
  try{
   var accepted=await request("bet",{round:round,index:i,amount:amount});
   if(!accepted||!Number.isSafeInteger(Number(accepted.coins))||Number(accepted.bet)!==amount)throw new Error("تعذر اعتماد الرهان");
-  coins=Number(accepted.coins);bets[i]+=amount;
+  coins=Number(accepted.coins);if(betsRound<0)betsRound=round;bets[i]+=amount;
   if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
   render();toast("تم خصم "+fmt(amount)+" من محفظتك");
  }catch(err){
@@ -195,7 +197,7 @@ async function dropSettlement(job,err){
   if(!job.refundKey)job.refundKey=makeId();
   var recovery=await request("refund",{round:job.round},job.refundKey);
   coins=Number(recovery.coins);activeSettlement=null;settlementRetryAt=0;submittedRound=job.round;
-  bets=[0,0,0,0,0,0,0,0];
+  bets=[0,0,0,0,0,0,0,0];betsRound=-1;
   $("resbox").classList.remove("show");$("cd").textContent="0";$("lb").textContent="تم استرجاع الرهان";
   toast("تعذر اعتماد الجولة؛ تم استرجاع "+fmt(Number(recovery.refunded)||0)+" عملة لمحفظتك");render();
  }catch(refundError){
@@ -219,7 +221,7 @@ async function settleRound(round){
    var result=await request("spin",job.payload,job.key);
    if(!result||!result.outcome||!Number.isSafeInteger(Number(result.coins)))throw new Error("تعذر إكمال الجولة");
    coins=Number(result.coins);activeSettlement=null;settlementRetryAt=0;
-   showOutcome(result.outcome,result,job.round);bets=[0,0,0,0,0,0,0,0];render();
+   showOutcome(result.outcome,result,job.round);bets=[0,0,0,0,0,0,0,0];betsRound=-1;render();
   }catch(err){
    if(activeSettlement!==job)return;
    if(isFinalRejection(err)){dropSettlement(job,err);return}
@@ -237,7 +239,11 @@ function sync(){
  var c=roundClock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME,key;
  if(betRequestBusy)return;
  if(activeSettlement){if(Date.now()>=settlementRetryAt&&submittedRound===-1)settleRound(activeSettlement.round)}
- else if(r!==settledRound&&o>=SB){if(submittedRound!==r)settleRound(r);settledRound=r}
+ else if(betsRound>=0&&bets.some(function(v){return v>0})&&(r>betsRound||(r===betsRound&&o>=SB))){
+  if(submittedRound!==betsRound)settleRound(betsRound);
+  settledRound=Math.max(settledRound,r);
+ }else if(r!==settledRound&&o>=SB){settledRound=r}
+ if(betsRound>=0&&r>betsRound&&!bets.some(function(v){return v>0})&&!activeSettlement)betsRound=-1;
  if(o<BET_TIME){
   phase="bet";if(resultShownRound!==r)resultShownRound=-1;key="b"+Math.ceil(BET_TIME-o);
   if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BET_TIME-o);$("lb").textContent="اختيار الطعام والرهان"}
