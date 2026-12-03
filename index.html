@@ -1501,21 +1501,41 @@ async function ownerGamesBind(m){
 
 function ownerFinancialHTML(){
  if(!U()||U().role!=='owner')return '<div class="card">السجل المالي متاح لمالك التطبيق فقط.</div>';
- return `<div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">بيانات مباشرة من قاعدة البيانات · سجل غير قابل للتعديل من الواجهة</div></div><span class="badge">المالك</span></div>
+ return `<div class="card"><div class="row"><div class="grow"><b>📊 الإحصائيات المالية</b><div class="mu">أرقام مباشرة من قاعدة بيانات الخادم</div></div><span class="badge">المالك</span></div>
+ <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
+ <div class="card"><div class="mu">عدد المستخدمين</div><b id="of-users">—</b></div><div class="card"><div class="mu">إجمالي العملات</div><b id="of-coins">—</b></div>
+ <div class="card"><div class="mu">إجمالي الحركات</div><b id="of-count">—</b></div><div class="card"><div class="mu">مجموع الشحن</div><b id="of-credit">—</b></div>
+ <div class="card"><div class="mu">مجموع الخصم والرهانات</div><b id="of-debit">—</b></div><div class="card"><div class="mu">حالة الخادم وقاعدة البيانات</div><b id="of-server">جارٍ الفحص…</b></div></div>
+ <div id="of-breakdown" class="mu" style="margin-top:10px"></div><button class="btn o s w" id="of-refresh" style="margin-top:10px">تحديث الإحصائيات</button></div>
+ <div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">الشحن والخصم والتحويلات والهدايا والألعاب ورسوم الوكالات</div></div><span class="badge">سجل الخادم</span></div>
  <div class="row" style="gap:8px;margin-top:10px"><input class="in grow" id="of-uid" inputmode="numeric" placeholder="بحث برقم ID المستخدم" style="margin:0"><button class="btn o s" id="of-search">بحث</button><button class="btn o s" id="of-reset">الكل</button></div>
  <div id="of-summary" class="mu" style="margin:10px 0">جارٍ تحميل الحركات المالية…</div><div id="of-list"></div><div class="row" style="margin-top:10px"><button class="btn o s grow" id="of-prev">السابق</button><span class="mu" id="of-page">1</span><button class="btn o s grow" id="of-next">التالي</button></div><div class="err" id="of-error" role="alert"></div></div>
- <div class="card"><b>بيانات كل عملية</b><p class="mu">اسم المنفذ والمستخدم، نوع الحركة، عدد العملات، الرصيد قبل وبعد العملية، ووقت التنفيذ. الحركات القديمة التي لم يكن النظام يسجل لها الرصيد السابق أو اللاحق ستظهر بعلامة —.</p></div>`;
+ <div class="card"><b>ملاحظة تدقيق</b><p class="mu">الرصيد قبل وبعد يظهر عندما يكون مسجلًا مع العملية. الحركات القديمة التي لم تتضمن هذه البيانات ستظهر بعلامة —؛ لن يتم تخمين أرصدتها.</p></div>`;
 }
 async function ownerFinancialBind(m){
  if(!U()||U().role!=='owner')return toast('السجل المالي للمالك فقط');
  const $f=id=>m.querySelector('#'+id);let page=1,total=0,uid='';
- const labels={admin_adjustment:'شحن من الإدارة',admin_deduction:'خصم من الإدارة',transfer:'تحويل',gift:'هدية',game_bet:'رهان لعبة',game_reward:'مكسب لعبة',agency_charge:'رسوم وكالة'};
+ const labels={admin_adjustment:'شحن من الإدارة',admin_deduction:'خصم من الإدارة',transfer:'تحويل',gift:'هدية',game_bet:'رهان لعبة',game_reward:'مكسب لعبة',agency_charge:'شحن عبر وكالة'};
+ const loadOverview=async()=>{
+  const refresh=$f('of-refresh');if(refresh)refresh.disabled=true;
+  try{
+   const d=await window.migoApi('/wallet/admin/overview'),types=d.byType||{};
+   $f('of-users').textContent=fmt(d.users||0);$f('of-coins').textContent=fmt(d.totalCoins||0);
+   const count=Object.values(types).reduce((n,x)=>n+(Number(x.count)||0),0);
+   const credits=['admin_adjustment','game_reward','gift','agency_charge','transfer'].reduce((n,k)=>n+(Number(types[k]?.amount)||0),0);
+   const debits=['admin_deduction','game_bet'].reduce((n,k)=>n+(Number(types[k]?.amount)||0),0);
+   $f('of-count').textContent=fmt(count);$f('of-credit').textContent=fmt(credits);$f('of-debit').textContent=fmt(debits);
+   $f('of-server').textContent=d.server?.database==='connected'?'متصل · قاعدة البيانات متصلة':'الخادم متاح · قاعدة البيانات غير متصلة';
+   $f('of-breakdown').textContent=Object.entries(types).map(([k,v])=>(labels[k]||k)+': '+fmt(v.count)+' عملية / '+fmt(v.amount)+' عملة').join(' · ')||'لا توجد حركات مسجلة';
+  }catch(e){$f('of-server').textContent='تعذر الاتصال بالخادم';}
+  finally{if(refresh)refresh.disabled=false}
+ };
  const load=async()=>{
   const list=$f('of-list'),err=$f('of-error');err.textContent='';list.innerHTML='<div class="mu">جارٍ تحميل السجل…</div>';
   try{
    const qs=new URLSearchParams({page:String(page),limit:'30'});if(uid)qs.set('uid',uid);
    const data=await window.migoApi('/wallet/admin/transactions?'+qs.toString());
-   total=Number(data.total)||0;$f('of-summary').textContent='إجمالي العمليات: '+fmt(total);$f('of-page').textContent='صفحة '+page;
+   total=Number(data.total)||0;$f('of-summary').textContent='إجمالي العمليات المطابقة: '+fmt(total);$f('of-page').textContent='صفحة '+page;
    list.innerHTML=(data.transactions||[]).map(x=>{
     const actor=x.actor?(x.actor.displayName||x.actor.username||('ID '+(x.actor.uid||''))):'غير مسجل';
     const target=x.target?(x.target.displayName||x.target.username||('ID '+(x.target.uid||''))):'غير معروف';
@@ -1527,11 +1547,12 @@ async function ownerFinancialBind(m){
    $f('of-prev').disabled=page<=1;$f('of-next').disabled=page*30>=total;
   }catch(e){list.innerHTML='';err.textContent=e.message||'تعذر تحميل السجل المالي'}
  };
+ $f('of-refresh').onclick=loadOverview;
  $f('of-search').onclick=()=>{uid=$f('of-uid').value.trim();page=1;load()};
  $f('of-reset').onclick=()=>{$f('of-uid').value='';uid='';page=1;load()};
  $f('of-prev').onclick=()=>{if(page>1){page--;load()}};
  $f('of-next').onclick=()=>{if(page*30<total){page++;load()}};
- await load();
+ await Promise.all([loadOverview(),load()]);
 }
 function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
