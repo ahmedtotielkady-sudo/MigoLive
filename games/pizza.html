@@ -92,7 +92,7 @@ h1{font-size:18px;margin:0;flex:1;text-align:center;color:#e9d9ff}
     <li>قم باختيار الطعام الذي تريد المراهنة عليه.</li>
     <li>سوف يتم تكرار الرهان في حالة الضغط أكثر من مرة.</li>
     <li>إذا راهنت على الطعام الفائز، فستحصل على الجائزة في النهاية (الجائزة = الرهان × مرات).</li>
-    <li>يتم إضافة المكسب إلى رصيدك بعد تأكيد الخادم للنتيجة.</li>
+    <li>يظهر المكسب في رصيدك بعد انتهاء الجولة.</li>
     <li>في حالة تم إضافة طبق السلطة هذا يعني فوز جميع الخضراوات، وفي حالة تم إضافة البيتزا هذا يعني فوز جميع اللحوم.</li>
   </ol>
 </div></div>
@@ -112,7 +112,7 @@ function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show"
 function makeId(){try{return crypto.randomUUID().replace(/-/g,"")}catch(e){return "pizza_"+Date.now()+"_"+(++requestCounter)}}
 function request(action,payload,stableRequestId){
  return new Promise(function(resolve,reject){
-  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("انتهت مهلة الاتصال بالخادم؛ ستتم إعادة المحاولة بنفس رقم الجولة"))},20000);
+  var requestId=stableRequestId||makeId(),timer=setTimeout(function(){delete pending[requestId];reject(new Error("تعذر إكمال العملية الآن؛ حاول مرة أخرى"))},20000);
   pending[requestId]={resolve:resolve,reject:reject,timer:timer};
   parent.postMessage({t:"migo:game:request",gameId:"pizza",action:action,requestId:requestId,payload:payload||{}}, "*");
  });
@@ -150,19 +150,24 @@ function layout(){
  cards.forEach(function(d,i){d.style.left=(P[i][0]/11.92)+"%";d.style.top=(P[i][1]/13.19)+"%"});
 }
 async function placeBet(i){
- if(activeSettlement||betRequestBusy){toast("جارٍ تأكيد الرهان؛ انتظر لحظة");return}
+ if(activeSettlement||betRequestBusy){toast("انتظر لحظة");return}
  if(phase!=="bet"){toast("انتهى وقت الرهان؛ انتظر الجولة القادمة");return}
  if(coins<chip){toast("رصيدك غير كافٍ");return}
- var round=roundClock().r,amount=chip;
+ var round=roundClock().r,amount=chip,balanceBefore=coins;
  if(roundClock().o>=BET_TIME-1){toast("اقترب إغلاق الرهان؛ انتظر الجولة القادمة");return}
- betRequestBusy=true;
+ // Show the immediate deduction, then reconcile with the committed wallet balance.
+ coins=Math.max(0,balanceBefore-amount);render();betRequestBusy=true;
  try{
   var accepted=await request("bet",{round:round,index:i,amount:amount});
-  if(!accepted||!Number.isSafeInteger(Number(accepted.coins))||Number(accepted.bet)!==amount)throw new Error("الخادم لم يؤكد خصم الرهان");
+  if(!accepted||!Number.isSafeInteger(Number(accepted.coins))||Number(accepted.bet)!==amount)throw new Error("تعذر اعتماد الرهان");
   coins=Number(accepted.coins);bets[i]+=amount;
   if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
   render();toast("تم خصم "+fmt(amount)+" من محفظتك");
- }catch(err){if(Number.isSafeInteger(Number(err.coins)))coins=Number(err.coins);toast(err.message||"تعذر تأكيد الرهان");render()}
+ }catch(err){
+  if(Number.isSafeInteger(Number(err.coins)))coins=Number(err.coins);
+  else {try{var wallet=await request("state",{});coins=Number.isSafeInteger(Number(wallet.coins))?Number(wallet.coins):balanceBefore}catch(_){coins=balanceBefore}}
+  toast("لم يتم قبول الرهان؛ رصيدك لم يتغير");render();
+ }
  finally{betRequestBusy=false;sync()}
 }
 function clearMarks(){
@@ -194,8 +199,8 @@ async function dropSettlement(job,err){
   $("resbox").classList.remove("show");$("cd").textContent="0";$("lb").textContent="تم استرجاع الرهان";
   toast("تعذر اعتماد الجولة؛ تم استرجاع "+fmt(Number(recovery.refunded)||0)+" عملة لمحفظتك");render();
  }catch(refundError){
-  settlementRetryAt=Date.now()+5000;$("lb").textContent="تعذر تأكيد النتيجة؛ جارٍ استرجاع الرهان";
-  toast("رصيد الرهان محفوظ، جارٍ إعادة محاولة الاسترجاع");
+  settlementRetryAt=Date.now()+5000;$("lb").textContent="تعذر إكمال الجولة؛ تتم إعادة الرصيد";
+  toast("رصيد الرهان محفوظ، تتم إعادة المحاولة");
   setTimeout(function(){if(activeSettlement===job)dropSettlement(job,refundError)},5000);
  }
 }
@@ -212,7 +217,7 @@ async function settleRound(round){
   job.attempts++;
   try{
    var result=await request("spin",job.payload,job.key);
-   if(!result||!result.outcome||!Number.isSafeInteger(Number(result.coins)))throw new Error("رد الخادم ناقص: لم يتم تأكيد الرصيد والنتيجة");
+   if(!result||!result.outcome||!Number.isSafeInteger(Number(result.coins)))throw new Error("تعذر إكمال الجولة");
    coins=Number(result.coins);activeSettlement=null;settlementRetryAt=0;
    showOutcome(result.outcome,result,job.round);bets=[0,0,0,0,0,0,0,0];render();
   }catch(err){
@@ -220,8 +225,8 @@ async function settleRound(round){
    if(isFinalRejection(err)){dropSettlement(job,err);return}
    settlementRetryAt=Date.now()+5000;$("resbox").classList.add("show");
    $("rbBet").textContent=fmt(job.payload.bets.reduce(function(a,b){return a+b},0));$("rbWin").textContent="—";
-   $("lb").textContent="النتيجة معلّقة — جارٍ تأكيدها من الخادم";$("cd").textContent="…";
-   toast((err.message||"تعذر الاتصال بالخادم")+" — لم يتم حذف رهانك");
+   $("lb").textContent="النتيجة قيد التجهيز";$("cd").textContent="…";
+   toast((err.message||"تعذر إكمال العملية الآن")+" — لم يتم حذف رهانك");
    if(job.attempts<4)setTimeout(function(){if(activeSettlement===job){settlementRetryAt=0;send()}},5000);
    else submittedRound=-1;
   }
@@ -232,7 +237,7 @@ function sync(){
  var c=roundClock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME,key;
  if(betRequestBusy)return;
  if(activeSettlement){if(Date.now()>=settlementRetryAt&&submittedRound===-1)settleRound(activeSettlement.round)}
- else if(r!==settledRound&&o>=BET_TIME){if(submittedRound!==r)settleRound(r);settledRound=r}
+ else if(r!==settledRound&&o>=SB){if(submittedRound!==r)settleRound(r);settledRound=r}
  if(o<BET_TIME){
   phase="bet";if(resultShownRound!==r)resultShownRound=-1;key="b"+Math.ceil(BET_TIME-o);
   if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BET_TIME-o);$("lb").textContent="اختيار الطعام والرهان"}
@@ -241,17 +246,17 @@ function sync(){
   var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));
   if(bets.some(function(v){return v>0})||activeSettlement){$("resbox").classList.add("show");$("rbBet").textContent=fmt(bets.reduce(function(a,b){return a+b},0)||(activeSettlement?activeSettlement.payload.bets.reduce(function(a,b){return a+b},0):0));$("rbWin").textContent="…"}
   key="s"+cur+"_"+sec;
-  if(key!==lastKey){lastKey=key;cards.forEach(function(d){d.classList.remove("hl","win");d.classList.add("dim")});cards[cur].classList.add("hl");cards[cur].classList.remove("dim");$("plateM").classList.remove("on");$("plateV").classList.remove("on");$("cd").textContent=sec;$("lb").textContent="جاري تدوير وليمة الخضار"}
+  if(key!==lastKey){lastKey=key;cards.forEach(function(d){d.classList.remove("hl","win");d.classList.add("dim")});cards[cur].classList.add("hl");cards[cur].classList.remove("dim");$("plateM").classList.remove("on");$("plateV").classList.remove("on");$("cd").textContent=sec;$("lb").textContent="تدور وليمة الخضار"}
  }else{
   phase="result";key="r"+r;if(resultShownRound===r){$("cd").textContent="0";return}
-  if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent="…";$("lb").textContent="جاري تأكيد النتيجة من الخادم"}
+  if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent="…";$("lb").textContent="النتيجة بعد لحظات"}
  }
 }
 $("helpBtn").addEventListener("click",function(){$("modal").classList.add("show")});
 $("closeM").addEventListener("click",function(){$("modal").classList.remove("show")});
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("modal").classList.remove("show")});
 build();render();layout();
-request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render();var c=roundClock();settledRound=c.o>=BET_TIME?c.r:c.r-1;sync()}).catch(function(e){toast(e.message||"تعذر الاتصال بالخادم")});
+request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render();var c=roundClock();settledRound=c.o>=BET_TIME+SPIN_TIME?c.r:c.r-1;sync()}).catch(function(e){toast(e.message||"تعذر إكمال العملية الآن")});
 setInterval(sync,50);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
 })();
 </script>
