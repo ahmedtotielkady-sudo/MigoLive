@@ -17,6 +17,9 @@ test("owner financial endpoints are owner-only and paginated", () => {
   assert.match(wallet, /owner\.role !== "owner"/);
   assert.match(wallet, /\.skip\(\(page - 1\) \* limit\)/);
   assert.match(wallet, /WalletTransaction\.aggregate/);
+  assert.match(wallet, /Room\.countDocuments/);
+  assert.match(wallet, /GameRound\.countDocuments/);
+  assert.match(wallet, /uptimeSeconds/);
 });
 
 test("wallet transaction model stores audit snapshot fields", () => {
@@ -30,8 +33,8 @@ test("admin adjustments, gifts, agency charges and game wagers capture balance s
   assert.match(agencies, /beforeBalance: Number\(updatedUser\.coins\) - pkg\.coins/);
   assert.ok((games.match(/beforeBalance: balanceBeforeBet/g) || []).length >= 4);
   assert.ok((games.match(/beforeBalance: balanceBeforeReward/g) || []).length >= 4);
-  assert.match(games, /beforeBalance: user\\.coins - refund/);
-  assert.match(gifts, /actorName: sender\\.displayName/);
+  assert.match(games, /beforeBalance: user\.coins - refund/);
+  assert.match(gifts, /actorName: sender\.displayName/);
   assert.match(wallet, /type: "admin_deduction"/);
 });
 
