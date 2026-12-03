@@ -744,6 +744,33 @@ addEventListener('message',e=>{const d=e.data;
   const legacy=$('#gf');if(legacy&&!frames.includes(legacy))frames.push(legacy);
   if(!d||!me||!frames.some(frame=>frame.contentWindow===e.source))return;
   if(d.t==='get'){const sendBalance=value=>e.source.postMessage({t:'bal',v:Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):0},'*');sendBalance(U().coins);e.source.postMessage({t:'me',name:U().name,avatar:okAv(U())?U().avatar:''},'*')}
+  else if(d.t==='migo:game:request'){
+    const requestId=String(d.requestId||''),gameId=String(d.gameId||''),action=String(d.action||''),payload=d.payload&&typeof d.payload==='object'&&!Array.isArray(d.payload)?d.payload:{};
+    const reply=packet=>{try{e.source.postMessage(Object.assign({t:'migo:game:response',requestId},packet),'*')}catch(_){}};
+    if(!/^[A-Za-z0-9_-]{16,80}$/.test(requestId)||gameId!=='pizza'||!['state','bet','spin','refund'].includes(action)){reply({ok:false,status:400,message:'لم يتم إتمام العملية'});return}
+    (async()=>{
+      try{
+        if(typeof window.migoApi!=='function')throw Object.assign(new Error('API unavailable'),{status:503});
+        const options=action==='state'?{}:{method:'POST',headers:{'Idempotency-Key':requestId},body:JSON.stringify(payload)};
+        let result,lastError;
+        for(let attempt=0;attempt<3;attempt++){
+          try{result=await window.migoApi('/games/pizza/'+action,options);lastError=null;break}
+          catch(error){lastError=error;if(Number(error.status)>=400&&Number(error.status)<500&&Number(error.status)!==408&&Number(error.status)!==429)break;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}
+        }
+        if(lastError)throw lastError;
+        reply({ok:true,result});
+        if(Number.isSafeInteger(Number(result&&result.coins))&&Number(result.coins)>=0){
+          window.dispatchEvent(new Event('migo:wallet-updated'));
+          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
+        }
+      }catch(error){
+        const packet={ok:false,status:Number(error&&error.status)||500,message:'لم يتم إتمام العملية'};
+        if(Number.isSafeInteger(Number(error&&error.coins))&&Number(error.coins)>=0)packet.coins=Number(error.coins);
+        reply(packet);
+        if(packet.coins!==undefined)window.dispatchEvent(new Event('migo:wallet-updated'));
+      }
+    })();
+  }
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
 function rImg(f,mx,cb){if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};im.onerror=()=>toast('الملف ليس صورة');im.src=rd.result};rd.readAsDataURL(f)}
 const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security'];
