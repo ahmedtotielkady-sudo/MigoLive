@@ -57,7 +57,7 @@ router.post("/send", async (req, res) => {
         return;
       }
 
-      const recipient = await User.findOne({ uid: recipientUid, status: "active" }).session(session).select("_id uid displayName");
+      const recipient = await User.findOne({ uid: recipientUid, status: "active" }).session(session).select("_id uid displayName username");
       if (!recipient) throw Object.assign(new Error("المستلم غير موجود"), { status: 404 });
       if (String(recipient._id) === req.auth.sub) throw Object.assign(new Error("لا يمكنك إهداء نفسك"), { status: 400 });
       const room = await Room.findOne({ roomCode, status: "open", members: { $all: [req.auth.sub, recipient._id] } }).session(session).select("_id");
@@ -66,14 +66,14 @@ router.post("/send", async (req, res) => {
       const sender = await User.findOneAndUpdate(
         { _id: req.auth.sub, status: "active", coins: { $gte: gift.coins } },
         { $inc: { coins: -gift.coins } },
-        { new: true, session, projection: { coins: 1 } }
+        { new: true, session, projection: { coins: 1, username: 1, displayName: 1 } }
       );
       if (!sender) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
       const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: gift.coins } }, { new: true, session, projection: { coins: 1 } });
       await Wallet.updateOne({ userId: sender._id }, { $set: { balance: sender.coins } }, { upsert: true, session });
       await Wallet.updateOne({ userId: recipient._id }, { $set: { balance: recipientAfter.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
-        from: req.auth.sub, to: recipient._id, amount: gift.coins, type: "gift",
+        from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: "مستخدم", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - gift.coins, afterBalance: Number(recipientAfter.coins), amount: gift.coins, type: "gift",
         description: gift.name, idempotencyKey: key, requestHash
       }], { session });
       result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
