@@ -112,20 +112,20 @@ router.post("/transfer", async (req, res, next) => {
         result = { coins: sender.coins, transactionId: String(existing._id), repeated: true };
         return;
       }
-      const recipient = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid");
+      const recipient = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid username displayName");
       if (!recipient) throw Object.assign(new Error("المستلم غير موجود أو موقوف"), { status: 404 });
       if (String(recipient._id) === req.auth.sub) throw Object.assign(new Error("لا يمكنك التحويل إلى نفسك"), { status: 400 });
       const sender = await User.findOneAndUpdate(
         { _id: req.auth.sub, status: "active", coins: { $gte: amount } },
         { $inc: { coins: -amount } },
-        { new: true, session, projection: { coins: 1, uid: 1 } }
+        { new: true, session, projection: { coins: 1, uid: 1, username: 1, displayName: 1 } }
       );
       if (!sender) throw Object.assign(new Error("رصيدك غير كافٍ أو الحساب غير نشط"), { status: 409 });
-      const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: amount } }, { new: true, session, projection: { coins: 1 } });
+      const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: amount } }, { new: true, session, projection: { coins: 1, username: 1, displayName: 1 } });
       await Wallet.updateOne({ userId: sender._id }, { $set: { balance: sender.coins } }, { upsert: true, session });
       await Wallet.updateOne({ userId: recipient._id }, { $set: { balance: recipientAfter.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
-        from: sender._id, to: recipient._id, amount, type, description, idempotencyKey: key, requestHash
+        from: sender._id, to: recipient._id, actorUserId: sender._id, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - amount, afterBalance: Number(recipientAfter.coins), amount, type, description, idempotencyKey: key, requestHash
       }], { session });
       result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
     });
@@ -197,7 +197,7 @@ router.post("/admin/credit", async (req, res) => {
       const updated = await User.findOneAndUpdate(
         { _id: target._id, status: "active" },
         { $inc: { coins: amount } },
-        { new: true, session, projection: { uid: 1, coins: 1 } }
+        { new: true, session, projection: { uid: 1, username: 1, displayName: 1, coins: 1 } }
       );
       if (!updated) throw Object.assign(new Error("تعذر تحديث رصيد المستخدم"), { status: 409 });
       await Wallet.updateOne(
@@ -206,9 +206,7 @@ router.post("/admin/credit", async (req, res) => {
         { upsert: true, session }
       );
       const [tx] = await WalletTransaction.create([{
-        from: admin._id,
-        to: updated._id,
-        amount,
+        from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
         type: "admin_adjustment",
         description,
         idempotencyKey: key,
@@ -299,9 +297,7 @@ router.post("/admin/debit", async (req, res) => {
         { upsert: true, session }
       );
       const [tx] = await WalletTransaction.create([{
-        from: updated._id,
-        to: admin._id,
-        amount,
+        from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
         type: "admin_adjustment",
         description,
         idempotencyKey: key,
