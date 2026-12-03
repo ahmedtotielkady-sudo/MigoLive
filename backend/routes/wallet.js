@@ -4,6 +4,8 @@ const mongoose = require("mongoose");
 const crypto = require("crypto");
 function requestFingerprint(value) { return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 const User = require("../models/User");
+const Room = require("../models/Room");
+const GameRound = require("../models/GameRound");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const requireAuth = require("../middleware/requireAuth");
@@ -339,16 +341,22 @@ router.get("/admin/overview", async (req, res) => {
     if (!owner || owner.status !== "active" || owner.role !== "owner") {
       return res.status(403).json({ ok: false, message: "إحصائيات المالك متاحة لمالك التطبيق فقط" });
     }
-    const [users, coins, grouped, recent, health] = await Promise.all([
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [users, newUsers24h, activeUsers5m, openRooms, activeRounds, roundStats, coins, grouped, recent, health] = await Promise.all([
       User.countDocuments({}),
+      User.countDocuments({ createdAt: { $gte: since } }),
+      User.countDocuments({ lastLoginAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) }, status: "active" }),
+      Room.countDocuments({ status: "open" }),
+      GameRound.countDocuments({ status: "accepted" }),
+      GameRound.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: "$status", count: { $sum: 1 }, bet: { $sum: "$bet" }, payout: { $sum: "$payout" } } }]),
       User.aggregate([{ $group: { _id: null, total: { $sum: { $ifNull: ["$coins", 0] } } } }]),
       WalletTransaction.aggregate([{ $group: { _id: "$type", count: { $sum: 1 }, amount: { $sum: "$amount" } } }]),
       WalletTransaction.find().sort({ createdAt: -1, _id: -1 }).limit(5).select("type amount createdAt").lean(),
-      Promise.resolve({ database: require("mongoose").connection.readyState === 1 ? "connected" : "disconnected" })
+      Promise.resolve({ database: mongoose.connection.readyState === 1 ? "connected" : "disconnected", uptimeSeconds: Math.floor(process.uptime()) })
     ]);
     const byType = {};
     for (const row of grouped) byType[row._id] = { count: row.count, amount: row.amount };
-    return res.json({ ok: true, users, totalCoins: Number(coins[0] && coins[0].total) || 0, byType, recent, server: health });
+    return res.json({ ok: true, users, newUsers24h, activeUsers5m, openRooms, activeRounds, rounds24h: roundStats, totalCoins: Number(coins[0] && coins[0].total) || 0, byType, recent, server: health });
   } catch (error) {
     return res.status(500).json({ ok: false, message: "تعذر تحميل إحصائيات لوحة المالك" });
   }
