@@ -336,6 +336,28 @@ router.post("/admin/debit", async (req, res) => {
 
 // Owner/admin credit or debit by immutable numeric user ID only.
 // Owner-only immutable financial ledger for all wallet transactions.
+// Owner dashboard financial aggregates are computed from server-side records.
+router.get("/admin/overview", async (req, res) => {
+  try {
+    const owner = await User.findById(req.auth.sub).select("role status").lean();
+    if (!owner || owner.status !== "active" || owner.role !== "owner") {
+      return res.status(403).json({ ok: false, message: "إحصائيات المالك متاحة لمالك التطبيق فقط" });
+    }
+    const [users, coins, grouped, recent, health] = await Promise.all([
+      User.countDocuments({}),
+      User.aggregate([{ $group: { _id: null, total: { $sum: { $ifNull: ["$coins", 0] } } } }]),
+      WalletTransaction.aggregate([{ $group: { _id: "$type", count: { $sum: 1 }, amount: { $sum: "$amount" } } }]),
+      WalletTransaction.find().sort({ createdAt: -1, _id: -1 }).limit(5).select("type amount createdAt").lean(),
+      Promise.resolve({ database: require("mongoose").connection.readyState === 1 ? "connected" : "disconnected" })
+    ]);
+    const byType = {};
+    for (const row of grouped) byType[row._id] = { count: row.count, amount: row.amount };
+    return res.json({ ok: true, users, totalCoins: Number(coins[0] && coins[0].total) || 0, byType, recent, server: health });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "تعذر تحميل إحصائيات لوحة المالك" });
+  }
+});
+
 router.get("/admin/transactions", async (req, res) => {
   try {
     const owner = await User.findById(req.auth.sub).select("role status").lean();
