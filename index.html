@@ -1830,7 +1830,7 @@ function ownerDashboardHTML(tabsO=[]){
  const securityCards=tabsO.filter(([k])=>['versions','devices'].includes(k)).map(x=>renderOwnerCard(x,true)).join('');
  return `<section class="owner-summary card"><b>📊 ملخص التطبيق</b><div class="owner-stats">
  <div><span>الحسابات</span><b id="owner-global-user-count">جارٍ التحميل…</b></div><div><span>إجمالي عملات المستخدمين</span><b id="owner-global-coin-total">جارٍ التحميل…</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
- <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
+ <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>دخلوا آخر 5 دقائق</span><b id="owner-recent-login">جارٍ التحميل…</b></div><div><span>غرف مفتوحة بالخادم</span><b id="owner-open-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب معلقة</span><b id="owner-active-rounds">جارٍ التحميل…</b></div><div><span>حالة قاعدة البيانات</span><b id="owner-db-status">جارٍ الفحص…</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
  </div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
 }
@@ -1851,6 +1851,17 @@ function ownerDashboardBind(m){
     }
   };
   load();
+  const recent=m.querySelector('#owner-recent-login'),rooms=m.querySelector('#owner-open-rooms'),rounds=m.querySelector('#owner-active-rounds'),db=m.querySelector('#owner-db-status');
+  if(recent&&rooms&&rounds&&db){
+    window.migoApi('/wallet/admin/overview').then(data=>{
+      recent.textContent=fmt(data.activeUsers5m||0);
+      rooms.textContent=fmt(data.openRooms||0);
+      rounds.textContent=fmt(data.activeRounds||0);
+      db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
+    }).catch(()=>{
+      recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
+    });
+  }
 }
 window.__migoOwnerSectionBack=function(){
  if(tab==='owner'&&ot!=='dash'){ot='dash';banFor=null;render();return true}
