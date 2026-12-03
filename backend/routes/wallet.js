@@ -335,6 +335,54 @@ router.post("/admin/debit", async (req, res) => {
 
 
 // Owner/admin credit or debit by immutable numeric user ID only.
+// Owner-only immutable financial ledger for all wallet transactions.
+router.get("/admin/transactions", async (req, res) => {
+  try {
+    const owner = await User.findById(req.auth.sub).select("role status").lean();
+    if (!owner || owner.status !== "active" || owner.role !== "owner") {
+      return res.status(403).json({ ok: false, message: "سجل الحركات المالية متاح لمالك التطبيق فقط" });
+    }
+    const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+    const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 30));
+    const filter = {};
+    const type = String(req.query.type || "");
+    if (["admin_adjustment", "admin_deduction", "transfer", "gift", "game_bet", "game_reward", "agency_charge"].includes(type)) filter.type = type;
+    const uid = Number(req.query.uid);
+    if (req.query.uid && Number.isSafeInteger(uid) && uid > 0) {
+      const target = await User.findOne({ uid }).select("_id").lean();
+      filter.$or = target
+        ? [{ targetUserId: target._id }, { to: target._id }, { from: target._id }]
+        : [{ targetUserId: null, to: null, from: null, _id: null }];
+    }
+    const [total, rows] = await Promise.all([
+      WalletTransaction.countDocuments(filter),
+      WalletTransaction.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit)
+        .populate("actorUserId", "uid username displayName")
+        .populate("targetUserId", "uid username displayName")
+        .populate("from", "uid username displayName")
+        .populate("to", "uid username displayName")
+        .lean()
+    ]);
+    const person = value => value && typeof value === "object" ? {
+      uid: value.uid || null, username: value.username || "", displayName: value.displayName || ""
+    } : null;
+    return res.json({ ok: true, total, page, limit, transactions: rows.map(row => {
+      const actor = person(row.actorUserId) || (["admin_adjustment", "admin_deduction"].includes(row.type) ? person(row.from) : person(row.from));
+      const target = person(row.targetUserId) || person(row.to);
+      return {
+        id: String(row._id), type: row.type, amount: row.amount, description: row.description || "",
+        actor: actor || (row.actorName ? { displayName: row.actorName } : null),
+        target: target || (row.targetName ? { displayName: row.targetName } : null),
+        beforeBalance: Number.isSafeInteger(row.beforeBalance) ? row.beforeBalance : null,
+        afterBalance: Number.isSafeInteger(row.afterBalance) ? row.afterBalance : null,
+        createdAt: row.createdAt || null
+      };
+    }) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "تعذر تحميل السجل المالي" });
+  }
+});
+
 router.post("/admin/adjust", async (req, res) => {
   const targetUid = Number(req.body.targetUid);
   const signedAmount = Number(req.body.amount);
@@ -347,9 +395,9 @@ router.post("/admin/adjust", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
-      const admin = await User.findById(req.auth.sub).session(session).select("role status");
+      const admin = await User.findById(req.auth.sub).session(session).select("role status username displayName");
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) throw Object.assign(new Error("صلاحية التعديل للإدارة فقط"), { status: 403 });
-      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username");
+      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("رقم ID غير موجود أو الحساب موقوف"), { status: 404 });
       const type = signedAmount < 0 ? "admin_deduction" : "admin_adjustment";
       const amount = Math.abs(signedAmount);
@@ -368,7 +416,7 @@ router.post("/admin/adjust", async (req, res) => {
       if (!updated) throw Object.assign(new Error("الرصيد غير كافٍ لإتمام الخصم"), { status: 409 });
       await Wallet.updateOne({ userId: updated._id }, { $set: { balance: updated.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
-        from: admin._id, to: updated._id, amount, type, description, idempotencyKey: key
+        from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount, type, description, idempotencyKey: key
       }], { session });
       result = { username: updated.username, uid: updated.uid, coins: updated.coins, transactionId: String(tx._id), repeated: false };
     });
