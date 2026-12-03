@@ -1616,7 +1616,8 @@ function rOwner(m){
   if(ot==='referrals')localReferralsBind(m);
   if(ot==='vipplans')localVipPlansBind(m);
   if(ot==='localsec')localSecurityBind(m);
-  if(ot==='coins')packsOwnerBind(m);\n  if(ot==='finance')ownerFinancialBind(m);
+  if(ot==='coins')packsOwnerBind(m);
+  if(ot==='finance')ownerFinancialBind(m);
   m.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.lk];a.locked=!a.locked;logIt('مالك',`${a.locked?'قفل':'فتح'} الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.rm];a.role='user';a.locked=false;logIt('مالك',`إزالة الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{banFor=banFor===b.dataset.bn?null:b.dataset.bn;render()});
