@@ -62,7 +62,6 @@ router.post("/wheel-animals/spin", async (req, res) => {
       if (user.coins < game.totalBet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
 
       const balanceBeforeBet = user.coins;
-      const balanceBeforeBet = user.coins;
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
         from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount: game.totalBet, type: "game_bet",
@@ -142,15 +141,17 @@ router.post("/fruit-luck/spin", async (req, res) => {
       if (!user) throw Object.assign(new Error("الحساب غير موجود أو غير نشط"), { status: 404 });
       if (user.coins < game.totalBet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
 
+      const balanceBeforeBet = user.coins;
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
         from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount: game.totalBet, type: "game_bet",
         description: "رهان وليمة الحظ", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
+        const balanceBeforeReward = user.coins;
         user.coins += game.payout;
         await WalletTransaction.create([{
-          to: user._id, amount: game.payout, type: "game_reward",
+          from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeReward, afterBalance: user.coins, amount: game.payout, type: "game_reward",
           description: "مكسب وليمة الحظ", idempotencyKey: key + "_win"
         }], { session });
       }
@@ -293,7 +294,7 @@ router.get("/pizza/state", async (req, res) => {
         );
         const recoveryKey = "pizza_stale_refund_" + String(stale[0]._id);
         await WalletTransaction.create([{
-          to: user._id, amount: refund, type: "game_reward",
+          from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: user.coins - refund, afterBalance: user.coins, amount: refund, type: "game_reward",
           description: "استرجاع تلقائي لرهانات وليمة الخضار",
           idempotencyKey: recoveryKey,
           requestHash: crypto.createHash("sha256").update(recoveryKey).digest("hex")
@@ -416,7 +417,7 @@ router.post("/pizza/refund", async (req, res) => {
           { session }
         );
         await WalletTransaction.create([{
-          to: user._id, amount: refunded, type: "game_reward",
+          from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: user.coins - refunded, afterBalance: user.coins, amount: refunded, type: "game_reward",
           description: "استرجاع رهانات وليمة الخضار",
           idempotencyKey: key, requestHash
         }], { session });
@@ -477,9 +478,10 @@ router.post("/pizza/spin", async (req, res) => {
       try { game = pizzaGame.play(actualBets); }
       catch (error) { throw error; }
       if (game.payout > 0) {
+        const balanceBeforeReward = user.coins;
         user.coins += game.payout;
         await WalletTransaction.create([{
-          to: user._id, amount: game.payout, type: "game_reward",
+          from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeReward, afterBalance: user.coins, amount: game.payout, type: "game_reward",
           description: "مكسب لعبة وليمة الخضار", idempotencyKey: key + "_win"
         }], { session });
       }
