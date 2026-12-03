@@ -411,7 +411,7 @@ router.post("/admin/adjust", async (req, res) => {
       const updated = await User.findOneAndUpdate(
         { _id: target._id, status: "active", ...(signedAmount < 0 ? { coins: { $gte: amount } } : {}) },
         { $inc: { coins: signedAmount } },
-        { new: true, session, projection: { uid: 1, username: 1, coins: 1 } }
+        { new: true, session, projection: { uid: 1, username: 1, displayName: 1, coins: 1 } }
       );
       if (!updated) throw Object.assign(new Error("الرصيد غير كافٍ لإتمام الخصم"), { status: 409 });
       await Wallet.updateOne({ userId: updated._id }, { $set: { balance: updated.coins } }, { upsert: true, session });
