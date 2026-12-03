@@ -188,8 +188,9 @@ function showOutcome(out,result,round){
 function revealPendingOutcome(){
  if(!pendingOutcome)return;
  var clock=roundClock(),queuedRound=Number(pendingOutcome.round);
- // Reveal when the original round has finished, even if the server reply arrives in a later round.
- if(clock.r < queuedRound || (clock.r === queuedRound && clock.o < BET_TIME+SPIN_TIME))return;
+ // Reveal only after the full round countdown (bet + spin + waiting) has ended.
+ // If the response arrives in a later round, the original round is already complete.
+ if(clock.r <= queuedRound)return;
  var queued=pendingOutcome;pendingOutcome=null;
  renderOutcome(queued.out,queued.result,queued.round);
 }
@@ -241,9 +242,9 @@ async function settleRound(round){
   }catch(err){
    if(activeSettlement!==job)return;
    if(isFinalRejection(err)){dropSettlement(job,err);return}
-   settlementRetryAt=Date.now()+5000;$("resbox").classList.add("show");
-   $("rbBet").textContent=fmt(job.payload.bets.reduce(function(a,b){return a+b},0));$("rbWin").textContent="—";
-   $("lb").textContent="النتيجة قيد التجهيز";$("cd").textContent="…";
+   settlementRetryAt=Date.now()+5000;
+   // Do not expose bet/result status until the round countdown has fully ended.
+   $("lb").textContent="جارٍ اعتماد نتيجة الجولة";
    toast((err.message||"تعذر إكمال العملية الآن")+" — لم يتم حذف رهانك");
    if(job.attempts<4)setTimeout(function(){if(activeSettlement===job){settlementRetryAt=0;send()}},5000);
    else submittedRound=-1;
@@ -269,7 +270,7 @@ function sync(){
  }else if(o<SB){
   phase="spin";if(resultShownRound===r){$("cd").textContent=Math.max(0,Math.ceil(SB-o));return}
   var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));
-  if(bets.some(function(v){return v>0})||activeSettlement){$("resbox").classList.add("show");$("rbBet").textContent=fmt(bets.reduce(function(a,b){return a+b},0)||(activeSettlement?activeSettlement.payload.bets.reduce(function(a,b){return a+b},0):0));$("rbWin").textContent="…"}
+  // Keep the result panel hidden while the spin/countdown is still running.
   key="s"+cur+"_"+sec;
   if(key!==lastKey){lastKey=key;cards.forEach(function(d){d.classList.remove("hl","win");d.classList.add("dim")});cards[cur].classList.add("hl");cards[cur].classList.remove("dim");$("plateM").classList.remove("on");$("plateV").classList.remove("on");$("cd").textContent=sec;$("lb").textContent="تدور وليمة الخضار"}
  }else{
