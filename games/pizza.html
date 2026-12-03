@@ -265,10 +265,16 @@ function sync(){
  }else if(r!==settledRound&&o>=SB){settledRound=r}
  if(betsRound>=0&&r>betsRound&&!bets.some(function(v){return v>0})&&!activeSettlement)betsRound=-1;
  if(o<BET_TIME){
-  phase="bet";if(resultShownRound!==r)resultShownRound=-1;key="b"+Math.ceil(BET_TIME-o);
+  phase="bet";
+  // A previous round's result panel must never remain over the new selection countdown.
+  $("resbox").classList.remove("show");
+  if(resultShownRound!==r)resultShownRound=-1;key="b"+Math.ceil(BET_TIME-o);
   if(key!==lastKey){lastKey=key;clearMarks();$("cd").textContent=Math.ceil(BET_TIME-o);$("lb").textContent="اختيار الطعام والرهان"}
  }else if(o<SB){
-  phase="spin";if(resultShownRound===r){$("cd").textContent=Math.max(0,Math.ceil(SB-o));return}
+  phase="spin";
+  // Hard-hide wager/result overlay throughout the wheel animation, regardless of stale UI state.
+  $("resbox").classList.remove("show");
+  if(resultShownRound===r){$("cd").textContent=Math.max(0,Math.ceil(SB-o));return}
   var p=(o-BET_TIME)/SPIN_TIME,cur=Math.floor((p*p*40+40)%8),sec=Math.max(0,Math.ceil(SB-o));
   // Keep the result panel hidden while the spin/countdown is still running.
   key="s"+cur+"_"+sec;
