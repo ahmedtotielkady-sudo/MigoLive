@@ -62,15 +62,17 @@ router.post("/wheel-animals/spin", async (req, res) => {
       if (user.coins < game.totalBet) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409, currentCoins: user.coins });
 
       const balanceBeforeBet = user.coins;
+      const balanceBeforeBet = user.coins;
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
         from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount: game.totalBet, type: "game_bet",
         description: "رهان عجلة الحيوانات", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
+        const balanceBeforeReward = user.coins;
         user.coins += game.payout;
         await WalletTransaction.create([{
-          to: user._id, amount: game.payout, type: "game_reward",
+          from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeReward, afterBalance: user.coins, amount: game.payout, type: "game_reward",
           description: "مكسب عجلة الحيوانات", idempotencyKey: key + "_win"
         }], { session });
       }
@@ -142,7 +144,7 @@ router.post("/fruit-luck/spin", async (req, res) => {
 
       user.coins -= game.totalBet;
       await WalletTransaction.create([{
-        from: user._id, amount: game.totalBet, type: "game_bet",
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeBet, afterBalance: user.coins, amount: game.totalBet, type: "game_bet",
         description: "رهان وليمة الحظ", idempotencyKey: key + "_bet"
       }], { session });
       if (game.payout > 0) {
@@ -227,9 +229,10 @@ router.post("/big-warrior/fight", async (req, res) => {
         description: "رهان المحارب الكبير", idempotencyKey: key + "_bet"
       }], { session });
       if (outcome.payout > 0) {
+        const balanceBeforeReward = user.coins;
         user.coins += outcome.payout;
         await WalletTransaction.create([{
-          to: user._id, amount: outcome.payout, type: "game_reward",
+          from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id, actorName: user.displayName || user.username || "", targetName: user.displayName || user.username || "", beforeBalance: balanceBeforeReward, afterBalance: user.coins, amount: outcome.payout, type: "game_reward",
           description: "مكسب المحارب الكبير", idempotencyKey: key + "_win"
         }], { session });
       }
