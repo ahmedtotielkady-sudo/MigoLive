@@ -1498,11 +1498,46 @@ async function ownerGamesBind(m){
  }catch(e){host.textContent=e.message||'تعذر تحميل حالة الألعاب من الخادم'}};
  await load();
 }
+
+function ownerFinancialHTML(){
+ if(!U()||U().role!=='owner')return '<div class="card">السجل المالي متاح لمالك التطبيق فقط.</div>';
+ return `<div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">بيانات مباشرة من قاعدة البيانات · سجل غير قابل للتعديل من الواجهة</div></div><span class="badge">المالك</span></div>
+ <div class="row" style="gap:8px;margin-top:10px"><input class="in grow" id="of-uid" inputmode="numeric" placeholder="بحث برقم ID المستخدم" style="margin:0"><button class="btn o s" id="of-search">بحث</button><button class="btn o s" id="of-reset">الكل</button></div>
+ <div id="of-summary" class="mu" style="margin:10px 0">جارٍ تحميل الحركات المالية…</div><div id="of-list"></div><div class="row" style="margin-top:10px"><button class="btn o s grow" id="of-prev">السابق</button><span class="mu" id="of-page">1</span><button class="btn o s grow" id="of-next">التالي</button></div><div class="err" id="of-error" role="alert"></div></div>
+ <div class="card"><b>بيانات كل عملية</b><p class="mu">اسم المنفذ والمستخدم، نوع الحركة، عدد العملات، الرصيد قبل وبعد العملية، ووقت التنفيذ. الحركات القديمة التي لم يكن النظام يسجل لها الرصيد السابق أو اللاحق ستظهر بعلامة —.</p></div>`;
+}
+async function ownerFinancialBind(m){
+ if(!U()||U().role!=='owner')return toast('السجل المالي للمالك فقط');
+ const $f=id=>m.querySelector('#'+id);let page=1,total=0,uid='';
+ const labels={admin_adjustment:'شحن من الإدارة',admin_deduction:'خصم من الإدارة',transfer:'تحويل',gift:'هدية',game_bet:'رهان لعبة',game_reward:'مكسب لعبة',agency_charge:'رسوم وكالة'};
+ const load=async()=>{
+  const list=$f('of-list'),err=$f('of-error');err.textContent='';list.innerHTML='<div class="mu">جارٍ تحميل السجل…</div>';
+  try{
+   const qs=new URLSearchParams({page:String(page),limit:'30'});if(uid)qs.set('uid',uid);
+   const data=await window.migoApi('/wallet/admin/transactions?'+qs.toString());
+   total=Number(data.total)||0;$f('of-summary').textContent='إجمالي العمليات: '+fmt(total);$f('of-page').textContent='صفحة '+page;
+   list.innerHTML=(data.transactions||[]).map(x=>{
+    const actor=x.actor?(x.actor.displayName||x.actor.username||('ID '+(x.actor.uid||''))):'غير مسجل';
+    const target=x.target?(x.target.displayName||x.target.username||('ID '+(x.target.uid||''))):'غير معروف';
+    const before=Number.isSafeInteger(x.beforeBalance)?fmt(x.beforeBalance):'—',after=Number.isSafeInteger(x.afterBalance)?fmt(x.afterBalance):'—';
+    const when=x.createdAt?new Date(x.createdAt).toLocaleString('ar-EG'):'—';
+    const amount=(x.type==='admin_deduction'||x.type==='game_bet'?'−':'+')+fmt(x.amount);
+    return '<div class="card" style="margin:8px 0"><div class="row"><b>'+esc(labels[x.type]||x.type)+'</b><b dir="ltr">'+amount+' 🪙</b></div><div class="mu">المنفذ: '+esc(actor)+' · المستخدم: '+esc(target)+'</div><div class="row mu"><span>قبل: '+before+'</span><span>بعد: '+after+'</span></div><div class="mu">'+esc(x.description||'')+' · '+esc(when)+'</div></div>';
+   }).join('')||'<div class="mu">لا توجد عمليات مطابقة.</div>';
+   $f('of-prev').disabled=page<=1;$f('of-next').disabled=page*30>=total;
+  }catch(e){list.innerHTML='';err.textContent=e.message||'تعذر تحميل السجل المالي'}
+ };
+ $f('of-search').onclick=()=>{uid=$f('of-uid').value.trim();page=1;load()};
+ $f('of-reset').onclick=()=>{$f('of-uid').value='';uid='';page=1;load()};
+ $f('of-prev').onclick=()=>{if(page>1){page--;load()}};
+ $f('of-next').onclick=()=>{if(page*30<total){page++;load()}};
+ await load();
+}
 function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
@@ -1512,6 +1547,7 @@ function rOwner(m){
   if(ot==='tp')body=DB.topups.length?DB.topups.map((t,i)=>`<div class="card"><div class="row"><div class="grow"><b>${esc(DB.users[t.user]?DB.users[t.user].name:t.user)}</b> — ${t.amount} عملة<div class="mu">من: <span dir="ltr">${esc(t.from)}</span> · ${t.t}${t.pack?` · باقة ${fmt(t.pack.price)} ${esc(DB.settings.cur)}`:''}</div></div><span class="badge">${{pending:'جديد',ok:'مقبول',no:'مرفوض'}[t.status]}</span></div><img class="thumb" src="${esc(t.img)}" alt="إيصال">${t.status==='pending'?`<div class="row" style="margin-top:8px"><button class="btn s grow" data-tok="${i}">قبول وشحن</button><button class="btn r s grow" data-tno="${i}">رفض</button></div>`:''}</div>`).join(''):'<p class="mu">لا توجد طلبات شحن</p>';
   if(ot==='set')body=`<div class="card"><b>رقم محفظة الشحن</b><div class="sp"></div><input class="in" id="sw" dir="ltr" inputmode="tel" value="${esc(DB.settings.wallet||'')}" placeholder="رقم المحفظة"><button class="btn g w" id="ssw">حفظ</button></div>
   <div class="card"><b>أيقونات الألعاب</b>${Object.entries(GM).map(([k,g])=>`<div class="row" style="margin-top:8px"><div class="gi">${gicon(k)}</div><b class="grow">${g.n}</b><label class="btn o s" for="gi-${k}">رفع</label><input type="file" accept="image/*" class="hide" id="gi-${k}" data-gi="${k}"></div>`).join('')}</div>`;
+  if(ot==='finance')body=ownerFinancialHTML();
   if(ot==='coins')body=`<div class="card"><b>منح عملات</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم"><input class="in" id="am" type="number" placeholder="العدد (سالب للخصم)"><div class="err" id="er"></div><button class="btn g w" id="go">تنفيذ</button></div>
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
   if(ot==='agents')body=agentsOwnerHTML(agents);
@@ -1559,7 +1595,7 @@ function rOwner(m){
   if(ot==='referrals')localReferralsBind(m);
   if(ot==='vipplans')localVipPlansBind(m);
   if(ot==='localsec')localSecurityBind(m);
-  if(ot==='coins')packsOwnerBind(m);
+  if(ot==='coins')packsOwnerBind(m);\n  if(ot==='finance')ownerFinancialBind(m);
   m.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.lk];a.locked=!a.locked;logIt('مالك',`${a.locked?'قفل':'فتح'} الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.rm];a.role='user';a.locked=false;logIt('مالك',`إزالة الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{banFor=banFor===b.dataset.bn?null:b.dataset.bn;render()});
