@@ -28,7 +28,7 @@ test("admin adjustments, gifts, agency charges and game wagers capture balance s
   assert.match(wallet, /afterBalance: Number\(updated\.coins\)/);
   assert.match(gifts, /beforeBalance: Number\(recipientAfter\.coins\) - gift\.coins/);
   assert.match(agencies, /beforeBalance: Number\(updatedUser\.coins\) - pkg\.coins/);
-  assert.ok((games.match(/beforeBalance: balanceBeforeBet/g) || []).length >= 4);
+  assert.ok((games.match(/beforeBalance: balanceBeforeBet/g) || []).length >= 4);\n  assert.ok((games.match(/beforeBalance: balanceBeforeReward/g) || []).length >= 4);\n  assert.match(games, /استرجاع تلقائي لرهانات وليمة الخضار[\\s\\S]{0,220}beforeBalance: user\\.coins - refund/);\n  assert.match(gifts, /actorName: sender\\.displayName/);\n  assert.match(wallet, /type: "admin_deduction"/);
 });
 
 test("owner finance panel renders server statistics, database status and transaction ledger", () => {
@@ -36,7 +36,7 @@ test("owner finance panel renders server statistics, database status and transac
   assert.match(frontend, /ownerFinancialBind\(m\)/);
   assert.match(frontend, /\/wallet\/admin\/transactions/);
   assert.match(frontend, /\/wallet\/admin\/overview/);
-  assert.match(frontend, /of-server/);
+  assert.match(frontend, /of-server/);\n  assert.match(frontend, /owner-open-rooms/);\n  assert.match(frontend, /owner-active-rounds/);\n  assert.match(frontend, /owner-db-status/);
   assert.match(frontend, /قبل: /);
   assert.match(frontend, /بعد: /);
 });
