@@ -9,6 +9,7 @@ on:
       - feature/owner-control-unified-rooms-realtime
       - fix/global-owner-search-recharge-sync
       - fix/owner-dashboard-global-user-totals
+      - feature/owner-financial-ledger
   pull_request:
     paths:
       - "backend/**"
@@ -40,6 +41,11 @@ jobs:
           node --check backend/server.js
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
+          node --check backend/routes/games.js
+          node --check backend/routes/gifts.js
+          node --check backend/routes/wallet.js
+          node --check backend/models/WalletTransaction.js
+          node --check backend/test/owner-financial-ledger.test.js
           node --check backend/routes/announcements.js
           node --check backend/models/Announcement.js
       - name: Run backend tests
