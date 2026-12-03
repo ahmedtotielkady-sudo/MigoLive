@@ -289,7 +289,7 @@ $("closeM").addEventListener("click",function(){$("modal").classList.remove("sho
 $("modal").addEventListener("click",function(e){if(e.target===$("modal"))$("modal").classList.remove("show")});
 build();render();layout();
 request("state",{}).then(function(s){coins=Number(s.coins);if(Number.isFinite(Number(s.serverTime)))serverOffset=Number(s.serverTime)-Date.now();render();var c=roundClock();settledRound=c.o>=BET_TIME+SPIN_TIME?c.r:c.r-1;sync()}).catch(function(e){toast(e.message||"تعذر إكمال العملية الآن")});
-setInterval(sync,50);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
+setInterval(sync,100);window.addEventListener("resize",layout);document.addEventListener("visibilitychange",sync);
 })();
 </script>
 </body>
