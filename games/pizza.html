@@ -106,6 +106,7 @@ var FOODS=[
 var CHIPS=[10,50,100,1000,10000],BET_TIME=20,SPIN_TIME=5,WAIT_TIME=4,CYCLE=BET_TIME+SPIN_TIME+WAIT_TIME;
 var coins=0,today=0,serverOffset=0,chip=10,bets=[0,0,0,0,0,0,0,0],phase="bet",cards=[],lastKey="",lastWin=0,lastStaked=0;
 var pending={},requestCounter=0,submittedRound=-1,settledRound=-1,resultShownRound=-1,history=[],activeSettlement=null,settlementRetryAt=0,betRequestBusy=false,betsRound=-1;
+var pendingOutcome=null;
 var $=function(id){return document.getElementById(id)},stage=$("stage");
 function fmt(n){return Math.max(0,Number(n)||0).toLocaleString("en-US")}
 function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove("show")},2400)}
@@ -179,7 +180,19 @@ function clearMarks(){
 }
 function roundClock(){var ms=Date.now()+serverOffset,r=Math.floor(ms/(CYCLE*1000));return {r:r,o:(ms-r*CYCLE*1000)/1000}}
 function showOutcome(out,result,round){
- resultShownRound=Number.isSafeInteger(Number(round))?Number(round):roundClock().r;lastKey="done"+resultShownRound;
+ // لا نعرض رسالة المكسب بمجرد وصول رد الخادم؛ ننتظر انتهاء عداد الجولة ومرحلة دورانها.
+ pendingOutcome={out:out,result:result,round:round};
+ revealPendingOutcome();
+}
+function revealPendingOutcome(){
+ if(!pendingOutcome)return;
+ var clock=roundClock();
+ if(clock.o < BET_TIME+SPIN_TIME)return;
+ var queued=pendingOutcome;pendingOutcome=null;
+ renderOutcome(queued.out,queued.result,queued.round);
+}
+function renderOutcome(out,result,round){
+ resultShownRound=roundClock().r;lastKey="done"+round;
  var winners=Array.isArray(out.winners)?out.winners:(out.type==="group"?FOODS.map(function(f,i){return f.g===(out.g||out.group)?i:-1}).filter(function(i){return i>=0}):[Number(out.index)]);
  winners.forEach(function(i){if(cards[i]){cards[i].classList.remove("dim");cards[i].classList.add("win")}});
  if(out.type==="group")$( (out.g||out.group)==="v"?"plateV":"plateM").classList.add("on");
@@ -237,6 +250,7 @@ async function settleRound(round){
 }
 function sync(){
  var c=roundClock(),r=c.r,o=c.o,SB=BET_TIME+SPIN_TIME,key;
+ revealPendingOutcome();
  if(betRequestBusy)return;
  if(activeSettlement){if(Date.now()>=settlementRetryAt&&submittedRound===-1)settleRound(activeSettlement.round)}
  else if(betsRound>=0&&bets.some(function(v){return v>0})&&(r>betsRound||(r===betsRound&&o>=SB))){
