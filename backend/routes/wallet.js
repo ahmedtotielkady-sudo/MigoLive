@@ -178,11 +178,11 @@ router.post("/admin/credit", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
-      const admin = await User.findById(req.auth.sub).session(session).select("role status");
+      const admin = await User.findById(req.auth.sub).session(session).select("role status username displayName");
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) {
         throw Object.assign(new Error("صلاحية الشحن للإدارة فقط"), { status: 403 });
       }
-      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins");
+      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
@@ -209,7 +209,7 @@ router.post("/admin/credit", async (req, res) => {
       );
       const [tx] = await WalletTransaction.create([{
         from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
-        type: "admin_adjustment",
+        type: "admin_deduction",
         description,
         idempotencyKey: key,
         requestHash
@@ -266,19 +266,19 @@ router.post("/admin/debit", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
-      const admin = await User.findById(req.auth.sub).session(session).select("role status");
+      const admin = await User.findById(req.auth.sub).session(session).select("role status username displayName");
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) {
         throw Object.assign(new Error("صلاحية الخصم للإدارة فقط"), { status: 403 });
       }
       const target = await User.findOne({ uid: targetUid, status: "active" })
-        .session(session).select("_id uid coins");
+        .session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
-        if (String(existing.from || "") !== String(target._id) ||
-            String(existing.to || "") !== String(admin._id) ||
-            existing.amount !== amount || existing.type !== "admin_adjustment" ||
+        if (String(existing.from || "") !== String(admin._id) ||
+            String(existing.to || "") !== String(target._id) ||
+            existing.amount !== amount || existing.type !== "admin_deduction" ||
             existing.description !== description || (existing.requestHash && existing.requestHash !== requestHash)) {
           throw Object.assign(new Error("معرّف العملية مستخدم لخصم مختلف"), { status: 409 });
         }
