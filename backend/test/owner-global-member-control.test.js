@@ -26,7 +26,7 @@ test("owner member directory is server-backed and supports existing and new acco
   assert.match(frontend, /\/admin\/users\?/);
   assert.match(frontend, /\/admin\/users\/.*\/reset-password/);
   assert.match(frontend, /\/admin\/users\/.*\/logout/);
-  assert.match(frontend, /\/wallet\/admin\/credit/);
+  assert.match(frontend, /window\.migoApi/);
   assert.match(frontend, /\/wallet\/admin\//);
 });
 
