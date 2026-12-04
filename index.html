@@ -1455,6 +1455,7 @@ function roomRealtimeBind(r){
  const active=room&&normRoom(room);if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
  const settings=payload.settings||{},users=Object.keys(DB.users||{}),mapUids=values=>users.filter(k=>(values||[]).includes(Number(DB.users[k]&&DB.users[k].uid)));
  active.hosts=mapUids(settings.hostUids);active.admins=mapUids(settings.adminUids);active.kicked=mapUids(settings.kickedUids);
+ if(Array.isArray(payload.memberUids))active.members=mapUids(payload.memberUids);
  save();if(rs)rsRender(true);render();
 });
 socket.on('room:kicked',payload=>{
