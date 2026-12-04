@@ -56,6 +56,16 @@ test("removed games are absent from app, room launcher, and server controls", ()
 });
 
 
+test("pizza RPC is handled by exactly one parent bridge to prevent duplicate wager submissions", () => {
+  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
+  const index = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
+  const guard = bridge.indexOf("if (String(request.gameId || '') === 'pizza') return;");
+  const dispatch = bridge.indexOf("const endpoint = GAME_ACTIONS", guard);
+  assert.ok(guard >= 0 && dispatch > guard);
+  assert.ok(index.includes("gameId!=='pizza'"));
+  assert.ok(index.includes("'/games/pizza/'+action"));
+});
+
 test("pizza wagers debit the canonical wallet immediately and settle from ledger-backed bets", () => {
   const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
   const html = fs.readFileSync(path.resolve(root, "..", "games", "pizza.html"), "utf8");
