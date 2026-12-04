@@ -853,13 +853,37 @@
         socket=window.io(API.replace(/\/api$/,''),{transports:['websocket','polling'],auth:{token:token()},reconnection:true,reconnectionDelay:1000,reconnectionDelayMax:10000,timeout:15000});
         window.migoLiveSocket=socket;
         const resync=()=>{if(typeof refreshWalletSafely==='function')refreshWalletSafely();refreshSharedSettings().catch(()=>{});window.dispatchEvent(new Event('migo:live-sync'));};
-        socket.on('connect',resync);
+        socket.on('connect',()=>{resync();if(activeRoomCode!==null)roomRequest('room:join',{roomCode:activeRoomCode}).then(result=>{if(!result.ok)window.dispatchEvent(new CustomEvent('migo:room-rejoin-failed',{detail:result}));});});
         socket.on('wallet:updated',payload=>{
           if(payload&&Number.isFinite(Number(payload.coins))){
             try{const uid=Number(payload.uid),key=Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===uid);if(key){DB.users[key].coins=Number(payload.coins);if(typeof save==='function')save();}}catch(_){}
             if(typeof refreshWalletSafely==='function')refreshWalletSafely();
             window.dispatchEvent(new CustomEvent('migo:wallet-updated',{detail:payload}));
           }
+        });
+        // Room realtime bridge: keep the server authoritative and expose
+        // typed browser events for the room UI without duplicating local state.
+        const roomEvents=['room:roster','room:peer-joined','room:peer-left','room:chat:message','seats:state','mic:state','hand:state','room:host-account'];
+        roomEvents.forEach(eventName=>socket.on(eventName,payload=>{
+          window.dispatchEvent(new CustomEvent('migo:'+eventName.replace(/:/g,'-'),{detail:payload||{}}));
+        }));
+        let activeRoomCode=null;
+        const roomRequest=(eventName,payload={})=>new Promise(resolve=>{
+          if(!socket||!socket.connected)return resolve({ok:false,error:'NOT_CONNECTED'});
+          socket.emit(eventName,payload,result=>resolve(result||{ok:false,error:'NO_ACK'}));
+        });
+        window.MigoRealtime=Object.freeze({
+          join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok)activeRoomCode=code;return result;},
+          leave:async()=>{const result=await roomRequest('room:leave');if(result.ok)activeRoomCode=null;return result;},
+          sendChat:text=>roomRequest('room:chat:send',{text:String(text||'')}),
+          takeSeat:seat=>roomRequest('seat:take',{seat:Number(seat)}),
+          leaveSeat:()=>roomRequest('seat:leave'),
+          assignSeat:(uid,seat)=>roomRequest('seat:assign',{uid:Number(uid),seat:Number(seat)}),
+          removeSeat:uid=>roomRequest('seat:remove',{uid:Number(uid)}),
+          setMic:(enabled,transport)=>roomRequest('mic:state',{enabled:enabled===true,transport:transport||'livekit'}),
+          raiseHand:raised=>roomRequest('hand:raise',{raised:raised===true}),
+          get connected(){return !!(socket&&socket.connected);},
+          get roomCode(){return activeRoomCode;}
         });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
         socket.on('owner:announcement',payload=>{const msg=String(payload&&payload.message||'').trim();if(msg&&typeof toast==='function')toast(msg);window.dispatchEvent(new CustomEvent('migo:announcement',{detail:payload||{}}));});
