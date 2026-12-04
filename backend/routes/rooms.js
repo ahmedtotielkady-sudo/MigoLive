@@ -207,6 +207,11 @@ router.post("/:roomCode/join", async (req, res, next) => {
   try {
     const roomCode = Number(req.params.roomCode);
     if (!Number.isSafeInteger(roomCode)) return res.status(400).json({ ok: false, message: "رقم الغرفة غير صحيح" });
+    const targetUser = await User.findById(req.auth.sub).select("uid").lean();
+    const roomForAccess = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("settings").lean();
+    if (!roomForAccess) return res.status(404).json({ ok: false, message: "الغرفة غير موجودة" });
+    const kickedUids = Array.isArray(roomForAccess.settings?.kickedUids) ? roomForAccess.settings.kickedUids : [];
+    if (targetUser && kickedUids.includes(Number(targetUser.uid))) return res.status(403).json({ ok: false, message: "تم منعك من دخول هذه الغرفة" });
     const room = await Room.findOneAndUpdate(
       { roomCode, status: "open", systemVersion: 2, members: { $ne: req.auth.sub },
         $expr: { $lt: [{ $size: { $ifNull: ["$members", []] } }, "$capacity"] } },
