@@ -1079,7 +1079,7 @@ function staffOwnerBind(m){
       const roles=await Promise.all(['gm','mod','agm','sup'].map(role=>window.migoApi('/admin/users?role='+role+'&status=all&limit=100')));
       const staff=roles.flatMap((result,i)=>(result.users||[]).map(user=>({...user,staffRole:['gm','mod','agm','sup'][i]})));
       const unique=[...new Map(staff.map(user=>[String(user.uid),user])).values()];
-      list.innerHTML=unique.length?unique.map(user=>`<div class="card row"><div class="grow"><b>${esc(user.displayName||user.username||'مستخدم')}</b><div class="mu">ID: ${esc(user.uid)} · ${esc(labels[user.role]||user.role)}</div></div><button class="btn r s" data-sfr="${esc(user.uid)}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد طاقم إدارة معيّن على الخادم بعد</p>';
+      list.innerHTML=unique.length?unique.map(user=>`<div class="card row"><div class="grow"><b>${esc(user.displayName||user.username||'مستخدم')}</b><div class="mu">ID: ${esc(user.uid)} · ${esc(labels[user.role]||user.role)}</div></div><button class="btn r s" data-sfr="${esc(user.uid)}" data-role="${esc(user.role)}" data-name="${esc(user.displayName||user.username||user.uid)}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد طاقم إدارة معيّن على الخادم بعد</p>';
       list.querySelectorAll('[data-sfr]').forEach(button=>button.onclick=()=>changeRole({uid:Number(button.dataset.sfr),displayName:button.dataset.name,role:button.dataset.role},'user'));
     }catch(e){list.textContent=e&&e.message?e.message:'تعذر تحميل طاقم الإدارة من الخادم';}
   };
