@@ -27,6 +27,7 @@
       try { liveRoom.disconnect(); } catch (_) {}
     }
     liveRoom = null; liveRoomId = null; joining = false;
+    if(window.__migoRoomHeartbeat){clearInterval(window.__migoRoomHeartbeat);window.__migoRoomHeartbeat=null;}
     audioNodes.forEach(node => { try { node.remove(); } catch (_) {} });
     audioNodes.clear();
     if (control) { control.remove(); control = null; }
@@ -87,6 +88,8 @@
       liveRoom.on(client.RoomEvent.Disconnected,()=>{micOn=false;status("انقطع الصوت — أعد دخول الغرفة");});
       await liveRoom.connect(data.serverUrl,data.token,{autoSubscribe:true});
       liveRoomId=id;
+      const beat=()=>{ if(liveRoomId===id && socket() && socket().connected) socket().emit("room:heartbeat",{},()=>{}); };
+      beat(); window.__migoRoomHeartbeat=setInterval(beat,20000);
       status("🎙️ تشغيل الميكروفون");
     } catch(error) {
       cleanup();
