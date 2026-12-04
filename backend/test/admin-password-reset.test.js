@@ -45,3 +45,11 @@ test("password reset is rate limited and enforces bcrypt UTF-8 byte ceiling", ()
   assert.match(route, /limit:\s*5/);
   assert.match(route, /Buffer\.byteLength\(password, "utf8"\) > 72/);
 });
+
+test("all owner account actions resolve canonical and legacy numeric IDs", () => {
+  assert.match(route, /async function findManagedUserByUid\(uid\)/);
+  assert.match(route, /\$or: \[\{ uid \}, \{ legacyUid: String\(uid\) \}\]/);
+  assert.equal((route.match(/findManagedUserByUid\(uid\)/g) || []).length, 5);
+  assert.match(route, /function canonicalUid\(user\)/);
+  assert.match(route, /uid: canonicalUid\(target\)/);
+});
