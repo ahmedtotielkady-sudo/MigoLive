@@ -548,6 +548,48 @@ body.inroom #room-float-panel #ch{
   overflow-y:auto!important;visibility:visible!important;opacity:1!important;
 }
 </style>
+
+<style id="migo-room-chat-final-visible-slot">
+/* Single last-in-cascade layout: reserve a real viewport slot above the composer. */
+body.inroom #room-float-panel .mygo-room-top{height:48px!important;min-height:48px!important}
+body.inroom #room-float-panel .mygo-room-stage{height:96px!important;min-height:96px!important;margin:2px 0 4px!important;overflow:hidden!important}
+body.inroom #room-float-panel .mygo-room-host{height:96px!important;min-height:96px!important;display:flex!important;align-items:center!important;justify-content:center!important}
+body.inroom #room-float-panel .host-mic-seat{width:54px!important;height:54px!important;min-width:54px!important;min-height:54px!important}
+body.inroom #room-float-panel .rbg{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+body.inroom #room-float-panel .seats,
+body.inroom #room-float-panel .seats.many{
+ display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+ grid-auto-rows:minmax(54px,auto)!important;align-content:start!important;
+ gap:5px 3px!important;width:100%!important;max-height:27dvh!important;
+ min-height:0!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;
+ padding:4px 2px!important;margin:3px 0!important;box-sizing:border-box!important
+}
+body.inroom #room-float-panel .seats .seat{min-width:0!important;height:auto!important;min-height:52px!important;max-height:60px!important;gap:2px!important;font-size:9px!important}
+body.inroom #room-float-panel .seats .seat .av{width:clamp(30px,8vw,39px)!important;height:clamp(30px,8vw,39px)!important;flex:0 0 auto!important}
+/* The chat is fixed to the viewport, so it cannot be pushed below the fold by the seat grid. */
+body.inroom #room-float-panel #ch{
+ position:fixed!important;left:12px!important;right:12px!important;bottom:calc(86px + env(safe-area-inset-bottom,0px))!important;
+ top:auto!important;z-index:950!important;display:flex!important;flex-direction:column!important;
+ width:auto!important;height:clamp(118px,18dvh,154px)!important;min-height:118px!important;max-height:154px!important;
+ flex:none!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;
+ margin:0!important;padding:10px!important;box-sizing:border-box!important;
+ border:1.5px solid rgba(255,204,92,.9)!important;border-radius:18px!important;
+ background:linear-gradient(145deg,rgba(53,24,91,.98),rgba(24,12,47,.98))!important;
+ box-shadow:0 0 16px rgba(255,204,92,.18),inset 0 0 18px rgba(168,85,247,.18)!important;
+ visibility:visible!important;opacity:1!important;pointer-events:auto!important;direction:rtl!important
+}
+body.inroom #room-float-panel #ch .msg{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:7px!important;width:100%!important;margin:0 0 7px!important}
+body.inroom #room-float-panel #ch .msg .av.s2{width:32px!important;height:32px!important;flex:0 0 32px!important;border:2px solid #f4ce69!important}
+body.inroom #room-float-panel #ch .bb{max-width:calc(100% - 40px)!important;min-width:0!important;padding:5px 9px!important;border:1px solid rgba(197,103,255,.65)!important;border-radius:12px!important;background:linear-gradient(135deg,rgba(103,48,153,.92),rgba(48,23,83,.96))!important;overflow-wrap:anywhere!important}
+body.inroom #room-float-panel #ch .bb b{display:block!important;color:#ffe08a!important;font-size:12px!important}
+body.inroom #room-float-panel #ch .bb>div{color:#fff!important;font-size:13px!important;line-height:1.4!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}
+body.inroom #room-float-panel .room-compose{position:fixed!important;left:0!important;right:0!important;bottom:0!important;z-index:999!important}
+@media(max-height:650px){
+ body.inroom #room-float-panel .mygo-room-stage,body.inroom #room-float-panel .mygo-room-host{height:78px!important;min-height:78px!important}
+ body.inroom #room-float-panel .seats,body.inroom #room-float-panel .seats.many{max-height:22dvh!important}
+ body.inroom #room-float-panel #ch{height:112px!important;min-height:112px!important;bottom:calc(80px + env(safe-area-inset-bottom,0px))!important}
+}
+</style>
 </head>
 <body class="auth-screen">
 
