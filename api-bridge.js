@@ -869,6 +869,25 @@
         socket.on('agency:members-updated',payload=>window.dispatchEvent(new CustomEvent('migo:agency-updated',{detail:payload||{}})));
         socket.on('owner:agency-members-updated',payload=>window.dispatchEvent(new CustomEvent('migo:agency-updated',{detail:payload||{}})));
         socket.on('gift:received',payload=>{window.dispatchEvent(new CustomEvent('migo:gift-received',{detail:payload||{}}));if(typeof toast==='function')toast('وصلتك هدية جديدة 🎁');});
+        socket.on('message:received',payload=>{
+          window.dispatchEvent(new CustomEvent('migo:message-received',{detail:payload||{}}));
+          if(typeof dmTo!=='undefined'&&dmTo&&DB.users[dmTo]&&Number(DB.users[dmTo].uid)===Number(payload&&payload.from)){
+            api('/messages/'+encodeURIComponent(payload.from)).then(data=>{
+              DB.msgs=DB.msgs.filter(x=>x.serverConversation!==String(payload.from));
+              (data.messages||[]).forEach(item=>{
+                const fromUid=Number(item.from&&item.from.uid),toUid=Number(item.to&&item.to.uid);
+                [item.from,item.to].forEach(person=>{
+                  if(!person||!person.uid)return;
+                  const key='server-'+person.uid;
+                  DB.users[key]=Object.assign(DB.users[key]||{},{uid:person.uid,name:person.displayName||('عضو '+person.uid),serverBacked:true});
+                });
+                DB.msgs.push({from:'server-'+fromUid,to:'server-'+toUid,m:item.text||'',t:item.createdAt||'',serverConversation:String(payload.from),serverBacked:true});
+              });
+              if(typeof render==='function')render();
+            }).catch(()=>{});
+          }
+          if(typeof toast==='function'&&(!dmTo||!DB.users[dmTo]||Number(DB.users[dmTo].uid)!==Number(payload&&payload.from)))toast('وصلتك رسالة جديدة');
+        });
 
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
         socket.on('auth:session-replaced',payload=>{alert(String(payload&&payload.message||'تم إنهاء جلسة الحساب'));if(typeof logout==='function')logout();});
