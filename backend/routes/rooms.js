@@ -165,7 +165,8 @@ router.patch("/:roomCode/roster", async (req, res, next) => {
     room.settings = settings;
     await room.save();
     const io = req.app.get("io");
-    const payload = { roomCode, settings, members: room.members.map(String), kicked: settings.kickedUids };
+    const memberDocs = await User.find({ _id: { $in: room.members } }).select("uid").lean();
+    const payload = { roomCode, settings, memberUids: memberDocs.map(member => Number(member.uid)).filter(Number.isSafeInteger), kicked: settings.kickedUids };
     if (io) {
       io.to("room:" + roomCode).emit("room:roster-updated", payload);
       if (action === "kick") {
