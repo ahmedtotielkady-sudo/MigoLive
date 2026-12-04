@@ -123,24 +123,11 @@ async function start() {
   const Announcement = require("./models/Announcement");
   const GameRound = require("./models/GameRound");
   const GameState = require("./models/GameState");
-  // Archive legacy room codes before creating UID-based personal rooms.
-  // Keep the original code for audit/history while freeing positive UIDs.
-  const legacyRooms = await Room.find({ systemVersion: { $ne: 2 } })
-    .select("_id roomCode").sort({ _id: 1 }).lean();
-  const lowestArchivedCode = await Room.findOne({ roomCode: { $lt: 0 } })
-    .select("roomCode").sort({ roomCode: 1 }).lean();
-  let archivedCode = lowestArchivedCode ? Number(lowestArchivedCode.roomCode) - 1 : -1;
-  for (const legacyRoom of legacyRooms) {
-    await Room.updateOne(
-      { _id: legacyRoom._id, systemVersion: { $ne: 2 } },
-      { $set: {
-        legacyRoomCode: legacyRoom.roomCode,
-        roomCode: archivedCode--,
-        status: "closed",
-        systemVersion: 1
-      } }
-    );
-  }
+  // Archive each legacy room once. Previously archived rows keep their
+  // original legacyRoomCode and are skipped on every subsequent startup.
+  const { archiveLegacyRooms } = require("./utils/archive-legacy-rooms");
+  const archiveResult = await archiveLegacyRooms(Room);
+  console.log(`Legacy rooms archived: ${archiveResult.archived}`);
   await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
