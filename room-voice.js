@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const API = window.migoApi;
-  let liveRoom = null, liveRoomId = null, joining = false, micOn = false, control = null;
+  let liveRoom = null, liveRoomId = null, joining = false, micOn = false, control = null, isRoomOwner = false;
   const audioNodes = new Map();
   const socket = () => window.migoLiveSocket;
   const roomId = () => {
@@ -26,7 +26,7 @@
       try { liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
       try { liveRoom.disconnect(); } catch (_) {}
     }
-    liveRoom = null; liveRoomId = null; joining = false;
+    liveRoom = null; liveRoomId = null; joining = false; isRoomOwner=false; window.__migoRoomSeats=[];
     if(window.__migoRoomHeartbeat){clearInterval(window.__migoRoomHeartbeat);window.__migoRoomHeartbeat=null;}
     audioNodes.forEach(node => { try { node.remove(); } catch (_) {} });
     audioNodes.clear();
@@ -46,7 +46,7 @@
     const next = !micOn;
     if (next) {
       status("جارٍ تشغيل الميكروفون…");
-      socket().emit("mic:state", { enabled: true, transport: "livekit" }, async result => {
+      const enable = () => socket().emit("mic:state", { enabled: true, transport: "livekit" }, async result => {
         if (!result || !result.ok) { micOn=false; return status("تعذر فتح الميكروفون"); }
         try {
           await liveRoom.localParticipant.setMicrophoneEnabled(true);
@@ -55,6 +55,15 @@
           socket().emit("mic:state", { enabled: false, transport: "livekit" }, () => {});
           micOn=false; status("اسمح باستخدام الميكروفون");
         }
+      });
+      if (isRoomOwner) return enable();
+      const seats = (window.__migoRoomSeats || []).map(x=>Number(x.seat));
+      const freeSeat = Array.from({length:24},(_,i)=>i+1).find(n=>!seats.includes(n));
+      if (!freeSeat) return status("الميكروفونات ممتلئة");
+      socket().emit("seat:take",{seat:freeSeat},seatResult=>{
+        if(!seatResult || !seatResult.ok) return status("تعذر حجز الميكروفون");
+        window.__migoRoomSeats=seatResult.seats||window.__migoRoomSeats;
+        enable();
       });
     } else {
       try { await liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
@@ -79,6 +88,7 @@
       if (!io || !io.connected) throw new Error("انتظر اتصال الغرفة ثم حاول مجددًا");
       const joined=await new Promise(resolve=>io.emit("room:join",{roomCode:id},resolve));
       if (!joined || !joined.ok) throw new Error("تعذر دخول قناة الغرفة");
+      isRoomOwner=joined.isOwner===true; window.__migoRoomSeats=joined.seats||[];
       const data=await API("/rooms/"+encodeURIComponent(id)+"/token",{method:"POST"});
       if (!data || !data.token || !data.serverUrl) throw new Error("خدمة الصوت غير مهيأة");
       const client=window.LivekitClient;
