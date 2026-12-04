@@ -17,6 +17,7 @@ function view(room, userId) {
     membersCount: Array.isArray(room.members) ? room.members.length : 0,
     capacity: room.capacity || 25,
     micCapacity: room.micCapacity || 24,
+    settings: room.settings || {},
     isPrivate: false,
     isMember: (room.members || []).some(id => String(id._id || id) === String(userId)),
     status: room.status,
@@ -72,6 +73,49 @@ router.post("/", async (req, res, next) => {
       { new: true, upsert: true, setDefaultsOnInsert: true }
     ).populate("owner", "uid displayName");
     return res.status(200).json({ ok: true, room: view(room, req.auth.sub) });
+  } catch (error) { return next(error); }
+});
+
+// Persist owner-controlled room appearance and access settings for every member.
+router.patch("/:roomCode/settings", async (req, res, next) => {
+  try {
+    const roomCode = Number(req.params.roomCode);
+    if (!Number.isSafeInteger(roomCode)) return res.status(400).json({ ok: false, message: "رقم الغرفة غير صحيح" });
+    const room = await Room.findOne({ roomCode, systemVersion: 2, status: "open" });
+    if (!room) return res.status(404).json({ ok: false, message: "الغرفة غير موجودة" });
+    if (String(room.owner) !== String(req.auth.sub)) return res.status(403).json({ ok: false, message: "مالك الغرفة فقط يمكنه تعديل هذه الإعدادات" });
+    const body = req.body || {}, settings = Object.assign({}, room.settings || {});
+    if (Object.prototype.hasOwnProperty.call(body, "name")) {
+      const name = String(body.name || "").trim();
+      if (name.length < 2 || name.length > 50) return res.status(400).json({ ok: false, message: "اسم الغرفة يجب أن يكون من 2 إلى 50 حرفاً" });
+      room.name = name;
+    }
+    for (const key of ["mgr", "lucky", "free"]) if (Object.prototype.hasOwnProperty.call(body, key)) {
+      if (typeof body[key] !== "boolean") return res.status(400).json({ ok: false, message: "قيمة إعداد غير صحيحة" });
+      settings[key] = body[key];
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "vipMin")) {
+      const level = Number(body.vipMin);
+      if (!Number.isInteger(level) || level < 0 || level > 13) return res.status(400).json({ ok: false, message: "مستوى VIP غير صحيح" });
+      settings.vipMin = level;
+    }
+    for (const key of ["background", "image"]) if (Object.prototype.hasOwnProperty.call(body, key)) {
+      const value = String(body[key] || "");
+      if (value.length > 1500000 || (value && !/^(#[0-9a-f]{3,8}|data:image\\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+)$/i.test(value))) return res.status(400).json({ ok: false, message: "صورة الغرفة غير صالحة أو كبيرة جداً" });
+      settings[key] = value;
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "passwordHash")) {
+      const value = String(body.passwordHash || "");
+      if (value.length > 300) return res.status(400).json({ ok: false, message: "كلمة المرور غير صالحة" });
+      room.passwordHash = value;
+      room.isPrivate = Boolean(value);
+    }
+    room.settings = settings;
+    await room.save();
+    const payload = { roomCode, name: room.name, isPrivate: room.isPrivate, settings, updatedAt: room.updatedAt };
+    const io = req.app.get("io");
+    if (io) io.to("room:" + roomCode).emit("room:settings-updated", payload);
+    return res.json({ ok: true, ...payload });
   } catch (error) { return next(error); }
 });
 
