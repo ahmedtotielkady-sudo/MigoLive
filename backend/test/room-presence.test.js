@@ -90,7 +90,7 @@ test("leaving room clears stale host privileges and broadcasts the new host stat
   const client = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
   assert.match(route, /const wasHost = String\(room\.hostUser \|\| ""\) === req\.auth\.sub/);
   assert.match(route, /if \(wasHost\) room\.hostUser = null/);
-  assert.match(route, /String\(room\.hostUser \|\| ""\) === String\(nextOwnerId\)/);
+  assert.match(route, /صاحب الغرفة لا يغادر غرفته/);
   assert.match(route, /emit\("room:host-account", \{[\s\S]*?uid: room\.hostUser[\s\S]*?: null/);
   assert.match(client, /room\.host = data\.uid \? localKeyForUid\(data\.uid, "مضيف الغرفة"\) : null/);
 });
