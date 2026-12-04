@@ -4,9 +4,7 @@ const User = require("../models/User");
 
 const ROUTE_GAME = [
   [/^\/(?:wheel-animals)\//, "wheel-animals"],
-  [/^\/(?:cleopatra-gold)\//, "cleopatra-gold"],
   [/^\/(?:fruit-luck)\//, "fruit-luck"],
-  [/^\/(?:rocket-crash)\//, "rocket-crash"],
   [/^\/(?:big-warrior)\//, "big-warrior"],
   [/^\/(?:pizza)\//, "pizza"]
 ];
@@ -21,7 +19,10 @@ module.exports = async function requireGameEnabled(req, res, next) {
     }
     if (user.role === "owner") return next();
     const policy = await AppGamePolicy.findById("global").lean();
-    const game = policy && policy.games && policy.games[match[1]];
+    const storedGames = policy && policy.games;
+    const game = storedGames instanceof Map
+      ? storedGames.get(match[1])
+      : storedGames && storedGames[match[1]];
     if (game && game.enabled === false) {
       return res.status(423).json({
         ok: false, code: "GAME_DISABLED", gameId: match[1],
