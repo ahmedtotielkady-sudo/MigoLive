@@ -1869,7 +1869,7 @@ function agencyOwnerBind(m){
       const user=(data.users||[]).find(item=>Number(item.uid)===Number(uid));
       if(!user){if(error)error.textContent='لم نعثر على هذا الـ ID في قاعدة بيانات الخادم. راجع الرقم أو تأكد أن الحساب موجود ضمن حسابات الخادم.';return null;}
       if(user.status==='banned'){if(error)error.textContent='هذا الحساب موقوف ولا يمكن تعيينه مدير وكالة';return null;}
-      verifiedManager={uid:Number(user.uid),name:user.displayName||user.username||String(user.uid),username:user.username};
+      verifiedManager={userId:String(user.userId||''),uid:Number(user.uid),name:user.displayName||user.username||String(user.uid),username:user.username};
       if(preview)preview.textContent='✓ الحساب موجود على الخادم: '+verifiedManager.name+' · ID '+verifiedManager.uid;
       if(error)error.textContent='';return verifiedManager;
     }catch(error){if($id('er'))$id('er').textContent=error.message||'تعذر التحقق من الحساب على الخادم';return null;}
@@ -1891,7 +1891,7 @@ function agencyOwnerBind(m){
     const manager=verifiedManager||await lookupManager();if(!manager)return;
     if(!confirm('تأكيد إنشاء '+(type==='host'?'وكالة مضيفين':'وكالة شحن')+' باسم '+name+' وربطها بالحساب '+manager.name+' · ID '+manager.uid+'؟'))return;
     const button=$id('go');button.disabled=true;button.textContent='جارٍ الإنشاء على الخادم…';
-    try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type,name,managerUid:manager.uid})});
+    try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type,name,managerUid:manager.uid,managerUserId:manager.userId})});
       $id('er').textContent='';toast('تم إنشاء الوكالة وربطها بحساب '+manager.name+' · الكود '+(result.agency&&result.agency.agencyCode||''));
       $id('an').value='';$id('tu').value='';verifiedManager=null;if($id('agency-user-preview'))$id('agency-user-preview').textContent='';
       await renderServerAgencies();
