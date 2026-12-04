@@ -996,7 +996,10 @@ router.post("/:agencyId/charge", async (req, res) => {
     const io = req.app.get("io");
     if (io && result) {
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).select("_id uid legacyUid").lean();
-      if (target) io.to("user:" + String(target._id)).emit("wallet:updated", { uid, coins: result.coins });
+      if (target) {
+        io.to("user:" + String(target._id)).emit("wallet:updated", { uid, coins: result.coins });
+        emitAgencyUpdate(req, { action: "user-charged", agencyId: req.params.agencyId, uid, coins: result.coins, agencyBalanceCoins: result.agencyBalanceCoins }, [target._id, req.auth.sub]);
+      }
       emitAgencyChange(req, result.repeated ? "charge-replayed" : "charged", { id: req.params.agencyId }, { uid, coins: result.coins, agencyBalanceCoins: result.agencyBalanceCoins });
       io.emit("agency:ledger-updated", { agencyId: req.params.agencyId, transactionId: result.transactionId });
     }
