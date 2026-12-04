@@ -582,7 +582,6 @@ router.post("/:agencyId/request", async (req, res) => {
       const agency = await Agency.findById(req.params.agencyId).session(session);
       if (!agency || agency.status !== "active") throw httpError(404, "الوكالة غير متاحة");
       if (String(agency.managerUserId) === String(actor._id)) throw httpError(409, "أنت مدير هذه الوكالة بالفعل");
-      targetUserId = String(target._id); agencySnapshot = { id: String(agency._id), name: agency.name, agencyCode: agency.agencyCode, type: agency.type };
       const memberType = agency.type === "host" ? "host" : "distributor";
       const current = await AgencyMembership.findOne({
         userId: actor._id, memberType: "host", status: "active"
