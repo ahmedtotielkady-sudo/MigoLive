@@ -22,6 +22,7 @@ on:
       - fix/owner-dashboard-global-user-totals
       - feature/owner-live-monitoring-dashboard
       - fix/owner-agency-server-database-live
+      - fix/persist-staff-roles-on-server
   pull_request:
     paths:
       - "android/**"
