@@ -1278,6 +1278,10 @@
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         socket.on('owner:user-registered',payload=>window.dispatchEvent(new CustomEvent('migo:user-registered',{detail:payload||{}})));
+        socket.on('maintenance:updated',payload=>{
+          window.dispatchEvent(new CustomEvent('migo:maintenance-updated',{detail:payload||{}}));
+          if(typeof checkMaintenance==='function')checkMaintenance();
+        });
         socket.on('owner:agencies-updated',payload=>window.dispatchEvent(new CustomEvent('migo:agencies-updated',{detail:payload||{}})));
         socket.on('agency:membership-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:agencies-updated',{detail:payload||{}}));window.dispatchEvent(new CustomEvent('migo:agency-membership-updated',{detail:payload||{}}));});
         const seenAnnouncementIds = new Set((()=>{try{return JSON.parse(localStorage.getItem('migo_seen_announcement_ids_v1')||'[]')}catch(_){return []}})());
