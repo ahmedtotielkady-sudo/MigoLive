@@ -29,7 +29,7 @@ async function activeActor(userId, session) {
   let query = User.findById(userId).select("_id uid role status");
   if (session) query = query.session(session);
   const actor = await query.lean();
-  if (!actor || actor.status !== "active") throw httpError(401, "الحساب غير نشط");
+  if (!actor || actor.status === "banned") throw httpError(401, "الحساب غير نشط");
   return actor;
 }
 async function requireOwner(userId, session) {
