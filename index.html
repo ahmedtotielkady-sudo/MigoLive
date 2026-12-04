@@ -683,7 +683,20 @@ body.inroom #room-float-panel #ch{
 }
 body.inroom #room-float-panel #ch>.msg,
 body.inroom #room-float-panel #ch>.room-system-line{flex:0 0 auto!important}
-body.inroom #room-float-panel #ch .chat-drag-handle{flex:0 0 24px!important;pointer-events:none!important}
+body.inroom #room-float-panel #ch .chat-drag-handle{flex:0 0 30px!important;pointer-events:auto!important;touch-action:none!important;cursor:grab!important}
+body.inroom #room-float-panel #ch.expanded{
+  position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 72px)!important;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px))!important;left:8px!important;right:8px!important;
+  z-index:9999!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+  margin:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+  border:1px solid rgba(255,211,106,.55)!important;border-radius:16px!important;
+  box-shadow:0 12px 35px #000d,inset 0 0 22px rgba(168,85,247,.2)!important;
+}
+body.inroom #room-float-panel #ch.expanded .chat-drag-handle{
+  position:sticky!important;top:0!important;z-index:10!important;pointer-events:auto!important;
+  min-height:34px!important;height:34px!important;background:rgba(37,17,61,.98)!important;cursor:ns-resize!important;
+}
+body.inroom #room-float-panel #ch.expanded .chat-drag-handle small{font-size:11px!important}
 </style>
 </head>
 <body class="auth-screen">
@@ -1476,7 +1489,19 @@ function renderRoom(m){
   <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="micToggle" aria-label="تشغيل المايك" aria-pressed="false" title="تشغيل أو كتم المايك">🎙️</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
   m.dataset.rid=r.id;const ns=m.querySelector('.seats');if(ns&&sy)ns.scrollTop=sy;
   const ch=$('#ch');if(ch){const revealLatest=()=>{if(!ch.isConnected)return;ch.scrollTop=ch.scrollHeight;};requestAnimationFrame(()=>{revealLatest();requestAnimationFrame(revealLatest);});}
-  if(ch){ch.classList.remove('expanded');window.__migoRoomChatExpanded=false;}
+  if(ch){
+     ch.classList.remove('expanded');window.__migoRoomChatExpanded=false;
+     const grip=ch.querySelector('#chatDragHandle');
+     if(grip&&!grip.dataset.bound){
+       grip.dataset.bound='1';
+       const setExpanded=on=>{ch.classList.toggle('expanded',!!on);window.__migoRoomChatExpanded=!!on;grip.setAttribute('aria-expanded',on?'true':'false');grip.querySelector('small').textContent=on?'اسحب لأسفل لإغلاق المحادثة':'اسحب لأعلى لفتح المحادثة بالكامل';if(on)requestAnimationFrame(()=>{ch.scrollTop=ch.scrollHeight;});};
+       grip.addEventListener('click',()=>setExpanded(!ch.classList.contains('expanded')));
+       let startY=0,startX=0,dragging=false;
+       grip.addEventListener('pointerdown',e=>{startY=e.clientY;startX=e.clientX;dragging=true;try{grip.setPointerCapture(e.pointerId)}catch(_){}});
+       grip.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;const dy=e.clientY-startY,dx=e.clientX-startX;if(Math.abs(dy)>24&&Math.abs(dy)>Math.abs(dx))setExpanded(dy<0);});
+       grip.addEventListener('pointercancel',()=>{dragging=false;});
+     }
+   }
   $('#lv').onclick=showRoomCloseChoice;
   $('#roomGames').onclick=async()=>{
     let available=null;
