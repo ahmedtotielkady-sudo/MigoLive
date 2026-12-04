@@ -1065,48 +1065,56 @@ function rSecurity(m){const u=U(),acts=(u.act||[]).slice(0,30),mt=DB.tickets.fil
   $('#pws').onclick=async()=>{const e=$('#pwe'),o=$('#pw0').value,n=$('#pw1').value,c=$('#pw2').value;e.textContent='';if(await hash(o)!==u.pass)return e.textContent='كلمة المرور الحالية غير صحيحة';if(n.length<6)return e.textContent='كلمة المرور الجديدة 6 أحرف على الأقل';if(n!==c)return e.textContent='التأكيد غير مطابق';if(n===o)return e.textContent='اختر كلمة مختلفة عن الحالية';
     u.pass=await hash(n);act('تغيير كلمة المرور');save();toast('تم تغيير كلمة المرور');render()};
   $('#tks').onclick=()=>{const v=$('#tkt').value.trim(),e=$('#tke');if(v.length<5)return e.textContent='اكتب تفاصيل أكثر';DB.tickets.unshift({id:Date.now(),user:me,txt:v,status:'open',reply:'',t:now()});notifyOwner(`شكوى دعم جديدة من ${U().name} (ID ${U().uid})`,'request');notifyUserResult(me,'تم استلام شكواك وإرسالها إلى الدعم');act('إرسال شكوى للدعم');save();toast('تم إرسال الشكوى');render()}}
-function staffOwnerHTML(){const st=Object.entries(DB.users).filter(([,x])=>['gm','mod','agm','sup'].includes(x.role));
-  return `<div class="card"><b>تعيين طاقم الإدارة</b><div class="mu">المدير العام: إدارة المشروع · المشرف: المستخدمون والغرف · مسؤول الوكالات · مسؤول الدعم: الشكاوى</div><div class="sp"></div><input class="in" id="sf-u" placeholder="اسم المستخدم أو ID"><select class="in" id="sf-r"><option value="gm">المدير العام</option><option value="mod">المشرف</option><option value="agm">مسؤول الوكالات</option><option value="sup">مسؤول الدعم</option><option value="user">إرجاع عضو عادي</option></select><div class="err" id="sf-e" role="alert"></div><button class="btn g w" id="sf-go">تعيين</button></div>
-  ${st.map(([k,x])=>`<div class="card row"><div class="grow"><b>${esc(x.name)}</b><div class="mu">${ROLEL[x.role]}</div></div><button class="btn r s" data-sfr="${k}">إزالة</button></div>`).join('')||'<p class="mu">لا يوجد طاقم بعد</p>'}`}
+function staffOwnerHTML(){
+  return `<div class="card"><b>تعيين طاقم الإدارة</b><div class="mu">البحث يتم مباشرة في قاعدة بيانات الخادم ويشمل الحسابات القديمة والجديدة، حتى لو لم تكن محفوظة على هذا الهاتف.</div><div class="sp"></div><input class="in" id="sf-u" placeholder="اسم المستخدم أو ID" autocomplete="off"><select class="in" id="sf-r"><option value="gm">المدير العام</option><option value="mod">المشرف</option><option value="agm">مسؤول الوكالات</option><option value="sup">مسؤول الدعم</option><option value="user">إرجاع عضو عادي</option></select><div class="err" id="sf-e" role="alert"></div><button class="btn g w" id="sf-go">تعيين</button></div><div id="sf-list"><p class="mu">جارٍ تحميل طاقم الإدارة من الخادم…</p></div>`;
+}
 function staffOwnerBind(m){
-  const roleSelect=$('#sf-r'),submit=$('#sf-go'),input=$('#sf-u'),error=$('#sf-e');
+  const roleSelect=$('#sf-r'),submit=$('#sf-go'),input=$('#sf-u'),error=$('#sf-e'),list=$('#sf-list');
+  const labels={gm:'المدير العام',mod:'المشرف',agm:'مسؤول الوكالات',sup:'مسؤول الدعم'};
   const updateActionLabel=()=>{submit.textContent=roleSelect.value==='user'?'إرجاع عضو عادي':'تعيين';};
   roleSelect.onchange=updateActionLabel;updateActionLabel();
-  const persistRole=async(user,role)=>{
-    const uid=Number(user&&user.uid);
-    if(!Number.isSafeInteger(uid)||uid<1)throw new Error('هذا الحساب غير مرتبط بمعرّف خادم صالح');
-    if(!window.migoApi)throw new Error('اتصال الخادم غير متاح؛ لم يتم تغيير الصلاحية');
-    return window.migoApi('/admin/users/'+encodeURIComponent(uid),{method:'PATCH',body:JSON.stringify({role})});
+  const loadStaff=async()=>{
+    if(!window.migoApi){list.textContent='اتصال الخادم غير متاح';return;}
+    try{
+      const roles=await Promise.all(['gm','mod','agm','sup'].map(role=>window.migoApi('/admin/users?role='+role+'&status=all&limit=100')));
+      const staff=roles.flatMap((result,i)=>(result.users||[]).map(user=>({...user,staffRole:['gm','mod','agm','sup'][i]})));
+      const unique=[...new Map(staff.map(user=>[String(user.uid),user])).values()];
+      list.innerHTML=unique.length?unique.map(user=>`<div class="card row"><div class="grow"><b>${esc(user.displayName||user.username||'مستخدم')}</b><div class="mu">ID: ${esc(user.uid)} · ${esc(labels[user.role]||user.role)}</div></div><button class="btn r s" data-sfr="${esc(user.uid)}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد طاقم إدارة معيّن على الخادم بعد</p>';
+      list.querySelectorAll('[data-sfr]').forEach(button=>button.onclick=()=>changeRole({uid:Number(button.dataset.sfr),displayName:button.closest('.card').querySelector('b').textContent,role:button.closest('.card').querySelector('.mu').textContent},'user'));
+    }catch(e){list.textContent=e&&e.message?e.message:'تعذر تحميل طاقم الإدارة من الخادم';}
   };
-  const setRole=async(key,role)=>{
-    const user=DB.users[key];
-    if(!user)return error.textContent='المستخدم غير موجود';
+  const changeRole=async(user,role)=>{
+    const uid=Number(user&&user.uid);
+    if(!Number.isSafeInteger(uid)||uid<1)return error.textContent='معرّف المستخدم غير صالح';
     if(user.role==='owner')return error.textContent='لا يمكن تغيير صلاحية مالك التطبيق';
     if(user.role===role)return error.textContent=role==='user'?'هذا الحساب عضو عادي بالفعل':'هذا المستخدم يحمل الصلاحية نفسها بالفعل';
-    if(role==='user'&&!confirm('تأكيد إرجاع '+user.name+' إلى عضو عادي؟'))return;
+    if(role==='user'&&!confirm('تأكيد إرجاع '+(user.displayName||user.username||uid)+' إلى عضو عادي؟'))return;
     submit.disabled=true;error.textContent='جارٍ حفظ الصلاحية على الخادم…';
     try{
-      await persistRole(user,role);
-      const previousRole=user.role;user.role=role;
-      logIt('مالك',role==='user'?'إرجاع '+user.name+' من '+(ROLEL[previousRole]||previousRole)+' إلى عضو عادي':'تعيين '+user.name+': '+(ROLEL[role]||role));
-      notify(key,role==='user'?'تم إرجاع حسابك إلى عضو عادي':'تم تعيينك: '+(ROLEL[role]||role),'sys');
-      notifyUserResult(key,role==='user'?'تم إلغاء صلاحيات الطاقم وإرجاع حسابك إلى عضو عادي':'تم تفعيل صلاحية '+(ROLEL[role]||role)+' لحسابك');
-      save();toast(role==='user'?'تم إرجاع العضو إلى عضو عادي':'تم تعيين الصلاحية وحفظها على الخادم');render();
+      await window.migoApi('/admin/users/'+encodeURIComponent(uid),{method:'PATCH',body:JSON.stringify({role})});
+      const localKey=Object.keys(DB.users||{}).find(key=>Number(DB.users[key]&&DB.users[key].uid)===uid);
+      if(localKey){const local=DB.users[localKey];local.role=role;save();}
+      toast(role==='user'?'تم إرجاع العضو إلى عضو عادي':'تم تعيين الصلاحية وحفظها على الخادم');
+      error.textContent='';await loadStaff();
     }catch(e){error.textContent=e&&e.message?e.message:'تعذر حفظ الصلاحية على الخادم';}
     finally{submit.disabled=false;}
   };
-  submit.onclick=()=>{const key=findUser(input.value);if(!key)return error.textContent='المستخدم غير موجود';return setRole(key,roleSelect.value);};
-  m.querySelectorAll('[data-sfr]').forEach(b=>b.onclick=()=>setRole(b.dataset.sfr,'user'));
-  if(!window.__migoStaffRoleSyncBound){
-    window.__migoStaffRoleSyncBound=true;
-    window.addEventListener('migo:member-updated',event=>{
-      const serverUser=(event.detail||{}).user;
-      if(!serverUser||!Number.isSafeInteger(Number(serverUser.uid)))return;
-      const key=Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(serverUser.uid));
-      if(!key)return;
-      DB.users[key].role=serverUser.role;save();if(key===me)render();
-    });
-  }
+  submit.onclick=async()=>{
+    const query=String(input.value||'').normalize('NFKC').trim();
+    if(!query)return error.textContent='اكتب اسم المستخدم أو رقم ID أولاً';
+    submit.disabled=true;error.textContent='جارٍ البحث في جميع حسابات الخادم…';
+    try{
+      const result=await window.migoApi('/admin/users?q='+encodeURIComponent(query)+'&status=all&limit=20');
+      const users=result.users||[];
+      const normalized=query.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i,'').trim();
+      const exact=users.find(user=>String(user.uid)===normalized)||users.find(user=>String(user.username||'').toLowerCase()===normalized.toLowerCase());
+      const user=exact|| (users.length===1?users[0]:null);
+      if(!user){error.textContent=users.length?'تم العثور على أكثر من حساب؛ اكتب ID المستخدم بدقة':'لم يتم العثور على المستخدم في قاعدة بيانات الخادم';return;}
+      await changeRole(user,roleSelect.value);
+    }catch(e){error.textContent=e&&e.message?e.message:'تعذر البحث في قاعدة بيانات الخادم';}
+    finally{submit.disabled=false;}
+  };
+  loadStaff();
 }
 function supportOwnerHTML(){return DB.tickets.length?DB.tickets.map((x,i)=>`<div class="card"><div class="row"><b class="grow">${esc(DB.users[x.user]?DB.users[x.user].name:x.user)}</b><span class="badge">${x.status==='open'?'مفتوحة':'مغلقة'}</span></div><div class="mu">${x.t}</div><div>${esc(x.txt)}</div>${x.reply?`<div class="mu">الرد: ${esc(x.reply)}</div>`:''}${x.status==='open'?`<div class="sp"></div><input class="in" data-rp="${i}" placeholder="اكتب الرد" maxlength="300"><button class="btn s w" data-rs="${i}">رد وإغلاق</button>`:''}</div>`).join(''):'<p class="mu">لا توجد شكاوى</p>'}
 function supportOwnerBind(m){m.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{const t=DB.tickets[b.dataset.rs],v=m.querySelector(`[data-rp="${b.dataset.rs}"]`).value.trim();if(!t||!v)return toast('اكتب الرد');t.reply=v;t.status='closed';notifyUserResult(t.user,'تم الرد على شكواك وإغلاق الطلب');logIt('دعم',`رد على شكوى ${DB.users[t.user]?DB.users[t.user].name:''}`);save();render()})}
