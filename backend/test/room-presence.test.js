@@ -139,3 +139,26 @@ test("individual host mute state is persisted so all backend instances enforce i
   assert.match(realtime, /\$addToSet: \{ "settings\.mutedUids": targetUid \}/);
   assert.match(realtime, /\$pull: \{ "settings\.mutedUids": targetUid \}/);
 });
+
+
+test("collective room microphone controls and chat clearing are authorized and persisted", () => {
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  const client = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  const bulkStart = realtime.indexOf('socket.on("room:mic:bulk"');
+  assert.notEqual(bulkStart, -1);
+  const bulk = realtime.slice(bulkStart, bulkStart + 5200);
+  assert.match(bulk, /ctx\.isController/);
+  assert.match(bulk, /settings\.micLockedSeats/);
+  assert.match(bulk, /settings\.mutedUids/);
+  assert.match(bulk, /RoomMessage\.deleteMany\(\{ roomCode \}\)/);
+  assert.match(bulk, /room:chat:cleared/);
+  assert.match(realtime, /"settings\.micLockedSeats":\s*\{\s*\$ne:\s*seat\s*\}/);
+  assert.match(realtime, /persistedMuted/);
+  assert.match(client, /actions=\{lockall:'lock-empty',unlockall:'unlock-all',muteall:'mute-all',unmuteall:'unmute-all',clear:'clear-seats'\}/);
+  assert.match(client, /api\.bulkAction\('clear-chat'\)/);
+  assert.match(client, /socket\.on\('room:chat:cleared'/);
+  assert.match(client, /socket\.on\('room:mic-lock-state'/);
+  assert.match(client, /active\.lock=\(ack\.lockedSeats\|\|\[\]\)/);
+  assert.match(bridge, /bulkAction: async action/);
+});
