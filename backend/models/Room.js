@@ -11,6 +11,7 @@ const roomSchema = new mongoose.Schema({
   isPrivate: { type: Boolean, default: false },
   passwordHash: { type: String, default: "" },
   capacity: { type: Number, default: 25, min: 2, max: 25 },
+  micCapacity: { type: Number, default: 24, min: 1, max: 24 },
   members: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   speakerSeats: [{
     seat: { type: Number, required: true, min: 1, max: 24 },
