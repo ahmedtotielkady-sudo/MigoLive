@@ -1530,7 +1530,7 @@ function agencyOwnerBind(m){
     const uid=normalizeDigits($id('tu')&&$id('tu').value);
     const preview=$id('agency-user-preview'),error=$id('er');
     verifiedManager=null;if(preview)preview.textContent='';
-    if(!/^\\d{1,10}$/.test(uid)||Number(uid)<1){if(error)error.textContent='اكتب ID صحيحًا';return null;}
+    if(!/^\d{1,10}$/.test(uid)||Number(uid)<1){if(error)error.textContent='اكتب ID صحيحًا';return null;}
     if(!api){if(error)error.textContent='اتصال الخادم غير متاح';return null;}
     try{
       const data=await api('/admin/users?q='+encodeURIComponent(uid)+'&limit=5');
