@@ -1685,9 +1685,9 @@ function ownerUsersHTML(){
  if(!U()||U().role!=='owner')return '<div class="card">إدارة جميع الحسابات متاحة لمالك التطبيق فقط.</div>';
  return `<section class="owner-control-hero"><span class="owner-control-icon">👥</span><div class="owner-control-title"><span class="owner-eyebrow">GLOBAL MEMBER CONTROL</span><h4>إدارة جميع المستخدمين</h4><p>قائمة مباشرة من قاعدة بيانات الخادم تشمل الحسابات القديمة والجديدة، مع صلاحيات وإجراءات فورية.</p></div></section>
  <section class="card owner-control-card"><b>التحكم في التسجيل</b><p class="mu">فتح أو إغلاق إنشاء الحسابات الجديدة. لن يؤثر ذلك على الحسابات الموجودة.</p><div id="ou-policy-state" class="owner-inline-state">جارٍ تحميل حالة التسجيل…</div><button class="btn o s" id="ou-policy-toggle" disabled>تحميل…</button></section>
- <div class="owner-control-stats"><div class="owner-control-stat"><span>كل الحسابات</span><b id="ou-total">—</b></div><div class="owner-control-stat"><span>النشطة</span><b id="ou-active">—</b></div><div class="owner-control-stat"><span>الموقوفة</span><b id="ou-banned">—</b></div></div>
+ <div class="owner-control-stats"><div class="owner-control-stat"><span>كل الحسابات</span><b id="ou-total">—</b></div><div class="owner-control-stat"><span>النشطة</span><b id="ou-active">—</b></div><div class="owner-control-stat"><span>الموقوفة</span><b id="ou-banned">—</b></div><div class="owner-control-stat"><span>جدد آخر 24 ساعة</span><b id="ou-new">—</b></div></div>
  <section class="card owner-control-card"><div class="row"><input class="in grow" id="ou-q" placeholder="ابحث بالاسم أو اسم المستخدم أو ID" style="margin:0"><button class="btn o s" id="ou-search">بحث</button></div>
- <div class="row" style="margin-top:8px"><select class="in grow" id="ou-status" style="margin:0"><option value="all">كل الحالات</option><option value="active">الحسابات النشطة</option><option value="banned">الحسابات الموقوفة</option></select><button class="btn o s" id="ou-refresh">↻ تحديث</button></div>
+ <div class="row" style="margin-top:8px"><select class="in grow" id="ou-status" style="margin:0"><option value="all">كل الحالات</option><option value="active">الحسابات النشطة</option><option value="banned">الحسابات الموقوفة</option></select><select class="in grow" id="ou-role" style="margin:0"><option value="">كل الأدوار</option><option value="user">المستخدمون</option><option value="admin">المشرفون</option></select><button class="btn o s" id="ou-refresh">↻ تحديث</button></div>
  <div id="ou-state" class="owner-inline-state">جارٍ تحميل الحسابات من الخادم…</div><div id="ou-list"></div>
  <div class="row" style="margin-top:10px"><button class="btn o s grow" id="ou-prev">السابق</button><span class="mu" id="ou-page">صفحة 1</span><button class="btn o s grow" id="ou-next">التالي</button></div></section>
  <div class="owner-info-note"><b>صلاحيات المالك</b><p>يمكنك تعديل الاسم، ترقية الحساب إلى مشرف أو إعادته لمستخدم، إيقافه أو فك الإيقاف، إنهاء جلسته، وإعادة تعيين كلمة مروره. لا يمكن تعديل حساب المالك الأساسي.</p></div>`;
@@ -1701,11 +1701,13 @@ async function ownerUsersBind(m){
   try{
    const qs=new URLSearchParams({page:String(page),limit:'30',status:$u('status').value});
    if($u('q').value.trim())qs.set('q',$u('q').value.trim());
+   if($u('role').value)qs.set('role',$u('role').value);
    const [data,summary]=await Promise.all([window.migoApi('/admin/users?'+qs.toString()),window.migoApi('/admin/users/summary')]);
    total=Number(data.total)||0;pages=Math.max(1,Number(data.pages)||1);
    $u('total').textContent=fmt(summary.totalUsers||0);
    $u('active').textContent=fmt(summary.activeUsers||0);
    $u('banned').textContent=fmt(summary.bannedUsers||0);
+   $u('new').textContent=fmt(summary.newUsers24h||0);
    $u('page').textContent='صفحة '+page+' من '+pages+' · '+fmt(total)+' نتيجة';
    list.innerHTML=(data.users||[]).map(x=>{
     const isOwner=x.role==='owner',banned=x.status==='banned',created=x.createdAt?new Date(x.createdAt).toLocaleDateString('ar-EG'):'—',last=x.lastLoginAt?new Date(x.lastLoginAt).toLocaleString('ar-EG'):'لم يسجل الدخول';
@@ -1748,7 +1750,7 @@ async function ownerUsersBind(m){
   catch(e){toast(e.message||'تعذر تنفيذ الإجراء');btn.disabled=false;}
  };
  list.onclick=e=>{const btn=e.target.closest('[data-ou-action]');if(btn)act(btn);};
- $u('search').onclick=()=>{page=1;load()};$u('refresh').onclick=load;$u('status').onchange=()=>{page=1;load()};
+ $u('search').onclick=()=>{page=1;load()};$u('refresh').onclick=load;$u('status').onchange=()=>{page=1;load()};$u('role').onchange=()=>{page=1;load()};
  $u('q').onkeydown=e=>{if(e.key==='Enter'){page=1;load()}};
  $u('prev').onclick=()=>{if(page>1){page--;load()}};$u('next').onclick=()=>{if(page<pages){page++;load()}};
  await load();
