@@ -215,7 +215,11 @@ router.post("/owner", async (req, res, next) => {
       const actor = await requireOwner(req.auth.sub, session);
       const type = String(req.body.type || "");
       const name = String(req.body.name || "").normalize("NFKC").trim();
-      const managerUid = Number(req.body.managerUid);
+      const rawManagerUid = String(req.body.managerUid || "").normalize("NFKC").trim()
+        .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+        .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+        .replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i, "");
+      const managerUid = Number(rawManagerUid);
       if (!["host", "recharge"].includes(type)) throw httpError(400, "نوع الوكالة غير صحيح");
       if (name.length < 2 || name.length > 80) throw httpError(400, "اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا");
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
@@ -251,10 +255,17 @@ router.post("/owner", async (req, res, next) => {
         status: "active", invitedBy: actor._id
       }], { session });
       await audit(session, actor, "agency.created", "agency", agency._id, req.body.reason || "إنشاء وكالة", { type, agencyCode: code, managerUid });
-      created = safeAgency(agency);
+      created = { ...safeAgency(agency), manager: { uid: manager.uid, displayName: manager.displayName || "", username: manager.username || "" } };
     });
     const io = req.app.get("io");
-    if (io) io.emit("owner:agencies-updated", { action: "created", agencyId: created.id, agencyCode: created.agencyCode });
+    if (io) {
+      const payload = { action: "created", agencyId: created.id, agencyCode: created.agencyCode, agency: created, managerUid: created.manager.uid };
+      // Broadcast to every connected client so lists and dashboards can refresh.
+      io.emit("owner:agencies-updated", payload);
+      // Also target the assigned account explicitly for immediate personal refresh.
+      const managerDoc = await User.findOne({ uid: created.manager.uid }).select("_id").lean();
+      if (managerDoc) io.to("user:" + String(managerDoc._id)).emit("owner:agencies-updated", payload);
+    }
     return res.status(201).json({ ok: true, agency: created });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إنشاء الوكالة" });
