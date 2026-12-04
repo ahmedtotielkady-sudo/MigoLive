@@ -896,7 +896,7 @@ function rRooms(m){
   const canMk=!DB.rooms.some(r=>r.owner===me);
   const list=DB.rooms.filter(r=>filt==='all'||(filt==='active'&&r.seats.some(Boolean))||(filt==='fav'&&(U().fav||[]).includes(r.id)));
   m.innerHTML=`<div class="hero"><b>مايجو لايف</b></div>
-  ${canMk?`<div class="row"><input class="in grow" id="nr" placeholder="اسم غرفة جديدة" maxlength="40" style="margin:0"><button class="btn g s" id="mk">➕ إنشاء غرفة</button></div><div class="sp"></div>`:''}
+  ${canMk?`<div id="room-create-control"><div class="row"><input class="in grow" id="nr" placeholder="اسم غرفة جديدة" maxlength="40" style="margin:0"><button class="btn g s" id="mk">➕ إنشاء غرفة</button></div><div class="sp"></div></div>`:''}
   <input class="in" id="q" placeholder="🔍 ابحث عن غرفة..." aria-label="بحث">
   <div style="margin-bottom:12px">${[['all','جميع الغرف'],['active','الأكثر نشاطاً'],['fav','المفضلة']].map(([k,l])=>`<button class="pill ${filt===k?'on':''}" data-f="${k}">${l}</button>`).join('')}</div>
   <div id="rl">${roomListHTML(list)}</div>`;
