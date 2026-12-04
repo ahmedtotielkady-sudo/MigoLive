@@ -2,7 +2,7 @@
   "name": "migolive-app",
   "version": "1.0.0",
   "private": true,
-  "description": "MigoLive local-only Android application",
+  "description": "MigoLive Android client with MongoDB-backed API",
   "scripts": {
     "android:sync": "cap sync android",
     "android:open": "cap open android"
