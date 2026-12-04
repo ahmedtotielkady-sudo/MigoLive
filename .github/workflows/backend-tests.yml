@@ -10,6 +10,7 @@ on:
       - fix/global-owner-search-recharge-sync
       - fix/owner-dashboard-global-user-totals
       - feature/owner-financial-ledger
+      - feature/owner-global-member-control
   pull_request:
     paths:
       - "backend/**"
@@ -39,6 +40,10 @@ jobs:
           node --check api-bridge.js
           node --check voice-room.js
           node --check backend/server.js
+          node --check backend/routes/auth.js
+          node --check backend/routes/admin-users.js
+          node --check backend/models/UserPolicy.js
+          node --check backend/test/owner-global-member-control.test.js
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
           node --check backend/routes/games.js
