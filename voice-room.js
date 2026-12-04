@@ -1079,6 +1079,18 @@
   window.migoVoiceRoom = {
     connect: connectVoiceRoom,
     disconnect: disconnectVoiceRoom,
-    setMicrophoneEnabled: setLocalMicrophone
+    setMicrophoneEnabled: setLocalMicrophone,
+    assignSeat: async (uid, seat) => {
+      if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
+      return emitAck(voiceSession.socket, "seat:assign", { uid:Number(uid), seat:Number(seat) });
+    },
+    removeSeat: async uid => {
+      if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
+      return emitAck(voiceSession.socket, "seat:remove", { uid:Number(uid) });
+    },
+    setHostAccount: async uid => {
+      if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
+      return emitAck(voiceSession.socket, "host:set-account", { uid:Number(uid) });
+    }
   };
 })();
