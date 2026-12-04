@@ -111,6 +111,32 @@ router.put("/reports/:reportId", ownerOnly, async (req, res, next) => {
     return res.json({ ok: true, report: { id: report._id, status: report.status } });
   } catch (error) { return next(error); }
 });
+router.put("/:gameId/return-target", ownerOnly, async (req, res, next) => {
+  try {
+    const game = GAMES.find(item => item.id === String(req.params.gameId));
+    if (!game) return res.status(404).json({ ok: false, message: "اللعبة غير موجودة" });
+    const target = req.body && req.body.targetPayoutRate;
+    if (target !== null && (!Number.isFinite(target) || target < 0 || target > 1000))
+      return res.status(400).json({ ok: false, message: "حدد معدل عائد مستهدف بين 0 و1000%" });
+    const value = target === null ? null : Math.round(target * 100) / 100;
+    const now = new Date();
+    const update = {
+      ["games." + game.id + ".targetPayoutRate"]: value,
+      ["games." + game.id + ".updatedAt"]: now,
+      ["games." + game.id + ".updatedBy"]: req.auth.sub,
+      updatedAt: now
+    };
+    await AppGamePolicy.findOneAndUpdate({ _id: "global" }, { $set: update }, { new: true, upsert: true, setDefaultsOnInsert: true });
+    await AdminAuditLog.create({
+      actorUserId: req.auth.sub, action: "game.return_target_updated", targetType: "game",
+      targetId: game.id, reason: "تحديث مؤشر العائد المستهدف",
+      metadata: { targetPayoutRate: value, affectsOutcomes: false }
+    });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:policy-updated", { kind: "game-return-target", gameId: game.id, targetPayoutRate: value });
+    return res.json({ ok: true, gameId: game.id, targetPayoutRate: value, affectsOutcomes: false });
+  } catch (error) { return next(error); }
+});
 router.put("/:gameId", ownerOnly, async (req, res, next) => {
   try {
     const game = GAMES.find(item => item.id === String(req.params.gameId));
