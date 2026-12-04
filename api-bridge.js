@@ -874,8 +874,8 @@
           socket.emit(eventName,payload,result=>resolve(result||{ok:false,error:'NO_ACK'}));
         });
         window.MigoRealtime=Object.freeze({
-          join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok){activeRoomCode=code;joinedUid=Number(result.uid);window.migoRoomIsHost=!!(result.isHost||result.isOwner);window.migoRoomMicEnabled=false;}return result;},
-          leaveRoom:async()=>{if(activeRoomCode===null)return {ok:true};if(!socket||!socket.connected){activeRoomCode=null;joinedUid=null;window.migoRoomIsHost=false;window.migoRoomMicEnabled=false;return {ok:true,deferred:true};}const result=await roomRequest('room:leave');if(result.ok){activeRoomCode=null;joinedUid=null;window.migoRoomIsHost=false;window.migoRoomMicEnabled=false;}return result;},
+          join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok){activeRoomCode=code;joinedUid=Number(result.uid);window.migoRoomIsOwner=!!result.isOwner;window.migoRoomIsHost=!!(result.isHost||result.isOwner);window.migoRoomMicEnabled=false;}return result;},
+          leaveRoom:async()=>{if(activeRoomCode===null)return {ok:true};if(!socket||!socket.connected){activeRoomCode=null;joinedUid=null;window.migoRoomIsOwner=false;window.migoRoomIsHost=false;window.migoRoomMicEnabled=false;return {ok:true,deferred:true};}const result=await roomRequest('room:leave');if(result.ok){activeRoomCode=null;joinedUid=null;window.migoRoomIsOwner=false;window.migoRoomIsHost=false;window.migoRoomMicEnabled=false;}return result;},
           setHostAccount:uid=>roomRequest('host:set-account',{uid:Number(uid)}),
           muteMember:(uid,muted)=>roomRequest('host:mute',{uid:Number(uid),muted:muted===true}),
           kickMember:uid=>roomRequest('host:kick',{uid:Number(uid)}),
