@@ -32,3 +32,32 @@ test("agency creation is server-backed in the owner screen and receives live upd
   assert.ok(bridge.includes("owner:agencies-updated"));
   assert.ok(bridge.includes("setInterval(()=>{const current=agencyForm()"));
 });
+
+test("agency manager IDs accept Arabic numerals and common ID prefixes", () => {
+  assert.ok(agencies.includes('.replace(/[٠-٩]/g'));
+  assert.ok(agencies.includes('.replace(/[۰-۹]/g'));
+  assert.ok(agencies.includes('replace(/^[#＃\\\\s]*(?:id|uid|آي ?دي|ايدي)'));
+});
+test("legacy accounts without status remain eligible unless explicitly banned", () => {
+  assert.ok(agencies.includes('actor.status === "banned"'));
+  assert.ok(agencies.includes('manager.status === "banned"'));
+});
+test("assigned manager receives a targeted live agency event and all clients receive broadcast", () => {
+  const createStart = agencies.indexOf('router.post("/owner"');
+  const createEnd = agencies.indexOf('router.delete("/owner/:agencyId"');
+  const createRoute = agencies.slice(createStart, createEnd);
+  assert.ok(createRoute.includes('io.emit("owner:agencies-updated"'));
+  assert.ok(createRoute.includes('io.to("user:" + String(managerDoc._id)).emit("owner:agencies-updated"'));
+});
+test("owner agency controls verify account and create agency through server APIs, not local DB cache", () => {
+  const html = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
+  const start = html.indexOf("function agencyOwnerHTML()");
+  const end = html.indexOf("\\nconst logTable=", start);
+  const ownerAgencyUi = html.slice(start, end);
+  assert.ok(ownerAgencyUi.includes("window.migoApi('/admin/users?q='"));
+  assert.ok(ownerAgencyUi.includes("window.migoApi('/agencies/owner'"));
+  assert.ok(ownerAgencyUi.includes("window.migoApi('/agencies/owner/'+encodeURIComponent(id)"));
+  assert.ok(ownerAgencyUi.includes("migo:agencies-updated"));
+  assert.ok(!ownerAgencyUi.includes("DB.users["));
+  assert.ok(!ownerAgencyUi.includes("DB.agencies.map"));
+});
