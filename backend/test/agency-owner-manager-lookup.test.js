@@ -58,3 +58,14 @@ test("agency member and host lookup accept legacy records unless explicitly bann
   assert.ok(usersRoute.includes('legacyUid: String(uid)'));
   assert.ok(usersRoute.includes('Number(user.legacyUid)'));
 });
+
+test("legacy UID accounts are discoverable by the owner and can authenticate with their stored ID", () => {
+  const adminUsers = fs.readFileSync(path.join(root, "routes", "admin-users.js"), "utf8");
+  const auth = fs.readFileSync(path.join(root, "routes", "auth.js"), "utf8");
+  assert.ok(adminUsers.includes("{ legacyUid: q }"));
+  assert.ok(adminUsers.includes("uid: user.uid || Number(user.legacyUid)"));
+  assert.ok(adminUsers.includes("legacyUid username displayName"));
+  assert.ok(auth.includes("{ legacyUid: String(byUid) }"));
+  assert.ok(auth.includes("uid: user.uid || Number(user.legacyUid)"));
+  assert.ok(agencies.includes('actor.status === "banned"'));
+});
