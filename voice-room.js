@@ -1092,6 +1092,10 @@
       if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
       return emitAck(voiceSession.socket, "host:set-account", { uid:Number(uid) });
     },
+    bulkAction: async action => {
+      if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
+      return emitAck(voiceSession.socket, "room:mic:bulk", { action:String(action) });
+    },
     // Shared helper for the room-settings screen: build the supported 24 mic-seat choices.
     populateMicSeatOptions: select => {
       if (!select) return;
