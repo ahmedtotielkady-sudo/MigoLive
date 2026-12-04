@@ -47,3 +47,12 @@ test("Capacitor localhost origins are allowed by the API and realtime CORS gates
     assert.ok(realtime.includes(origin));
   }
 });
+
+
+test("LiveKit must be configured before the server grants a real microphone", () => {
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  const route = fs.readFileSync(path.join(root, "backend/routes/livekit.js"), "utf8");
+  assert.ok(realtime.includes('if (!livekit) throw new Error("LIVEKIT_NOT_CONFIGURED")'));
+  assert.ok(realtime.includes('if (enabled && payload.transport === "livekit" && !livekit)'));
+  assert.ok(route.includes('return res.status(503).json({ ok: false, message: "خدمة الصوت الجديدة غير مهيأة بعد" })'));
+});
