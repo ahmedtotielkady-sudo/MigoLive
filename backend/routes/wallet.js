@@ -209,7 +209,7 @@ router.post("/admin/credit", async (req, res) => {
       );
       const [tx] = await WalletTransaction.create([{
         from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
-        type: "admin_deduction",
+        type: "admin_adjustment",
         description,
         idempotencyKey: key,
         requestHash
@@ -318,7 +318,7 @@ router.post("/admin/debit", async (req, res) => {
         ]);
         if (existing && admin && target && admin.status === "active" && ["owner", "admin"].includes(admin.role) &&
             String(existing.from) === String(admin._id) && String(existing.to) === String(target._id) &&
-            existing.amount === amount && existing.type === "admin_adjustment" && existing.description === description &&
+            existing.amount === amount && existing.type === "admin_deduction" && existing.description === description &&
             (!existing.requestHash || existing.requestHash === requestHash)) {
           return res.json({ ok: true, uid: target.uid, coins: target.coins, transactionId: String(existing._id), repeated: true });
         }
