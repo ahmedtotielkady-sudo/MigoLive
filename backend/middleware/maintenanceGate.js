@@ -24,7 +24,7 @@ module.exports = async function maintenanceGate(req, res, next) {
         const claims = jwt.verify(token, process.env.JWT_SECRET, {
           issuer: "migolive-api", audience: "migolive-app"
         });
-        const owner = await User.findOne({ _id: claims.sub, role: "owner", status: "active" }).select("_id").lean();
+        const owner = claims.sid ? await User.findOne({ _id: claims.sub, role: "owner", status: "active", activeSessionId: claims.sid, activeSessionExpiresAt: { $gt: now } }).select("_id").lean() : null;
         if (owner) return next();
       } catch (_) {}
     }
