@@ -500,7 +500,15 @@ body.auth-screen #auth input:disabled,body.auth-screen #auth input[readonly]{opa
 </style>
 
 <style id="migo-room-compose-larger-v2">body.inroom .room-compose #mi{box-sizing:border-box!important;display:block!important;flex:1 1 0!important;width:1%!important;min-width:0!important;min-height:54px!important;max-height:108px!important;height:54px!important;font-size:16px!important;line-height:1.45!important;padding:12px 15px!important;border-radius:17px!important;white-space:pre-wrap!important}body.inroom .room-compose .row{align-items:flex-end!important;gap:7px!important}body.inroom .room-compose #sd{align-self:flex-end!important;height:48px!important;min-height:48px!important}body.inroom .room-compose{padding-top:10px!important}body.inroom .room-compose #mi:focus{border-color:#ffd36a!important;box-shadow:0 0 12px #a855f766!important}</style>
-</head>
+<style id="migo-room-chat-mic-layout">
+body.inroom #room-float-panel .chat{display:flex!important;flex-direction:column!important;gap:8px!important;min-height:112px!important;max-height:22dvh!important;overflow-y:auto!important;overscroll-behavior:contain!important;padding:10px!important;margin:8px 5px 96px!important}
+body.inroom #room-float-panel .chat:empty{display:flex!important}
+body.inroom #room-float-panel .chat .mu{display:block!important;padding:12px!important;text-align:center!important}
+body.inroom #room-float-panel .room-compose{z-index:40!important}
+body.inroom #room-float-panel #micToggle{min-width:46px!important;min-height:46px!important;font-size:21px!important}
+body.inroom #room-float-panel #micToggle.mic-active{background:linear-gradient(145deg,#b72e56,#65152f)!important;border-color:#ff9baf!important;box-shadow:0 0 14px rgba(255,70,110,.42)!important}
+body.inroom #room-float-panel #micToggle:disabled{opacity:.6!important}
+</style></head>
 <body class="auth-screen">
 
 <section id="auth" class="scr">
@@ -1199,11 +1207,23 @@ function rsMics(el,r){const n=r.seats.length;
   el.innerHTML=rsHead(`المايكات (${n}/24)`,true)+
   `<div class="card"><b>التحكم في عدد المايكات</b><div class="mu" style="margin-top:5px">غيّر العدد من 1 إلى 24 مايك. التغيير يُحفظ في الغرفة ولا تتم إعادة العدد إلى 24 تلقائياً.</div><div class="row" style="justify-content:center;align-items:center;gap:18px;margin:16px 0"><button class="btn o" id="seat-minus" ${n<=1?'disabled':''}>−</button><div style="text-align:center;min-width:90px"><div style="font-size:30px;font-weight:900" id="seat-count">${n}</div><div class="mu">مايك</div></div><button class="btn o" id="seat-plus" ${n>=24?'disabled':''}>+</button></div><div class="mu" style="margin-bottom:8px">اختيار سريع</div><div class="sec">${[4,8,12,16,20,24].map(c=>`<button class="pill ${n===c?'on':''}" data-n="${c}" aria-pressed="${n===c?'true':'false'}">${c}</button>`).join('')}</div><div class="mu" style="margin-top:10px">العدد الحالي: <b>${n}</b> من 24</div></div>
   <div class="card"><b>تحكم جماعي</b><div class="sp"></div><div class="sec"><button class="btn o s" data-b="lockall">🔒 قفل الفارغة</button><button class="btn o s" data-b="unlockall">🔓 فتح الكل</button><button class="btn o s" data-b="muteall">🔇 كتم الكل</button><button class="btn o s" data-b="unmuteall">🎙️ فك كتم الكل</button><button class="btn r s" data-b="clear">⛔ إخلاء الكل</button></div></div>
+  <div class="card"><b>تخصيص المايك لمستخدم متصل</b><div class="mu" style="margin-top:5px">اختر المستخدم ورقم المايك لإسناد المقعد من إعدادات الغرفة</div><div class="sec" style="margin-top:10px"><select class="in grow" id="mic-user"><option value="">اختر المستخدم</option>${(r.online||[]).map(k=>{const u=DB.users[k];return u&&u.uid?`<option value="${Number(u.uid)}">${esc(u.name||'مستخدم')} — ${Number(u.uid)}</option>`:''}).join('')}</select><select class="in" id="mic-seat" style="max-width:100px">${r.seats.map((_,i)=>`<option value="${i+1}">مايك ${i+1}</option>`).join('')}</select></div><div class="sec"><button class="btn s grow" id="mic-assign">تخصيص المايك</button><button class="btn o s grow" id="mic-remove">سحب المايك</button></div>${r.owner===me?'<div class="mu" style="margin-top:8px">تغيير حساب المضيف</div><div class="sec"><input class="in grow" id="mic-host-uid" inputmode="numeric" placeholder="UID المضيف الجديد" style="margin:0"><button class="btn o s" id="mic-host-save">تعيين</button></div>':''}</div>
   ${r.seats.map((s,i)=>`<div class="card mrow"><b>No.${i+1}</b><div class="grow mu">${s&&DB.users[s]?esc(DB.users[s].name):(r.lock.includes(i)?'🔒 مقفل':'فارغ')}${i===0&&r.mgr?' · مدير':''}</div><button class="btn o s" data-l="${i}" aria-label="قفل">${r.lock.includes(i)?'🔓':'🔒'}</button><button class="btn o s" data-m="${i}" aria-label="كتم">${r.smute.includes(i)?'🎙️':'🔇'}</button>${s?`<button class="btn r s" data-k="${i}" aria-label="إخراج">⛔</button>`:''}</div>`).join('')}`;
   const done=()=>{save();rsRender(true)};
   const resize=async c=>{c=Math.max(1,Math.min(24,Number(c)||n));if(c===r.seats.length)return;if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;if(gone&&!confirm(`تقليل العدد إلى ${c} سيؤدي إلى إنزال ${gone} مستخدم من المايكات الأخيرة. هل تريد المتابعة؟`))return}const oldSeats=r.seats.slice(),oldLock=r.lock.slice(),oldMute=r.smute.slice();if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;r.seats=r.seats.slice(0,c);if(!r.seats.includes(me)){talk=false;closeHost()}if(gone)toast(`تم إنزال ${gone} مستخدم من المايكات المحذوفة`)}else{while(r.seats.length<c)r.seats.push(null)}r.lock=r.lock.filter(i=>i<c);r.smute=r.smute.filter(i=>i<c);sel=null;if(r.serverBacked&&window.migoApi){try{await window.migoApi('/rooms/'+encodeURIComponent(r.serverId||r.id)+'/mic-capacity',{method:'PATCH',body:JSON.stringify({micCapacity:c})})}catch(e){r.seats=oldSeats;r.lock=oldLock;r.smute=oldMute;toast(e.message||'تعذر حفظ عدد المايكات على الخادم');rsRender(true);return}}done();if(r.serverBacked)toast('تم تحديث عدد المايكات على الخادم')};
   el.querySelector('#seat-minus').onclick=()=>resize(r.seats.length-1);el.querySelector('#seat-plus').onclick=()=>resize(r.seats.length+1);
   el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>resize(+b.dataset.n));
+  const micUser=el.querySelector('#mic-user'),micSeat=el.querySelector('#mic-seat');
+  const micAction=async(action,payload)=>{
+    const api=window.migoVoiceRoom;
+    if(!api||typeof api[action]!=='function')return toast('اتصال إدارة المايكات بالخادم غير جاهز');
+    try{await api[action](...payload);toast('تم تنفيذ أمر المايك على الخادم');}
+    catch(error){toast(error&&error.message?error.message:'تعذر تنفيذ أمر المايك');}
+  };
+  el.querySelector('#mic-assign').onclick=()=>{if(!micUser.value)return toast('اختر مستخدمًا متصلًا أولاً');micAction('assignSeat',[Number(micUser.value),Number(micSeat.value)])};
+  el.querySelector('#mic-remove').onclick=()=>{if(!micUser.value)return toast('اختر مستخدمًا متصلًا أولاً');micAction('removeSeat',[Number(micUser.value)])};
+  const hostSave=el.querySelector('#mic-host-save');
+  if(hostSave)hostSave.onclick=()=>{const uid=Number(el.querySelector('#mic-host-uid').value);if(!Number.isSafeInteger(uid)||uid<=0)return toast('اكتب UID صحيحًا للمضيف');micAction('setHostAccount',[uid])};
   el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const i=+b.dataset.l,k=r.lock.indexOf(i);k>-1?r.lock.splice(k,1):r.lock.push(i);done()});
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=+b.dataset.m,k=r.smute.indexOf(i);if(k<0&&r.seats[i]&&prot(r,r.seats[i]))return toast('عضو VIP محمي من الكتم');k>-1?r.smute.splice(k,1):r.smute.push(i);done()});
   el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const i=+b.dataset.k;if(r.seats[i]&&prot(r,r.seats[i]))return toast('عضو VIP محمي من الإخراج');if(r.seats[i]===me)talk=false;r.seats[i]=null;done()});
@@ -1276,7 +1296,7 @@ function renderRoom(m){
   <div class="rbg${bgCss(r)?' has':''}" style="${bgCss(r)}"><div class="seats${N>8?' many':''}"${N>8?' data-lenis-prevent':''}>${r.seats.map((s,i)=>`<button class="seat ${s?'on':''} ${s===me&&talk?'talk':''}" data-s="${i}"><div class="av"${s?avS(DB.users[s]):''}>${s?avL(DB.users[s]):'🎤'}${s?'<em class="mb">'+(mt(s,i)?'🔇':'🎙️')+'</em>':''}</div>${s?uName(DB.users[s]):r.lock.includes(i)?'🔒 مقفل':(i===0&&r.mgr)?'مقعد المدير':''}${mt(s,i)?' 🔇':''}${isOwnerLvl(r,s)?' 👑 مالك الغرفة':''}</button>`).join('')}</div></div>
   ${mg}
   <div class="chat" id="ch" data-lenis-prevent>${chat.length?chat.map(c=>c.system?`<div class="room-system-line">${esc(c.m)}</div>`:`<div class="msg"><span class="av s2"${avS(DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()])}>${okAv(DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()])?'':esc(String(c.n)[0])}</span><div class="bb"><b>${(()=>{const x=DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()];return x?uName(x):esc(c.n)})()}</b><div>${esc(c.m)}</div></div></div>`).join(''):'<p class="mu">ابدأ المحادثة...</p>'}</div>
-  <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="emo" aria-label="إيموجي">😊</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
+  <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="micToggle" aria-label="تشغيل المايك" aria-pressed="false" title="تشغيل أو كتم المايك">🎙️</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
   m.dataset.rid=r.id;const ns=m.querySelector('.seats');if(ns&&sy)ns.scrollTop=sy;
   const ch=$('#ch');ch.scrollTop=ch.scrollHeight;
   $('#lv').onclick=showRoomCloseChoice;
@@ -1326,7 +1346,28 @@ function renderRoom(m){
   roomRealtimeBind(r);
   const send=()=>{const input=$('#mi'),v=input.value.trim();if(!v)return;if(sendRoomChat(r,v)){input.value='';resizeComposer();if(!r.serverBacked)$('#mi').focus()}};
   $('#sd').onclick=send;$('#mi').oninput=resizeComposer;$('#mi').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};resizeComposer();
-  $('#emo').onclick=()=>{const input=$('#mi'),e=['😊','❤️','👍','🔥','😂'];input.value+=e[Math.random()*5|0];resizeComposer();input.focus()};
+  const micButton=$('#micToggle');
+  const syncMicButton=()=>{
+    if(!micButton)return;
+    const active=!!(talk||(r.talkingUsers||[]).includes(me));
+    micButton.textContent=active?'🔇':'🎙️';
+    micButton.setAttribute('aria-label',active?'كتم المايك':'تشغيل المايك');
+    micButton.setAttribute('aria-pressed',active?'true':'false');
+    micButton.title=active?'اضغط لكتم المايك':'اضغط لتشغيل المايك';
+    micButton.classList.toggle('mic-active',active);
+  };
+  syncMicButton();
+  if(micButton)micButton.onclick=async()=>{
+    if(micButton.disabled)return;
+    const enabled=!(talk||(r.talkingUsers||[]).includes(me));
+    if(!window.migoVoiceRoom||typeof window.migoVoiceRoom.setMicrophoneEnabled!=='function'){
+      toast('اتصال الصوت بالخادم غير جاهز، انتظر لحظة ثم حاول مرة أخرى');return;
+    }
+    micButton.disabled=true;
+    try{await window.migoVoiceRoom.setMicrophoneEnabled(enabled);}
+    catch(error){toast(error&&error.message?error.message:'تعذر تغيير حالة المايك');}
+    finally{micButton.disabled=false;syncMicButton();}
+  };
   if($('#dice'))$('#dice').onclick=()=>sendRoomChat(r,`🎲 ${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`);
   $('#gift').onclick=()=>{const u=U();if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
     const memberIds=[...new Set([...(r.online||[]),...r.seats.filter(Boolean),me])].filter(k=>DB.users[k]);
