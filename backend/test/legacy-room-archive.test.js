@@ -1,67 +1,34 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { archiveLegacyRooms } = require("../utils/archive-legacy-rooms");
-
-function matchesLegacy(row, filter) {
-  return row.systemVersion !== 2 &&
-    (row.legacyRoomCode == null) &&
-    String(row._id) === String(filter._id);
-}
+const { deleteLegacyRooms } = require("../utils/archive-legacy-rooms");
 
 function fakeRoom(rows) {
   return {
-    find(filter) {
-      return {
-        select() { return this; },
-        sort() { return this; },
-        async lean() {
-          return rows.filter(row => row.systemVersion !== 2 && row.legacyRoomCode == null)
-            .map(row => ({ _id: row._id, roomCode: row.roomCode }));
-        }
-      };
-    },
-    findOne(filter) {
-      return {
-        select() { return this; },
-        sort() { return this; },
-        async lean() {
-          const found = rows.filter(row => row.roomCode < 0).sort((a, b) => a.roomCode - b.roomCode)[0];
-          return found ? { roomCode: found.roomCode } : null;
-        }
-      };
-    },
-    async updateOne(filter, update) {
-      const row = rows.find(item => matchesLegacy(item, filter));
-      if (!row) return { modifiedCount: 0 };
-      Object.assign(row, update.$set);
-      return { modifiedCount: 1 };
+    async deleteMany(filter) {
+      assert.deepEqual(filter, { systemVersion: { $ne: 2 } });
+      const before = rows.length;
+      for (let i = rows.length - 1; i >= 0; i--) {
+        if (rows[i].systemVersion !== 2) rows.splice(i, 1);
+      }
+      return { deletedCount: before - rows.length };
     }
   };
 }
 
-test("legacy room archival is idempotent and preserves the original code", async () => {
+test("legacy room deletion removes only non-v2 rooms and is idempotent", async () => {
   const rows = [
-    { _id: "legacy-a", roomCode: 200123 },
-    { _id: "legacy-b", roomCode: 200124 },
-    { _id: "already-archived", roomCode: -8, legacyRoomCode: 200099, systemVersion: 1 },
-    { _id: "personal", roomCode: 77, systemVersion: 2, legacyRoomCode: null }
+    { _id: "legacy-with-version-1", roomCode: -8, systemVersion: 1, legacyRoomCode: 200099 },
+    { _id: "legacy-without-version", roomCode: 200123 },
+    { _id: "personal-a", roomCode: 77, systemVersion: 2 },
+    { _id: "personal-b", roomCode: 88, systemVersion: 2 }
   ];
   const Room = fakeRoom(rows);
 
-  const first = await archiveLegacyRooms(Room);
-  assert.deepEqual(first, { archived: 2 });
-  assert.equal(rows[0].legacyRoomCode, 200123);
-  assert.equal(rows[1].legacyRoomCode, 200124);
-  assert.equal(rows[0].status, "closed");
-  assert.equal(rows[0].systemVersion, 1);
-  assert.notEqual(rows[0].roomCode, 200123);
-  assert.equal(rows[2].roomCode, -8);
-  assert.equal(rows[2].legacyRoomCode, 200099);
-  assert.equal(rows[3].roomCode, 77);
-
+  assert.deepEqual(await deleteLegacyRooms(Room), { deleted: 2 });
+  assert.deepEqual(rows.map(row => row._id), ["personal-a", "personal-b"]);
   const snapshot = rows.map(row => ({ ...row }));
-  const second = await archiveLegacyRooms(Room);
-  assert.deepEqual(second, { archived: 0 });
+
+  assert.deepEqual(await deleteLegacyRooms(Room), { deleted: 0 });
   assert.deepEqual(rows, snapshot);
 });
