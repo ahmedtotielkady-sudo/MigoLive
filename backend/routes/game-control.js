@@ -46,9 +46,9 @@ router.get("/health", ownerOnly, async (_req, res, next) => {
       GameRound.aggregate([
         { $match: { createdAt: { $gte: since } } },
         { $group: { _id: "$gameId", rounds: { $sum: 1 }, bets: { $sum: "$bet" }, payouts: { $sum: "$payout" },
-          wins: { $sum: { $cond: [{ $gt: ["$payout", 0] }, 1, 0] } },
-          losses: { $sum: { $cond: [{ $eq: ["$payout", 0] }, 1, 0] } },
-          pending: { $sum: { $cond: [{ $in: ["$status", ["pending", "processing"]] }, 1, 0] } } } }
+          wins: { $sum: { $cond: [{ $and: [{ $eq: ["$status", "settled"] }, { $gt: ["$payout", 0] }] }, 1, 0] } },
+          losses: { $sum: { $cond: [{ $eq: ["$status", "lost"] }, 1, 0] } },
+          pending: { $sum: { $cond: [{ $eq: ["$status", "accepted"] }, 1, 0] } } } }
       ]),
       GameIssueReport.aggregate([
         { $match: { createdAt: { $gte: since }, status: { $in: ["open", "investigating"] } } },
