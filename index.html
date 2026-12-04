@@ -1450,7 +1450,19 @@ function roomRealtimeBind(r){
       if(typeof settings.image==='string')active.img=settings.image;
       render();
     });
-    socket.on('room:chat:message',payload=>{
+    socket.on('room:roster-updated',payload=>{
+ if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+ const active=room&&normRoom(room);if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
+ const settings=payload.settings||{},users=Object.keys(DB.users||{}),mapUids=values=>users.filter(k=>(values||[]).includes(Number(DB.users[k]&&DB.users[k].uid)));
+ active.hosts=mapUids(settings.hostUids);active.admins=mapUids(settings.adminUids);active.kicked=mapUids(settings.kickedUids);
+ save();if(rs)rsRender(true);render();
+});
+socket.on('room:kicked',payload=>{
+ if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+ const myUid=Number(DB.users[me]&&DB.users[me].uid);
+ if(myUid&&myUid===Number(payload.uid)){toast('تم إخراجك من الغرفة');leaveRoom(true)}
+});
+socket.on('room:chat:message',payload=>{
       if(!payload||Number(payload.roomCode||socket.__migoJoinedRoomCode)!==Number(socket.__migoJoinedRoomCode))return;
       const active=room&&normRoom(room);
       if(!active||Number(active.serverId||active.id)!==Number(socket.__migoJoinedRoomCode))return;
