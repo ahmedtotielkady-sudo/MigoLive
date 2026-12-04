@@ -221,7 +221,7 @@ router.post("/owner", async (req, res, next) => {
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
       // Resolve against the canonical MongoDB users collection, not a device-local
       // cache. Legacy accounts may predate the status field; only an explicit ban blocks them.
-      const manager = await User.findOne({ uid: managerUid }).session(session).select("_id uid status");
+      const manager = await User.findOne({ $or: [{ uid: managerUid }, { legacyUid: String(managerUid) }] }).session(session).select("_id uid legacyUid username displayName status");
       if (!manager) throw httpError(404, "لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم");
       if (manager.status === "banned") throw httpError(403, "هذا الحساب موقوف ولا يمكن تعيينه مديرًا لوكالة");
       const numericCodes = await Agency.find({ agencyCode: /^\d+$/ }).select("agencyCode").session(session).lean();
@@ -254,7 +254,7 @@ router.post("/owner", async (req, res, next) => {
       created = safeAgency(agency);
     });
     const io = req.app.get("io");
-    if (io) io.emit("owner:agencies-updated", { action: "created", agencyId: created.id, agencyCode: created.agencyCode });
+    if (io) { const payload = { action: "created", agencyId: created.id, agencyCode: created.agencyCode, managerUid: Number(req.body.managerUid), agency: created }; io.emit("owner:agencies-updated", payload); const manager = await User.findOne({ $or: [{ uid: Number(req.body.managerUid) }, { legacyUid: String(req.body.managerUid) }] }).select("_id").lean(); if (manager) io.to("user:" + String(manager._id)).emit("agency:membership-updated", payload); }
     return res.status(201).json({ ok: true, agency: created });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إنشاء الوكالة" });
