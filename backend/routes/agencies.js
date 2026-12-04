@@ -16,7 +16,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const router = express.Router();
 router.use(requireAuth);
 
-async function await emitAgencyUpdate(req, payload, userIds = []) {
+async function emitAgencyUpdate(req, payload, userIds = []) {
   const io = req.app.get("io");
   if (!io) return;
   const update = { ...payload, updatedAt: new Date().toISOString() };
