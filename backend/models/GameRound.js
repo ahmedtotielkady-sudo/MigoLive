@@ -18,5 +18,7 @@ const gameRoundSchema = new mongoose.Schema({
 
 gameRoundSchema.index({ userId: 1, gameId: 1, createdAt: -1 });
 gameRoundSchema.index({ gameId: 1, roundId: 1 });
+gameRoundSchema.index({ createdAt: 1 });
+gameRoundSchema.index({ status: 1, createdAt: 1 });
 
 module.exports = mongoose.models.GameRound || mongoose.model("GameRound", gameRoundSchema);

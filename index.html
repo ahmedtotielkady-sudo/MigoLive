@@ -1572,7 +1572,7 @@ function rOwner(m){
   if(ot==='coins')body=`<div class="card"><b>منح عملات</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم"><input class="in" id="am" type="number" placeholder="العدد (سالب للخصم)"><div class="err" id="er"></div><button class="btn g w" id="go">تنفيذ</button></div>
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
   if(ot==='agents')body=agentsOwnerHTML(agents);
-  if(ot==='users')body=users.map(([k,x])=>{const bn=isBanned(x);return `<div class="card"><div class="row"><div class="grow"><b>${esc(x.name)}</b> ${x.role!=='user'?`<span class="badge">${(ROLEL[x.role]||x.role).replace(/^\S+\s/,'')}</span>`:''} ${bn?`<span class="badge">${banTxt(x)}</span>`:''}<div class="mu">🪙 ${x.coins}</div></div>${x.role==='owner'?'':bn?`<button class="btn o s" data-ub="${k}">رفع الحظر</button>`:`<button class="btn o s" data-bn="${k}">${banFor===k?'إلغاء':'حظر'}</button>`}</div>${banFor===k&&!bn&&x.role!=='owner'?`<div class="sp"></div><div class="row"><input class="in grow" id="bd" type="number" min="1" inputmode="numeric" value="1" aria-label="المدة" style="margin:0"><select class="in" id="bu" aria-label="الوحدة" style="margin:0;width:auto"><option value="d">يوم</option><option value="m">شهر</option><option value="p">دائم</option></select></div><div class="err" id="be" role="alert"></div><button class="btn r s w" data-bc="${k}">تأكيد الحظر</button>`:''}</div>`}).join('');
+   if(ot==='users')body=ownerUsersHTML();
   if(ot==='hosts')body=DB.hosts.length?`<div class="tbw"><table><tr><th>المضيف</th><th>الغرفة</th><th>البدء</th><th>الانتهاء</th></tr>${DB.hosts.map(h=>`<tr><td>${esc(h.user)}</td><td>${esc(h.room)}</td><td>${h.t}</td><td>${h.end||'نشط'}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
   if(ot==='alog')body=logTable(DB.log.filter(l=>l.type!=='حساب'));
   if(ot==='ag')body=agencyOwnerHTML();
@@ -1609,6 +1609,7 @@ function rOwner(m){
   if(ot==='versions')ownerVersionsBind(m);
   if(ot==='games')ownerGamesBind(m);
   if(ot==='devices')ownerDevicesBind(m);
+  if(ot==='users')ownerUsersBind(m);
   if(ot==='audit')ownerAuditBind(m);
   m.querySelectorAll('[data-country-ok]').forEach(b=>b.onclick=()=>{if(!U()||U().role!=='owner')return toast('الموافقة للمالك فقط');const q=(DB.countryRequests||[]).find(x=>x.id==b.dataset.countryOk&&x.status==='pending'),u=q&&DB.users[q.user];if(!q||!u)return toast('الطلب غير موجود');if((+u.coins||0)<100000)return toast('رصيد المستخدم لم يعد كافياً');u.coins-=100000;u.country=q.country;u.countrySetOnce=true;q.status='approved';q.reviewed=Date.now();q.reviewedBy=me;logIt('المالك',`وافق على تغيير بلد ${u.name} إلى ${q.country} وخصم 100,000 عملة`);notifyUserResult(q.user,`تمت الموافقة على تغيير بلدك إلى ${q.country} وخصم 100,000 عملة`);save();toast('تمت الموافقة وتغيير البلد');render()});
   m.querySelectorAll('[data-country-no]').forEach(b=>b.onclick=()=>{if(!U()||U().role!=='owner')return toast('الرفض للمالك فقط');const q=(DB.countryRequests||[]).find(x=>x.id==b.dataset.countryNo&&x.status==='pending');if(!q)return;q.status='rejected';q.reviewed=Date.now();q.reviewedBy=me;logIt('المالك',`رفض طلب تغيير بلد الحساب ${q.user}`);notifyUserResult(q.user,`تم رفض طلب تغيير البلد إلى ${q.country}`);save();toast('تم رفض الطلب');render()});
@@ -1642,6 +1643,68 @@ function rOwner(m){
     save();render()};
 }
 
+
+
+function ownerUsersHTML(){
+ if(!U()||U().role!=='owner')return '<div class="card">إدارة جميع الحسابات متاحة لمالك التطبيق فقط.</div>';
+ return `<section class="owner-control-hero"><span class="owner-control-icon">👥</span><div class="owner-control-title"><span class="owner-eyebrow">GLOBAL MEMBER CONTROL</span><h4>إدارة جميع المستخدمين</h4><p>قائمة مباشرة من قاعدة بيانات الخادم تشمل الحسابات القديمة والجديدة، مع صلاحيات وإجراءات فورية.</p></div></section>
+ <div class="owner-control-stats"><div class="owner-control-stat"><span>كل الحسابات</span><b id="ou-total">—</b></div><div class="owner-control-stat"><span>النشطة</span><b id="ou-active">—</b></div><div class="owner-control-stat"><span>الموقوفة</span><b id="ou-banned">—</b></div></div>
+ <section class="card owner-control-card"><div class="row"><input class="in grow" id="ou-q" placeholder="ابحث بالاسم أو اسم المستخدم أو ID" style="margin:0"><button class="btn o s" id="ou-search">بحث</button></div>
+ <div class="row" style="margin-top:8px"><select class="in grow" id="ou-status" style="margin:0"><option value="all">كل الحالات</option><option value="active">الحسابات النشطة</option><option value="banned">الحسابات الموقوفة</option></select><button class="btn o s" id="ou-refresh">↻ تحديث</button></div>
+ <div id="ou-state" class="owner-inline-state">جارٍ تحميل الحسابات من الخادم…</div><div id="ou-list"></div>
+ <div class="row" style="margin-top:10px"><button class="btn o s grow" id="ou-prev">السابق</button><span class="mu" id="ou-page">صفحة 1</span><button class="btn o s grow" id="ou-next">التالي</button></div></section>
+ <div class="owner-info-note"><b>صلاحيات المالك</b><p>يمكنك تعديل الاسم، ترقية الحساب إلى مشرف أو إعادته لمستخدم، إيقافه أو فك الإيقاف، إنهاء جلسته، وإعادة تعيين كلمة مروره. لا يمكن تعديل حساب المالك الأساسي.</p></div>`;
+}
+async function ownerUsersBind(m){
+ if(!U()||U().role!=='owner')return toast('إدارة المستخدمين للمالك فقط');
+ const $u=id=>m.querySelector('#ou-'+id),state=$u('state'),list=$u('list');
+ let page=1,total=0,pages=1,loading=false;
+ const load=async()=>{
+  if(loading)return;loading=true;state.classList.remove('is-error');state.textContent='جارٍ تحميل الحسابات من قاعدة البيانات…';list.innerHTML='';
+  try{
+   const qs=new URLSearchParams({page:String(page),limit:'30',status:$u('status').value});
+   if($u('q').value.trim())qs.set('q',$u('q').value.trim());
+   const [data,summary]=await Promise.all([window.migoApi('/admin/users?'+qs.toString()),window.migoApi('/admin/users/summary')]);
+   total=Number(data.total)||0;pages=Math.max(1,Number(data.pages)||1);
+   $u('total').textContent=fmt(summary.totalUsers||0);
+   $u('active').textContent=fmt(summary.activeUsers||0);
+   $u('banned').textContent=fmt(summary.bannedUsers||0);
+   $u('page').textContent='صفحة '+page+' من '+pages+' · '+fmt(total)+' نتيجة';
+   list.innerHTML=(data.users||[]).map(x=>{
+    const isOwner=x.role==='owner',banned=x.status==='banned',created=x.createdAt?new Date(x.createdAt).toLocaleDateString('ar-EG'):'—',last=x.lastLoginAt?new Date(x.lastLoginAt).toLocaleString('ar-EG'):'لم يسجل الدخول';
+    return `<article class="card"><div class="row"><div class="av">${esc((x.displayName||x.username||'?').slice(0,1))}</div><div class="grow"><b>${esc(x.displayName||x.username)}</b> ${isOwner?'<span class="badge">المالك</span>':x.role==='admin'?'<span class="badge">مشرف</span>':''}<div class="mu">ID ${esc(x.uid)} · @${esc(x.username)} · 🪙 ${fmt(x.coins)}</div><div class="mu">${banned?'⛔ الحساب موقوف':'🟢 الحساب نشط'} · إنشاء: ${created}</div><div class="mu">آخر دخول: ${last}</div></div></div>
+    ${isOwner?'':`<div class="sec" style="margin-top:10px"><button class="btn o s" data-ou-action="name" data-uid="${x.uid}">تعديل الاسم</button><button class="btn o s" data-ou-action="role" data-uid="${x.uid}">${x.role==='admin'?'إزالة المشرف':'ترقية لمشرف'}</button><button class="btn ${banned?'o':'r'} s" data-ou-action="${banned?'unban':'ban'}" data-uid="${x.uid}">${banned?'فك الإيقاف':'إيقاف الحساب'}</button><button class="btn o s" data-ou-action="logout" data-uid="${x.uid}">إنهاء الجلسة</button><button class="btn o s" data-ou-action="password" data-uid="${x.uid}">تعيين كلمة مرور</button></div>`}</article>`;
+   }).join('')||'<div class="owner-empty-state"><span>👥</span><b>لا توجد حسابات مطابقة</b><p>غيّر البحث أو فلتر الحالة.</p></div>';
+   state.textContent='تم تحميل الحسابات من الخادم مباشرة.';
+   $u('prev').disabled=page<=1;$u('next').disabled=page>=pages;
+  }catch(e){state.classList.add('is-error');state.textContent='تعذر تحميل الحسابات: '+(e.message||'خطأ اتصال');}
+  finally{loading=false;}
+ };
+ const act=async(btn)=>{
+  if(!U()||U().role!=='owner')return toast('هذه العملية للمالك فقط');
+  const action=btn.dataset.ouAction,uid=btn.dataset.uid;let path='/admin/users/'+encodeURIComponent(uid),opts={method:'POST',body:JSON.stringify({})};
+  if(action==='name'){
+   const name=prompt('اكتب الاسم الجديد:');if(name===null)return;if(name.trim().length<2||name.trim().length>40)return toast('الاسم يجب أن يكون من حرفين إلى 40 حرفًا');
+   opts={method:'PATCH',body:JSON.stringify({displayName:name.trim()})};
+  }else if(action==='role'){
+   const isAdmin=btn.textContent.includes('إزالة');opts={method:'PATCH',body:JSON.stringify({role:isAdmin?'user':'admin'})};
+  }else if(action==='ban'){
+   const reason=prompt('سبب إيقاف الحساب (اختياري):')||'قرار المالك';opts={method:'POST',body:JSON.stringify({reason})};path+='/ban';
+  }else if(action==='unban'){path+='/unban';}
+  else if(action==='logout'){if(!confirm('إنهاء جلسة هذا المستخدم فورًا؟'))return;path+='/logout';}
+  else if(action==='password'){
+   const password=prompt('أدخل كلمة المرور الجديدة (8 أحرف على الأقل):');if(password===null)return;if(password.length<8)return toast('كلمة المرور قصيرة');opts={method:'POST',body:JSON.stringify({newPassword:password})};path+='/reset-password';
+  }
+  btn.disabled=true;
+  try{const result=await window.migoApi(path,opts);toast(result.message||'تم تنفيذ الإجراء بنجاح');await load();}
+  catch(e){toast(e.message||'تعذر تنفيذ الإجراء');btn.disabled=false;}
+ };
+ list.onclick=e=>{const btn=e.target.closest('[data-ou-action]');if(btn)act(btn);};
+ $u('search').onclick=()=>{page=1;load()};$u('refresh').onclick=load;$u('status').onchange=()=>{page=1;load()};
+ $u('q').onkeydown=e=>{if(e.key==='Enter'){page=1;load()}};
+ $u('prev').onclick=()=>{if(page>1){page--;load()}};$u('next').onclick=()=>{if(page<pages){page++;load()}};
+ await load();
+}
 
 /* ===== Server-controlled application updates ===== */
 function appUpdateOwnerHTML(){
@@ -1832,7 +1895,8 @@ function ownerDashboardHTML(tabsO=[]){
  return `<section class="owner-summary card"><b>📊 ملخص التطبيق</b><div class="owner-stats">
  <div><span>الحسابات</span><b id="owner-global-user-count">جارٍ التحميل…</b></div><div><span>إجمالي عملات المستخدمين</span><b id="owner-global-coin-total">جارٍ التحميل…</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
  <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>دخلوا آخر 5 دقائق</span><b id="owner-recent-login">جارٍ التحميل…</b></div><div><span>غرف مفتوحة بالخادم</span><b id="owner-open-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب معلقة</span><b id="owner-active-rounds">جارٍ التحميل…</b></div><div><span>حالة قاعدة البيانات</span><b id="owner-db-status">جارٍ الفحص…</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
- </div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
+ <div><span>مستخدمون داخل الغرف الآن</span><b id="owner-live-room-users">جارٍ التحميل…</b></div><div><span>اتصالات الغرف النشطة</span><b id="owner-live-room-connections">جارٍ التحميل…</b></div><div><span>الغرف ذات الحضور الفعلي</span><b id="owner-live-presence-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب متأخرة +10 دقائق</span><b id="owner-stale-rounds">جارٍ التحميل…</b></div>
+ </div><div class="owner-live-games" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🎮 نشاط الألعاب خلال آخر 24 ساعة</b><div id="owner-games-health" class="mu" style="margin-top:8px">جارٍ تحميل بيانات الألعاب…</div></div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
 }
 function ownerDashboardBind(m){
@@ -1853,15 +1917,34 @@ function ownerDashboardBind(m){
   };
   load();
   const recent=m.querySelector('#owner-recent-login'),rooms=m.querySelector('#owner-open-rooms'),rounds=m.querySelector('#owner-active-rounds'),db=m.querySelector('#owner-db-status');
+  const liveUsers=m.querySelector('#owner-live-room-users'),liveConnections=m.querySelector('#owner-live-room-connections'),liveRooms=m.querySelector('#owner-live-presence-rooms'),stale=m.querySelector('#owner-stale-rounds'),games=m.querySelector('#owner-games-health');
   if(recent&&rooms&&rounds&&db){
-    window.migoApi('/wallet/admin/overview').then(data=>{
-      recent.textContent=fmt(data.activeUsers5m||0);
-      rooms.textContent=fmt(data.openRooms||0);
-      rounds.textContent=fmt(data.activeRounds||0);
-      db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
-    }).catch(()=>{
-      recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
-    });
+    const refreshOverview=async()=>{
+      try{
+        const data=await window.migoApi('/wallet/admin/overview');
+        recent.textContent=fmt(data.activeUsers5m||0);
+        rooms.textContent=fmt(data.openRooms||0);
+        rounds.textContent=fmt(data.activeRounds||0);
+        db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
+        if(liveUsers)liveUsers.textContent=fmt(data.liveRoomUsers||0);
+        if(liveConnections)liveConnections.textContent=fmt(data.liveRoomConnections||0);
+        if(liveRooms)liveRooms.textContent=fmt(data.livePresenceRooms||0);
+        if(stale)stale.textContent=fmt(data.staleRounds10m||0);
+        if(games){
+          const rows=Array.isArray(data.games24h)?data.games24h:[];
+          games.innerHTML=rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(x.gameId)} · ${fmt(x.rounds)} جولة</span><span>رهانات ${fmt(x.bet)} · جوائز ${fmt(x.payout)} · معلقة ${fmt(x.pending)}</span></div>`).join('')||'لا توجد جولات ألعاب خلال آخر 24 ساعة';
+        }
+      }catch(error){
+        recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
+        if(liveUsers)liveUsers.textContent='تعذر التحميل';
+        if(liveConnections)liveConnections.textContent='تعذر التحميل';
+        if(liveRooms)liveRooms.textContent='تعذر التحميل';
+        if(stale)stale.textContent='تعذر التحميل';
+        if(games)games.textContent='تعذر تحميل نشاط الألعاب';
+      }
+    };
+    refreshOverview();
+    const timer=setInterval(()=>{if(!m.isConnected){clearInterval(timer);return}refreshOverview()},30000);
   }
 }
 window.__migoOwnerSectionBack=function(){
