@@ -18,6 +18,8 @@ test("owner game center exposes server-side game health and issue workflow", () 
   assert.match(route, /router\.put\("\/reports\/:reportId", ownerOnly/);
   assert.match(model, /severity/);
   assert.match(server, /require\("\.\/routes\/game-control"\)/);
-  assert.match(frontend, /owner-game-center/);
+  assert.match(frontend, /مركز مراقبة وتحكم الألعاب/);
+  assert.match(frontend, /migo:game:report/);
+  assert.match(frontend, /ownerGamesBind/);
   assert.match(frontend, /\['games','🎮 مركز مراقبة الألعاب'\]/);
 });
