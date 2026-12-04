@@ -52,7 +52,7 @@ router.post("/send", async (req, res) => {
             existing.amount !== gift.coins || existing.type !== "gift" || existing.description !== gift.name || (existing.requestHash && existing.requestHash !== requestHash)) {
           throw Object.assign(new Error("معرّف العملية مستخدم لطلب مختلف"), { status: 409 });
         }
-        const sender = await User.findById(req.auth.sub).session(session).select("coins");
+        const sender = await User.findById(req.auth.sub).session(session).select("coins uid");
         if (!sender) throw Object.assign(new Error("الحساب غير موجود"), { status: 404 });
         result = { coins: sender.coins, transactionId: String(existing._id), repeated: true };
         return;
@@ -78,14 +78,18 @@ router.post("/send", async (req, res) => {
         from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - gift.coins, afterBalance: Number(recipientAfter.coins), amount: gift.coins, type: "gift",
         description: gift.name, idempotencyKey: key, requestHash
       }], { session });
-      result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
+      result = { coins: sender.coins, senderUid: Number(sender.uid), recipientCoins: Number(recipientAfter.coins), transactionId: String(tx._id), repeated: false };
     });
     if (!result.repeated && recipientSocketId) {
       const io = req.app.get("io");
-      if (io) io.to("user:" + recipientSocketId).emit("gift:received", {
-        senderUid: null, recipientUid, gift, roomCode, transactionId: result.transactionId,
-        coins: result.coins, receivedAt: new Date().toISOString()
-      });
+      if (io) {
+        io.to("user:" + String(req.auth.sub)).emit("wallet:updated", { uid: Number(result.senderUid), coins: Number(result.coins) });
+        io.to("user:" + recipientSocketId).emit("wallet:updated", { uid: Number(recipientUid), coins: Number(result.recipientCoins) });
+        io.to("user:" + recipientSocketId).emit("gift:received", {
+          senderUid: Number(result.senderUid), recipientUid, gift, roomCode, transactionId: result.transactionId,
+          coins: Number(result.recipientCoins), receivedAt: new Date().toISOString()
+        });
+      }
     }
     return res.status(200).json({ ok: true, gift, recipientUid, roomCode, ...result });
   } catch (error) {
