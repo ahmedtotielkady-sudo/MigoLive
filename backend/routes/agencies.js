@@ -29,7 +29,7 @@ async function activeActor(userId, session) {
   let query = User.findById(userId).select("_id uid role status");
   if (session) query = query.session(session);
   const actor = await query.lean();
-  if (!actor || actor.status !== "active") throw httpError(401, "الحساب غير نشط");
+  if (!actor || actor.status === "banned") throw httpError(401, "الحساب غير نشط");
   return actor;
 }
 async function requireOwner(userId, session) {
@@ -221,7 +221,13 @@ router.post("/owner", async (req, res, next) => {
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
       // Resolve against the canonical MongoDB users collection, not a device-local
       // cache. Legacy accounts may predate the status field; only an explicit ban blocks them.
-      const manager = await User.findOne({ uid: managerUid }).session(session).select("_id uid status");
+      // Search the canonical users collection without Mongoose casting so historical
+      // accounts whose uid was stored as a string are found as well as numeric UIDs.
+      // Never fall back to device-local DB.users: MongoDB remains authoritative.
+      const managerRecord = await User.collection.findOne({
+        uid: { $in: [managerUid, String(managerUid)] }
+      }, { session, projection: { _id: 1, uid: 1, status: 1 } });
+      const manager = managerRecord ? await User.findById(managerRecord._id).session(session).select("_id uid status") : null;
       if (!manager) throw httpError(404, "لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم");
       if (manager.status === "banned") throw httpError(403, "هذا الحساب موقوف ولا يمكن تعيينه مديرًا لوكالة");
       const numericCodes = await Agency.find({ agencyCode: /^\d+$/ }).select("agencyCode").session(session).lean();
