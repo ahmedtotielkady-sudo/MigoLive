@@ -731,7 +731,7 @@ router.get("/:agencyId/requests", async (req, res) => {
     const agency = await Agency.findById(req.params.agencyId).lean();
     if (!agency) return res.status(404).json({ ok: false, message: "الوكالة غير موجودة" });
     await agencyAccess(req.auth.sub, agency, ["manager"]);
-    const rows = await AgencyMembership.find({ agencyId: agency._id, status: "pending" })
+    const rows = await AgencyMembership.find({ agencyId: agency._id, status: "pending", invitation: { $ne: true } })
       .populate("userId", "uid username displayName avatar").sort({ createdAt: 1 }).limit(300).lean();
     return res.json({ ok: true, requests: rows.filter(row => row.userId).map(row => ({
       uid: row.userId.uid, username: row.userId.username, displayName: row.userId.displayName,
@@ -817,11 +817,44 @@ router.get("/discover", async (req, res) => {
 router.get("/mine", async (req, res, next) => {
   try {
     await activeActor(req.auth.sub);
-    const memberships = await AgencyMembership.find({ userId: req.auth.sub, status: "active" }).populate("agencyId").lean();
-    return res.json({ ok: true, agencies: memberships.filter(m => m.agencyId).map(m => ({ membership: { type: m.memberType, permissions: m.permissions }, agency: safeAgency(m.agencyId) })) });
+    const [memberships, invitations] = await Promise.all([AgencyMembership.find({ userId: req.auth.sub, status: "active" }).populate("agencyId").lean(), AgencyMembership.find({ userId: req.auth.sub, status: "pending", invitation: true }).populate("agencyId").lean()]);
+    const mapMembership = m => ({ membership: { type: m.memberType, permissions: m.permissions, status: m.status }, agency: safeAgency(m.agencyId) });
+    return res.json({ ok: true, agencies: memberships.filter(m => m.agencyId).map(mapMembership), invitations: invitations.filter(m => m.agencyId).map(mapMembership) });
   } catch (error) { return next(error); }
 });
 
+// Accept or reject a pending invitation sent by an agency manager.
+router.patch("/:agencyId/invitation", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let decision, targetUserId, managerUserId;
+    await session.withTransaction(async () => {
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const actor = await activeActor(req.auth.sub, session);
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency || agency.status !== "active") throw httpError(404, "الوكالة غير متاحة");
+      const membership = await AgencyMembership.findOne({ agencyId: agency._id, userId: actor._id, status: "pending", invitation: true }).session(session);
+      if (!membership) throw httpError(404, "لا توجد دعوة معلقة لهذه الوكالة");
+      const action = String(req.body.action || "");
+      if (action === "accept") {
+        if (membership.memberType === "host") {
+          const other = await AgencyMembership.findOne({ userId: actor._id, memberType: "host", status: "active" }).session(session);
+          if (other) throw httpError(409, "أنت مرتبط بالفعل بوكالة مضيفين أخرى");
+        }
+        membership.status = "active"; membership.invitation = false; membership.joinedAt = new Date(); membership.removedAt = null; membership.removalReason = ""; decision = "accepted";
+      } else if (action === "reject") {
+        membership.status = "removed"; membership.invitation = false; membership.removedAt = new Date(); membership.removalReason = "رفض المستخدم دعوة الوكالة"; decision = "rejected";
+      } else throw httpError(400, "الاختيار غير صحيح");
+      await membership.save({ session }); targetUserId = String(actor._id); managerUserId = String(agency.managerUserId);
+      await audit(session, actor, "agency.invitation." + decision, "agency", agency._id, decision === "accepted" ? "قبول دعوة وكالة" : "رفض دعوة وكالة", { memberType: membership.memberType });
+    });
+    await emitAgencyUpdate(req, { action: "invitation-" + decision, agencyId: req.params.agencyId }, [targetUserId, managerUserId]);
+    return res.json({ ok: true, decision });
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "أنت مرتبط بالفعل بوكالة مضيفين أخرى" });
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحديث الدعوة" });
+  } finally { await session.endSession(); }
+});
 router.get("/:agencyId/hosts/:uid/gifts", async (req, res) => {
   try {
     if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
@@ -909,20 +942,15 @@ router.post("/:agencyId/members", async (req, res) => {
       const existing = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id, memberType }).session(session);
       if (existing && existing.status === "active") {
         if (existing.commissionRateBps !== rate) throw httpError(409, "المستخدم عضو بالفعل بنسبة عمولة مختلفة");
-        result = existing; repeated = true;
-        return;
+        result = existing; repeated = true; return;
       }
+      if (existing && existing.status === "pending" && existing.invitation === true) { result = existing; repeated = true; return; }
       if (existing) {
-        existing.status = "active"; existing.invitedBy = actor._id;
+        existing.status = "pending"; existing.invitation = true; existing.invitedBy = actor._id;
         existing.joinedAt = new Date(); existing.removedAt = null; existing.removalReason = "";
-        existing.commissionRateBps = rate;
-        await existing.save({ session });
-        result = existing;
+        existing.commissionRateBps = rate; await existing.save({ session }); result = existing;
       } else {
-        [result] = await AgencyMembership.create([{
-          agencyId: agency._id, userId: target._id, memberType,
-          status: "active", invitedBy: actor._id, commissionRateBps: rate
-        }], { session });
+        [result] = await AgencyMembership.create([{ agencyId: agency._id, userId: target._id, memberType, status: "pending", invitation: true, invitedBy: actor._id, commissionRateBps: rate }], { session });
       }
       await audit(session, actor, "agency.member.added", "agency", agency._id, req.body.reason || "إضافة عضو", { uid, memberType });
     });
@@ -930,9 +958,9 @@ router.post("/:agencyId/members", async (req, res) => {
       const io = req.app.get("io");
       if (io) {
         const update = {
-          action: "member-added", uid: targetUid, userId: targetUserId,
+          action: "member-invited", uid: targetUid, userId: targetUserId,
           agency: agencySnapshot, memberType: result.memberType,
-          status: result.status, membershipId: String(result._id),
+          status: result.status, invitation: true, membershipId: String(result._id),
           updatedAt: new Date().toISOString()
         };
         io.to("user:" + targetUserId).emit("agency:membership-updated", update);
@@ -941,7 +969,7 @@ router.post("/:agencyId/members", async (req, res) => {
         io.emit("agency:changed", update);
       }
     }
-    return res.status(201).json({ ok: true, membershipId: String(result._id), repeated });
+    return res.status(repeated ? 200 : 202).json({ ok: true, membershipId: String(result._id), repeated, status: result.status, invitation: true, message: repeated ? "الدعوة موجودة بالفعل" : "تم إرسال الدعوة إلى حساب المستخدم" });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "المستخدم مرتبط بالفعل بوكالة مضيفين نشطة" });
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إضافة العضو" });
