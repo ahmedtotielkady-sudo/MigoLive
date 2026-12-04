@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const userSchema = new mongoose.Schema({
   uid: { type: Number, required: true, unique: true, index: true },
+  // Original account IDs retained for older imported accounts.
+  legacyUid: { type: String, default: undefined, trim: true, index: true },
   username: { type: String, required: true, unique: true, lowercase: true, trim: true, minlength: 3, maxlength: 24, index: true },
   displayName: { type: String, required: true, trim: true, maxlength: 40 },
   phone: { type: String, default: undefined },
