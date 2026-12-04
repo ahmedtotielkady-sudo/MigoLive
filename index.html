@@ -752,14 +752,16 @@ addEventListener('message',e=>{const d=e.data;
   else if(d.t==='migo:game:request'){
     const requestId=String(d.requestId||''),gameId=String(d.gameId||''),action=String(d.action||''),payload=d.payload&&typeof d.payload==='object'&&!Array.isArray(d.payload)?d.payload:{};
     const reply=packet=>{try{e.source.postMessage(Object.assign({t:'migo:game:response',requestId},packet),'*')}catch(_){}};
-    if(!/^[A-Za-z0-9_-]{16,80}$/.test(requestId)||gameId!=='pizza'||!['state','bet','spin','refund'].includes(action)){reply({ok:false,status:400,message:'لم يتم إتمام العملية'});return}
+    const gameActions={pizza:['state','bet','spin','refund'],'wheel-animals':['spin'],'fruit-luck':['spin'],'big-warrior':['fight']};
+    if(!/^[A-Za-z0-9_-]{16,80}$/.test(requestId)||!gameActions[gameId]||!gameActions[gameId].includes(action)){reply({ok:false,status:400,message:'طلب اللعبة غير مدعوم'});return}
     (async()=>{
       try{
         if(typeof window.migoApi!=='function')throw Object.assign(new Error('API unavailable'),{status:503});
         const options=action==='state'?{}:{method:'POST',headers:{'Idempotency-Key':requestId},body:JSON.stringify(payload)};
+        const endpoint=gameId==='pizza'?'/games/pizza/'+action:gameId==='wheel-animals'?'/games/wheel-animals/spin':gameId==='fruit-luck'?'/games/fruit-luck/spin':'/games/big-warrior/fight';
         let result,lastError;
         for(let attempt=0;attempt<3;attempt++){
-          try{result=await window.migoApi('/games/pizza/'+action,options);lastError=null;break}
+          try{result=await window.migoApi(endpoint,options);lastError=null;break}
           catch(error){lastError=error;if(Number(error.status)>=400&&Number(error.status)<500&&Number(error.status)!==408&&Number(error.status)!==429)break;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}
         }
         if(lastError)throw lastError;
