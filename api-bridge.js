@@ -153,7 +153,8 @@
   }
   async function checkMaintenance(){
     try{
-      const headers={};if(token())headers.Authorization='Bearer '+token();
+      const headers=await deviceHeaders();
+      if(token())headers.Authorization='Bearer '+token();
       const response=await fetch(API+'/maintenance/status',{headers,cache:'no-store'});
       if(!response.ok)return;
       const data=await response.json(),policy=data.maintenance||{};
