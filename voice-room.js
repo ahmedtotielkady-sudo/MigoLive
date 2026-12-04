@@ -41,6 +41,7 @@
             SPEAKER_SEAT_REQUIRED: "اجلس على مقعد متحدث قبل فتح المايك",
             MIC_ALREADY_ACTIVE: "الميكروفون مستخدم من اتصال آخر",
             SEAT_OCCUPIED: "المقعد مشغول بالفعل",
+            SEAT_LOCKED: "هذا المايك مقفول من إدارة الغرفة",
             SEATS_FULL: "لا توجد مقاعد متاحة",
             FORBIDDEN: "ليست لديك صلاحية تنفيذ هذا الإجراء",
             LIVEKIT_NOT_CONNECTED: "تعذر تفعيل اتصال الصوت",
