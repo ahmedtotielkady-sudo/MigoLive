@@ -855,6 +855,45 @@ router.patch("/:agencyId/invitation", async (req, res) => {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحديث الدعوة" });
   } finally { await session.endSession(); }
 });
+router.get("/:agencyId/stats", async (req, res) => {
+  try {
+    if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
+    const agency = await Agency.findById(req.params.agencyId).lean();
+    if (!agency || agency.type !== "host") return res.status(404).json({ ok: false, message: "وكالة المضيفين غير موجودة" });
+    await agencyAccess(req.auth.sub, agency, ["manager"]);
+    const [members, manager] = await Promise.all([
+      AgencyMembership.find({ agencyId: agency._id, memberType: "host", status: "active" }).select("userId joinedAt").lean(),
+      User.findById(agency.managerUserId).select("uid username displayName avatar status").lean()
+    ]);
+    const ids = members.map(m => m.userId).filter(Boolean);
+    const [totals, daily] = ids.length ? await Promise.all([
+      WalletTransaction.aggregate([
+        { $match: { to: { $in: ids }, type: "gift" } },
+        { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ]),
+      WalletTransaction.aggregate([
+        { $match: { to: { $in: ids }, type: "gift" } },
+        { $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } },
+          total: { $sum: "$amount" }, count: { $sum: 1 }
+        } },
+        { $sort: { _id: -1 } }, { $limit: 90 }
+      ])
+    ]) : [[], []];
+    return res.json({
+      ok: true,
+      agency: { id: String(agency._id), name: agency.name, agencyCode: agency.agencyCode },
+      manager: manager ? { uid: manager.uid, username: manager.username, displayName: manager.displayName, status: manager.status } : null,
+      hostCount: ids.length,
+      totalGifts: Number(totals[0] && totals[0].total) || 0,
+      giftCount: Number(totals[0] && totals[0].count) || 0,
+      dailyGifts: daily.map(row => ({ date: row._id, total: Number(row.total) || 0, count: Number(row.count) || 0 }))
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل إحصائيات الوكالة" });
+  }
+});
+
 router.get("/:agencyId/hosts/:uid/gifts", async (req, res) => {
   try {
     if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
