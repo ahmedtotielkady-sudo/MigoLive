@@ -120,7 +120,9 @@ test("collective room mic controls are permission-checked, persisted, and broadc
   assert.match(realtime, /emitRoom\(roomCode, "room:mic-lock-state"/);
   assert.match(realtime, /emitRoom\(roomCode, "host:mute-state"/);
   assert.match(realtime, /action === "clear-seats"/);
-  assert.match(realtime, /emitRoom\(roomCode, "seats:state", \{ seats: \[\] \}\)/);
+  assert.match(realtime, /emitRoom\(roomCode, "seats:state", \{ seats \}\)/);
+  assert.match(realtime, /const retainedSeats = \(room\.speakerSeats \|\| \[\]\)\.filter/);
+  assert.match(realtime, /protectedUsers\.has\(String\(seat\.userId\)\)/);
   assert.match(realtime, /action === "clear-chat"/);
   assert.match(realtime, /RoomMessage\.deleteMany\(\{ roomCode \}\)/);
   assert.match(realtime, /emitRoom\(roomCode, "room:chat:cleared"/);
