@@ -152,7 +152,7 @@ router.post("/:uid/ban", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] });
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن حظر مالك التطبيق" });
@@ -182,7 +182,7 @@ router.post("/:uid/unban", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] });
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     target.status = "active";
     // A previously banned user must sign in again; never restore an old session.
@@ -247,7 +247,7 @@ router.post("/:uid/logout", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] });
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن إنهاء جلسة مالك التطبيق" });
@@ -289,7 +289,7 @@ router.post("/:uid/reset-password", passwordResetLimiter, async (req, res, next)
       return res.status(400).json({ ok: false, message: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل وألا تتجاوز 72 بايتًا" });
     }
 
-    const target = await User.findOne({ uid });
+    const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] });
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن تغيير كلمة مرور مالك التطبيق من إدارة الأعضاء" });
