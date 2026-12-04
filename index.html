@@ -1832,7 +1832,8 @@ function ownerDashboardHTML(tabsO=[]){
  return `<section class="owner-summary card"><b>📊 ملخص التطبيق</b><div class="owner-stats">
  <div><span>الحسابات</span><b id="owner-global-user-count">جارٍ التحميل…</b></div><div><span>إجمالي عملات المستخدمين</span><b id="owner-global-coin-total">جارٍ التحميل…</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
  <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>دخلوا آخر 5 دقائق</span><b id="owner-recent-login">جارٍ التحميل…</b></div><div><span>غرف مفتوحة بالخادم</span><b id="owner-open-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب معلقة</span><b id="owner-active-rounds">جارٍ التحميل…</b></div><div><span>حالة قاعدة البيانات</span><b id="owner-db-status">جارٍ الفحص…</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
- </div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
+ <div><span>مستخدمون داخل الغرف الآن</span><b id="owner-live-room-users">جارٍ التحميل…</b></div><div><span>اتصالات الغرف النشطة</span><b id="owner-live-room-connections">جارٍ التحميل…</b></div><div><span>الغرف ذات الحضور الفعلي</span><b id="owner-live-presence-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب متأخرة +10 دقائق</span><b id="owner-stale-rounds">جارٍ التحميل…</b></div>
+ </div><div class="owner-live-games" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🎮 نشاط الألعاب خلال آخر 24 ساعة</b><div id="owner-games-health" class="mu" style="margin-top:8px">جارٍ تحميل بيانات الألعاب…</div></div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
 }
 function ownerDashboardBind(m){
@@ -1853,15 +1854,34 @@ function ownerDashboardBind(m){
   };
   load();
   const recent=m.querySelector('#owner-recent-login'),rooms=m.querySelector('#owner-open-rooms'),rounds=m.querySelector('#owner-active-rounds'),db=m.querySelector('#owner-db-status');
+  const liveUsers=m.querySelector('#owner-live-room-users'),liveConnections=m.querySelector('#owner-live-room-connections'),liveRooms=m.querySelector('#owner-live-presence-rooms'),stale=m.querySelector('#owner-stale-rounds'),games=m.querySelector('#owner-games-health');
   if(recent&&rooms&&rounds&&db){
-    window.migoApi('/wallet/admin/overview').then(data=>{
-      recent.textContent=fmt(data.activeUsers5m||0);
-      rooms.textContent=fmt(data.openRooms||0);
-      rounds.textContent=fmt(data.activeRounds||0);
-      db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
-    }).catch(()=>{
-      recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
-    });
+    const refreshOverview=async()=>{
+      try{
+        const data=await window.migoApi('/wallet/admin/overview');
+        recent.textContent=fmt(data.activeUsers5m||0);
+        rooms.textContent=fmt(data.openRooms||0);
+        rounds.textContent=fmt(data.activeRounds||0);
+        db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
+        if(liveUsers)liveUsers.textContent=fmt(data.liveRoomUsers||0);
+        if(liveConnections)liveConnections.textContent=fmt(data.liveRoomConnections||0);
+        if(liveRooms)liveRooms.textContent=fmt(data.livePresenceRooms||0);
+        if(stale)stale.textContent=fmt(data.staleRounds10m||0);
+        if(games){
+          const rows=Array.isArray(data.games24h)?data.games24h:[];
+          games.innerHTML=rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(x.gameId)} · ${fmt(x.rounds)} جولة</span><span>رهانات ${fmt(x.bet)} · جوائز ${fmt(x.payout)} · معلقة ${fmt(x.pending)}</span></div>`).join('')||'لا توجد جولات ألعاب خلال آخر 24 ساعة';
+        }
+      }catch(error){
+        recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
+        if(liveUsers)liveUsers.textContent='تعذر التحميل';
+        if(liveConnections)liveConnections.textContent='تعذر التحميل';
+        if(liveRooms)liveRooms.textContent='تعذر التحميل';
+        if(stale)stale.textContent='تعذر التحميل';
+        if(games)games.textContent='تعذر تحميل نشاط الألعاب';
+      }
+    };
+    refreshOverview();
+    const timer=setInterval(()=>{if(!m.isConnected){clearInterval(timer);return}refreshOverview()},30000);
   }
 }
 window.__migoOwnerSectionBack=function(){
