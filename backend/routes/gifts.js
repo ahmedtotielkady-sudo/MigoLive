@@ -41,6 +41,7 @@ router.post("/send", async (req, res) => {
   }
 
   const session = await mongoose.startSession();
+  let recipientSocketId = null;
   try {
     let result;
     await session.withTransaction(async () => {
@@ -59,6 +60,7 @@ router.post("/send", async (req, res) => {
 
       const recipient = await User.findOne({ uid: recipientUid, status: "active" }).session(session).select("_id uid displayName username");
       if (!recipient) throw Object.assign(new Error("المستلم غير موجود"), { status: 404 });
+      recipientSocketId = String(recipient._id);
       if (String(recipient._id) === req.auth.sub) throw Object.assign(new Error("لا يمكنك إهداء نفسك"), { status: 400 });
       const room = await Room.findOne({ roomCode, status: "open", members: { $all: [req.auth.sub, recipient._id] } }).session(session).select("_id");
       if (!room) throw Object.assign(new Error("يجب أن تكون أنت والمستلم داخل الغرفة"), { status: 403 });
@@ -78,6 +80,13 @@ router.post("/send", async (req, res) => {
       }], { session });
       result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
     });
+    if (!result.repeated && recipientSocketId) {
+      const io = req.app.get("io");
+      if (io) io.to("user:" + recipientSocketId).emit("gift:received", {
+        senderUid: null, recipientUid, gift, roomCode, transactionId: result.transactionId,
+        coins: result.coins, receivedAt: new Date().toISOString()
+      });
+    }
     return res.status(200).json({ ok: true, gift, recipientUid, roomCode, ...result });
   } catch (error) {
     // Two concurrent retries can both pass the initial lookup. The unique
