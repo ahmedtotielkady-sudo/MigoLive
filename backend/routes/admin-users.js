@@ -114,7 +114,7 @@ router.get("/", async (req, res, next) => {
       .trim();
     const filter = {};
     if (status) filter.status = status;
-    const role = ["user", "admin"].includes(String(req.query.role || "")) ? String(req.query.role) : "";
+    const role = ["user", "admin", "owner", "gm", "mod", "agm", "sup"].includes(String(req.query.role || "")) ? String(req.query.role) : "";
     if (role) filter.role = role;
     if (q) {
       const numericUid = /^\d{1,10}$/.test(q) ? Number(q) : null;
