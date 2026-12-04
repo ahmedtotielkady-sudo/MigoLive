@@ -16,6 +16,17 @@ const WalletTransaction = require("../models/WalletTransaction");
 const router = express.Router();
 router.use(requireAuth);
 
+function emitAgencyUpdate(req, payload, userIds = []) {
+  const io = req.app.get("io");
+  if (!io) return;
+  const update = { ...payload, updatedAt: new Date().toISOString() };
+  io.emit("owner:agencies-updated", update);
+  io.emit("agency:members-updated", update);
+  for (const userId of new Set(userIds.filter(Boolean).map(String))) {
+    io.to("user:" + userId).emit("agency:membership-updated", update);
+  }
+}
+
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
 }
@@ -317,6 +328,7 @@ router.delete("/owner/:agencyId", async (req, res) => {
       deleted = snapshot;
     });
     emitAgencyChange(req, "deleted", deleted, { agencyCode: deleted.agencyCode });
+    emitAgencyUpdate(req, { action: "deleted", agency: deleted }, [deleted.managerUserId]);
     return res.json({ ok: true, deleted: true, agency: deleted, message: "تم حذف الوكالة نهائيًا" });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حذف الوكالة نهائيًا" });
@@ -381,6 +393,7 @@ router.patch("/owner/:agencyId", async (req, res, next) => {
       result = safeAgency(agency);
     });
     emitAgencyChange(req, "updated", result);
+    emitAgencyUpdate(req, { action: "updated", agency: result });
     return res.json({ ok: true, agency: result });
   } catch (error) { return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تعديل الوكالة" }); }
   finally { await session.endSession(); }
