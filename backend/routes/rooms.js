@@ -179,7 +179,7 @@ router.patch("/:roomCode/roster", async (req, res, next) => {
         io.to("room:" + roomCode).emit("mic:state", { uid: targetUid, enabled: false });
       }
     }
-    return res.json({ ok: true, settings, members: payload.members });
+    return res.json({ ok: true, settings, members: payload.memberUids, memberUids: payload.memberUids, kicked: payload.kicked });
   } catch (error) { return next(error); }
 });
 
