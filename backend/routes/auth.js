@@ -168,6 +168,17 @@ router.post("/register", async (req, res, next) => {
     const registeredDevice = await registerDevice(req, createdUser);
     if (registeredDevice.blocked) return res.status(403).json({ ok: false, code: "DEVICE_BANNED", message: "هذا الجهاز محظور من استخدام ميجو لايف" });
     const token = issueToken(createdUser, sessionId, registeredDevice.deviceKey);
+    // The central MongoDB write is already committed. Notify connected owner
+    // dashboards without broadcasting private contact or authentication data.
+    const io = req.app.get("io");
+    if (io) io.to("owners").emit("owner:user-registered", {
+      id: String(createdUser._id),
+      uid: createdUser.uid,
+      username: createdUser.username,
+      displayName: createdUser.displayName,
+      role: createdUser.role,
+      createdAt: createdUser.createdAt || now
+    });
     return res.status(201).json({ ok: true, token, user: publicUser(createdUser) });
   } catch (error) {
     if (error && error.code === 11000) {
