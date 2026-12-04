@@ -185,6 +185,7 @@ router.post("/admin/credit", async (req, res) => {
       }
       const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
+      if (target.role === "owner") throw Object.assign(new Error("لا يمكن خصم عملات من مالك التطبيق"), { status: 403 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
