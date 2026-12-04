@@ -358,10 +358,10 @@ async function seatSnapshot(room) {
           return ack({ ok: true, lockedSeats });
         }
         if (action === "mute-all" || action === "unmute-all") {
-          const members = await User.find({ _id: { $in: room.members } }).select("_id uid").lean();
+          const members = await User.find({ _id: { $in: room.members } }).select("_id uid role").lean();
           const protectedUids = new Set([...(room.settings?.hostUids || []), ...(room.settings?.adminUids || [])].map(Number));
           const protectedIds = new Set([String(room.owner), String(room.hostUser || "")]);
-          const targets = members.filter(user => !protectedIds.has(String(user._id)) && !protectedUids.has(Number(user.uid)));
+          const targets = members.filter(user => user.role !== "admin" && user.role !== "owner" && !protectedIds.has(String(user._id)) && !protectedUids.has(Number(user.uid)));
           const mutedUids = action === "mute-all" ? targets.map(user => Number(user.uid)) : [];
           await Room.updateOne({ _id: room._id }, { $set: { "settings.mutedUids": mutedUids } });
           for (const user of targets) {
@@ -377,15 +377,21 @@ async function seatSnapshot(room) {
           return ack({ ok: true, mutedUids });
         }
         if (action === "clear-seats") {
-          const occupants = await User.find({ _id: { $in: (room.speakerSeats || []).map(item => item.userId) } }).select("_id uid").lean();
-          await Room.updateOne({ _id: room._id }, { $set: { speakerSeats: [] } });
-          for (const user of occupants) {
+          const occupants = await User.find({ _id: { $in: (room.speakerSeats || []).map(item => item.userId) } }).select("_id uid role").lean();
+          const protectedUids = new Set([...(room.settings?.hostUids || []), ...(room.settings?.adminUids || [])].map(Number));
+          const protectedIds = new Set([String(room.owner), String(room.hostUser || "")]);
+          const protectedUsers = new Set(occupants.filter(user => user.role === "admin" || user.role === "owner" || protectedIds.has(String(user._id)) || protectedUids.has(Number(user.uid))).map(user => String(user._id)));
+          const retainedSeats = (room.speakerSeats || []).filter(seat => protectedUsers.has(String(seat.userId)));
+          const removedUsers = occupants.filter(user => !protectedUsers.has(String(user._id)));
+          await Room.updateOne({ _id: room._id }, { $set: { speakerSeats: retainedSeats } });
+          for (const user of removedUsers) {
             await releaseMic(roomCode, user._id);
             await livekitRevoke(roomCode, user._id);
             emitRoom(roomCode, "mic:state", { uid: user.uid, enabled: false });
           }
-          emitRoom(roomCode, "seats:state", { seats: [] });
-          return ack({ ok: true, seats: [] });
+          const seats = await seatSnapshot({ speakerSeats: retainedSeats });
+          emitRoom(roomCode, "seats:state", { seats });
+          return ack({ ok: true, seats });
         }
         if (action === "clear-chat") {
           await RoomMessage.deleteMany({ roomCode });
@@ -685,11 +691,12 @@ async function seatSnapshot(room) {
         if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
         const targetUid = Number(payload.uid);
         if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
-        const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
+        const target = await User.findOne({ uid: targetUid }).select("_id uid role").lean();
         if (!target) return ack({ ok: false, error: "USER_NOT_FOUND" });
-        const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2, members: target._id }).select("_id owner").lean();
+        const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2, members: target._id }).select("_id owner hostUser settings").lean();
         if (!room) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
-        if (String(room.owner) === String(target._id) || String(ctx.room.hostUser || "") === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
+        const protectedUids = new Set([...(room.settings?.hostUids || []), ...(room.settings?.adminUids || [])].map(Number));
+        if (String(room.owner) === String(target._id) || String(room.hostUser || "") === String(target._id) || target.role === "admin" || target.role === "owner" || protectedUids.has(Number(target.uid))) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
         const mute = payload.muted === true;
         mutedUsers.set(String(roomCode) + ":" + String(target._id), mute);
         await Room.updateOne({ _id: room._id }, mute
