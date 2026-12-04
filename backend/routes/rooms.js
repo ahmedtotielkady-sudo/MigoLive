@@ -99,13 +99,17 @@ router.post("/:roomCode/leave", async (req, res, next) => {
     if (String(room.owner) === String(req.auth.sub)) {
       return res.status(409).json({ ok: false, message: "صاحب الغرفة لا يغادر غرفته؛ يمكنه إغلاقها من إعدادات الغرفة" });
     }
+    const wasHost = String(room.hostUser || "") === req.auth.sub;
     room.members.pull(req.auth.sub);
+    if (wasHost) room.hostUser = null;
     room.speakerSeats = (room.speakerSeats || []).filter(seat => String(seat.userId) !== String(req.auth.sub));
     await room.save();
     await RoomPresence.deleteMany({ roomCode, userId: req.auth.sub });
     const io = req.app.get("io");
     if (io) {
       io.to("room:" + roomCode).emit("room:peer-left", { uid: Number(req.auth.uid), reason: "left" });
+      io.to("room:" + roomCode).emit("mic:state", { uid: Number(req.auth.uid), enabled: false });
+      if (wasHost) io.to("room:" + roomCode).emit("room:host-account", { uid: null });
       const peers = await io.in("room:" + roomCode).fetchSockets();
       for (const peer of peers) if (String(peer.auth?.sub) === String(req.auth.sub)) {
         peer.leave("room:" + roomCode); peer.data.roomCode = null;
