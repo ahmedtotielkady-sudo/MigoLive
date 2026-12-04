@@ -825,7 +825,7 @@ router.get("/:agencyId/members", async (req, res, next) => {
     const agency = await Agency.findById(req.params.agencyId).lean();
     if (!agency) return res.status(404).json({ ok: false, message: "الوكالة غير موجودة" });
     await agencyAccess(req.auth.sub, agency, ["manager"]);
-    const rows = await AgencyMembership.find({ agencyId: agency._id, status: { $ne: "removed" } })
+    const rows = await AgencyMembership.find({ agencyId: agency._id, status: "active" })
       .populate("userId", "uid username displayName avatar status").sort({ createdAt: -1 }).limit(500).lean();
     return res.json({ ok: true, members: rows.filter(m => m.userId).map(m => ({
       uid: m.userId.uid, username: m.userId.username, displayName: m.userId.displayName,
