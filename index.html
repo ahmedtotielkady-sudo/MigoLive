@@ -1531,61 +1531,95 @@ function agentsOwnerBind(m){
 }
 function agencyOwnerHTML(){
   const owner=U()&&U().role==='owner';
-  const apps=(DB.agencyApplications||[]).filter(x=>x.status==='pending').map(a=>{const x=DB.users[a.user];return `<div class="card"><div class="row"><img src="${a.logo||''}" style="width:54px;height:54px;object-fit:cover;border-radius:12px"><div class="grow"><b>${esc(a.name)}</b><div class="mu">مقدم الطلب: ${esc(x?x.name:'حساب قديم · تحقق بالـ ID من الخادم')} · ID ${x?x.uid:a.uid}</div><div class="mu">${new Date(a.created).toLocaleString('ar-EG')} · قيد المراجعة</div></div></div><div class="mu">هذا طلب قديم محفوظ على الجهاز؛ لا تتم الموافقة عليه محليًا. أنشئ الوكالة من قاعدة بيانات الخادم باستخدام ID الحساب.</div></div>`}).join('')||'<p class="mu">لا توجد طلبات قديمة معلقة.</p>';
-  return `${owner?`<div class="card"><b>طلبات الوكالات القديمة</b><div class="mu">هذه الطلبات محفوظة محليًا وتحتاج مطابقة الحساب من الخادم قبل إنشاء وكالة.</div>${apps}</div>`:''}
-  ${owner?`<div class="card"><b>إنشاء وكالة وربطها بحساب موجود على الخادم</b><div class="mu">ابحث برقم ID من قاعدة بيانات ميجو لايف مباشرة؛ لا يشترط أن يكون الحساب محفوظًا على هذا الهاتف.</div><div class="sp"></div><select class="in" id="agency-type"><option value="host">وكالة مضيفين</option><option value="recharge">وكالة شحن</option></select><input class="in" id="an" placeholder="اسم الوكالة" maxlength="80"><input class="in" id="tu" placeholder="ID المستخدم المسجل بالخادم" inputmode="numeric"><button class="btn o w" id="agency-lookup" type="button">التحقق من الحساب على الخادم</button><div id="agency-user-preview" class="mu"></div><div class="err" id="er" role="alert"></div><button class="btn g w" id="go">إنشاء وربط الحساب</button></div><div class="card"><b>الوكالات المسجلة على الخادم</b><div class="mu" id="server-agency-status">جارٍ تحميل الوكالات…</div><div id="server-agency-list"></div></div>`:''}`;
+  if(!owner)return '<div class="card">هذا القسم متاح لمالك التطبيق فقط.</div>';
+  return `<div class="card">
+    <b>🏢 إنشاء وكالة من قاعدة بيانات الخادم</b>
+    <div class="mu">اكتب ID المضيف. سيتم البحث عنه في حسابات MongoDB المسجلة، بما فيها الحسابات القديمة، قبل إنشاء الوكالة.</div>
+    <div class="sp"></div>
+    <input class="in" id="an" placeholder="اسم الوكالة" maxlength="80">
+    <input class="in" id="tu" inputmode="numeric" placeholder="ID المضيف المسجل">
+    <select class="in" id="agency-type"><option value="host">وكالة مضيفين</option><option value="recharge">وكالة شحن</option></select>
+    <button class="btn o w" id="agency-verify">🔎 التحقق من حساب المضيف</button>
+    <div class="err" id="er" role="status" aria-live="polite"></div>
+    <button class="btn g w" id="go" disabled>إنشاء الوكالة وربطها بالحساب</button>
+    <div class="mu">لن يتم إنشاء وكالة إذا لم يؤكد الخادم وجود الحساب. ولا يتم تعديل رصيد المستخدم.</div>
+  </div>
+  <div class="card">
+    <div class="row"><b class="grow">الوكالات المسجلة على الخادم</b><button class="btn o s" id="agency-refresh">تحديث</button></div>
+    <div id="server-agency-list" class="mu">جارٍ تحميل الوكالات من الخادم…</div>
+  </div>`;
 }
 function agencyOwnerBind(m){
-  const owner=U()&&U().role==='owner';
-  const api=window.migoApi;
-  const $id=id=>m.querySelector('#'+id);
-  let verifiedManager=null;
-  const normalizeDigits=value=>String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
-  const lookupManager=async()=>{
-    if(!owner)return toast('إنشاء الوكالات متاح لمالك التطبيق فقط');
-    const uid=normalizeDigits($id('tu')&&$id('tu').value);
-    const preview=$id('agency-user-preview'),error=$id('er');
-    verifiedManager=null;if(preview)preview.textContent='';
-    if(!/^\d{1,10}$/.test(uid)||Number(uid)<1){if(error)error.textContent='اكتب ID صحيحًا';return null;}
-    if(!api){if(error)error.textContent='اتصال الخادم غير متاح';return null;}
+  if(!U()||U().role!=='owner')return;
+  const nameInput=m.querySelector('#an'),uidInput=m.querySelector('#tu'),typeInput=m.querySelector('#agency-type');
+  const verifyButton=m.querySelector('#agency-verify'),createButton=m.querySelector('#go'),errorBox=m.querySelector('#er'),list=m.querySelector('#server-agency-list');
+  let verifiedUser=null,verifySequence=0;
+  const normalizeUid=value=>String(value||'').normalize('NFKC').trim()
+    .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/^[#＃\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\s]*/i,'').trim();
+  const escText=value=>esc(String(value==null?'':value));
+  const statusLabel=status=>({active:'نشطة',pending:'قيد المراجعة',suspended:'موقوفة',closed:'مغلقة'}[status]||status||'غير محددة');
+  const loadAgencies=async()=>{
+    list.textContent='جارٍ تحميل الوكالات من الخادم…';
     try{
-      const data=await api('/admin/users?q='+encodeURIComponent(uid)+'&limit=5');
-      const user=(data.users||[]).find(item=>Number(item.uid)===Number(uid));
-      if(!user){if(error)error.textContent='لم نعثر على هذا الـ ID في قاعدة بيانات الخادم. راجع الرقم أو تأكد أن الحساب موجود ضمن حسابات الخادم.';return null;}
-      if(user.status==='banned'){if(error)error.textContent='هذا الحساب موقوف ولا يمكن تعيينه مدير وكالة';return null;}
-      verifiedManager={uid:Number(user.uid),name:user.displayName||user.username||String(user.uid),username:user.username};
-      if(preview)preview.textContent='✓ الحساب موجود على الخادم: '+verifiedManager.name+' · ID '+verifiedManager.uid;
-      if(error)error.textContent='';return verifiedManager;
-    }catch(error){if($id('er'))$id('er').textContent=error.message||'تعذر التحقق من الحساب على الخادم';return null;}
+      const data=await window.migoApi('/agencies/owner');
+      const agencies=Array.isArray(data.agencies)?data.agencies:[];
+      list.innerHTML=agencies.length?agencies.map(a=>`<div class="card" data-server-agency="${escText(a.id)}">
+        <b>${escText(a.name)}</b>
+        <div class="mu">الكود: ${escText(a.agencyCode)} · النوع: ${a.type==='host'?'مضيفين':'شحن'}</div>
+        <div class="mu">المدير: ${escText(a.manager&&a.manager.displayName||'—')} · ID ${escText(a.manager&&a.manager.uid||'—')}</div>
+        <div class="mu">الحالة: ${escText(statusLabel(a.status))} · الأعضاء: ${Number(a.counts&&a.counts.members)||0}</div>
+        <button class="btn r s" data-server-agency-delete="${escText(a.id)}">حذف الوكالة</button>
+      </div>`).join(''):'<p class="mu">لا توجد وكالات مسجلة على الخادم حتى الآن.</p>';
+      list.querySelectorAll('[data-server-agency-delete]').forEach(button=>button.onclick=async()=>{
+        const id=button.dataset.serverAgencyDelete;
+        if(!confirm('حذف الوكالة من الخادم؟ سيتم حذف عضوياتها وسجلاتها المرتبطة.'))return;
+        button.disabled=true;
+        try{await window.migoApi('/agencies/owner/'+encodeURIComponent(id),{method:'DELETE',body:JSON.stringify({reason:'حذف من لوحة المالك'})});toast('تم حذف الوكالة من الخادم');await loadAgencies();}
+        catch(e){toast(e.message||'تعذر حذف الوكالة');button.disabled=false;}
+      });
+    }catch(e){list.textContent=e.message||'تعذر تحميل الوكالات من الخادم';}
   };
-  if($id('agency-lookup'))$id('agency-lookup').onclick=lookupManager;
-  if($id('tu'))$id('tu').addEventListener('input',()=>{verifiedManager=null;if($id('agency-user-preview'))$id('agency-user-preview').textContent=''});
-  const renderServerAgencies=async()=>{
-    if(!owner||!api)return;
-    const status=$id('server-agency-status'),list=$id('server-agency-list');if(!status||!list)return;
-    try{const data=await api('/agencies/owner');const agencies=Array.isArray(data.agencies)?data.agencies:[];
-      status.textContent='عدد الوكالات على الخادم: '+agencies.length;
-      list.innerHTML=agencies.map(a=>'<article class="card"><b>'+esc(a.name)+'</b><div class="mu">الكود: '+esc(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · الحالة: '+esc(a.status)+'</div><div class="mu">المدير ID: '+esc(a.manager&&a.manager.uid||'—')+' · '+esc(a.manager&&a.manager.displayName||'')+'</div></article>').join('')||'<p class="mu">لا توجد وكالات مسجلة.</p>';
-    }catch(error){status.textContent=error.message||'تعذر تحميل وكالات الخادم';}
+  const resetVerified=()=>{verifiedUser=null;createButton.disabled=true;};
+  uidInput.addEventListener('input',()=>{verifySequence++;resetVerified();errorBox.textContent='';});
+  verifyButton.onclick=async()=>{
+    const sequence=++verifySequence,uidText=normalizeUid(uidInput.value),uid=Number(uidText);
+    resetVerified();
+    if(!Number.isSafeInteger(uid)||uid<1){errorBox.textContent='اكتب ID صحيحًا بالأرقام';return;}
+    verifyButton.disabled=true;verifyButton.textContent='جارٍ البحث في قاعدة البيانات…';errorBox.textContent='';
+    try{
+      const data=await window.migoApi('/admin/users?q='+encodeURIComponent(uidText)+'&limit=10');
+      if(sequence!==verifySequence)return;
+      const users=Array.isArray(data.users)?data.users:[];
+      const user=users.find(item=>Number(item.uid)===uid);
+      if(!user){errorBox.textContent='لم يعثر الخادم على هذا الـ ID في قاعدة بيانات الحسابات. تأكد من الرقم أو اطلب مزامنة الحساب القديم أولاً.';return;}
+      if(user.status==='banned'){errorBox.textContent='الحساب موجود لكنه موقوف، ولا يمكن تعيينه مدير وكالة.';return;}
+      verifiedUser={uid:Number(user.uid),displayName:user.displayName||user.username||'مستخدم',username:user.username||''};
+      errorBox.textContent='✓ الحساب موجود على الخادم: '+verifiedUser.displayName+' · ID '+verifiedUser.uid;
+      createButton.disabled=false;
+    }catch(e){errorBox.textContent=e.message||'تعذر البحث في قاعدة بيانات الخادم';}
+    finally{if(sequence===verifySequence){verifyButton.disabled=false;verifyButton.textContent='🔎 التحقق من حساب المضيف';}}
   };
-  if($id('go'))$id('go').onclick=async()=>{
-    if(!owner)return toast('إنشاء الوكالات متاح لمالك التطبيق فقط');
-    const name=String($id('an')&&$id('an').value||'').trim(),type=$id('agency-type')&&$id('agency-type').value;
-    if(name.length<2||name.length>80){$id('er').textContent='اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا';return;}
-    const manager=verifiedManager||await lookupManager();if(!manager)return;
-    if(!confirm('تأكيد إنشاء '+(type==='host'?'وكالة مضيفين':'وكالة شحن')+' باسم '+name+' وربطها بالحساب '+manager.name+' · ID '+manager.uid+'؟'))return;
-    const button=$id('go');button.disabled=true;button.textContent='جارٍ الإنشاء على الخادم…';
-    try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type,name,managerUid:manager.uid})});
-      $id('er').textContent='';toast('تم إنشاء الوكالة وربطها بحساب '+manager.name+' · الكود '+(result.agency&&result.agency.agencyCode||''));
-      $id('an').value='';$id('tu').value='';verifiedManager=null;if($id('agency-user-preview'))$id('agency-user-preview').textContent='';
-      await renderServerAgencies();
-    }catch(error){$id('er').textContent=error.message||'تعذر إنشاء الوكالة على الخادم';}
-    finally{button.disabled=false;button.textContent='إنشاء وربط الحساب';}
+  createButton.onclick=async()=>{
+    if(!verifiedUser)return errorBox.textContent='تحقق من الحساب أولاً';
+    const name=String(nameInput.value||'').trim();
+    if(name.length<2||name.length>80)return errorBox.textContent='اكتب اسم وكالة من حرفين إلى 80 حرفًا';
+    createButton.disabled=true;verifyButton.disabled=true;errorBox.textContent='جارٍ إنشاء الوكالة وربطها بحساب المضيف على الخادم…';
+    try{
+      const result=await window.migoApi('/agencies/owner',{method:'POST',body:JSON.stringify({name,managerUid:verifiedUser.uid,type:typeInput.value,reason:'إنشاء وكالة من لوحة المالك'})});
+      errorBox.textContent='✓ تم إنشاء الوكالة '+result.agency.name+' بالكود '+result.agency.agencyCode+' وربطها بحساب '+(result.agency.manager&&result.agency.manager.displayName||verifiedUser.displayName);
+      nameInput.value='';uidInput.value='';resetVerified();toast('تم إنشاء الوكالة وربطها بحساب المضيف على الخادم');
+      await loadAgencies();
+    }catch(e){errorBox.textContent=e.message||'تعذر إنشاء الوكالة على الخادم';}
+    finally{createButton.disabled=!verifiedUser;verifyButton.disabled=false;}
   };
-  if(owner){renderServerAgencies();window.addEventListener('migo:agencies-updated',renderServerAgencies);
-    const refreshTimer=setInterval(()=>{if(!document.getElementById('server-agency-list')){clearInterval(refreshTimer);return;}if(document.visibilityState!=='hidden')renderServerAgencies()},10000);}
-  m.querySelectorAll('[data-app-ok]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الموافقة للمالك فقط');const a=DB.agencyApplications.find(x=>x.id==b.dataset.appOk&&x.status==='pending');if(!a)return;const x=DB.users[a.user];if(!x)return toast('طلب الوكالة القديم لا يرتبط بحساب محلي؛ استخدم الإنشاء من قاعدة بيانات الخادم بالـ ID');toast('طلبات الوكالات القديمة تحتاج ترحيلًا إلى الخادم؛ استخدم إنشاء وكالة وربط الحساب من قاعدة البيانات');});
-  m.querySelectorAll('[data-app-no]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الرفض للمالك فقط');toast('طلبات الوكالات القديمة محفوظة محليًا ولم يتم تعديلها في هذا التحديث')});
+  m.querySelector('#agency-refresh').onclick=loadAgencies;
+  if(!window.__migoOwnerAgencyRefreshBound){
+    window.__migoOwnerAgencyRefreshBound=true;
+    window.addEventListener('migo:agencies-updated',()=>{if(document.getElementById('server-agency-list'))loadAgencies();});
+  }
+  loadAgencies();
 }
 const logTable=a=>a.length?`<div class="tbw"><table><tr><th>الوقت</th><th>التفاصيل</th></tr>${a.map(l=>`<tr><td>${l.t}</td><td>${esc(l.txt)}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
 let ot='tp';
