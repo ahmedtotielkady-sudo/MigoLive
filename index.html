@@ -1214,6 +1214,53 @@ function rsBg(el,r){
   el.querySelector('#bgn').onclick=()=>{r.bg='';save();rsRender(true)};
   el.querySelector('#bgf').onchange=e=>{const f=e.target.files[0],old=r.bg;rImg(f,720,d=>{r.bg=d;if(!save()){r.bg=old;return toast('مساحة التخزين ممتلئة، جرّب صورة أصغر')}toast('تم تغيير الخلفية');rsRender(true)});e.target.value=''}}
 
+function roomRealtimeBind(r){
+  if(!r||!r.serverBacked||!window.migoLiveSocket)return;
+  const socket=window.migoLiveSocket,roomCode=Number(r.serverId||r.id);
+  if(!Number.isSafeInteger(roomCode))return;
+  if(socket.__migoRoomChatBound!==true){
+    socket.__migoRoomChatBound=true;
+    socket.on('disconnect',()=>{window.__migoJoinedRoomCode=null});
+    socket.on('room:chat:message',payload=>{
+      if(!payload||Number(payload.roomCode||socket.__migoJoinedRoomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      const active=room&&normRoom(room);
+      if(!active||Number(active.serverId||active.id)!==Number(socket.__migoJoinedRoomCode))return;
+      active.chat=active.chat||[];
+      if(payload.id&&active.chat.some(item=>item.serverId===payload.id))return;
+      active.chat.push({serverId:payload.id,n:payload.name||'مستخدم',uid:Number(payload.uid)||0,u:'',m:String(payload.text||''),t:payload.createdAt});
+      active.chat=active.chat.slice(-100);
+      if(location.hash==='#room-'+active.id)render();
+    });
+  }
+  if(!socket.connected||Number(socket.__migoJoinedRoomCode)===roomCode)return;
+  socket.__migoJoinedRoomCode=roomCode;
+  socket.emit('room:join',{roomCode},ack=>{
+    if(!ack||!ack.ok){socket.__migoJoinedRoomCode=null;console.warn('Room chat join failed:',ack&&ack.error);return}
+    const active=room&&normRoom(room);
+    if(!active||Number(active.serverId||active.id)!==roomCode)return;
+    active.chat=(ack.chat||[]).map(item=>({serverId:item.id,n:item.name||'مستخدم',uid:Number(item.uid)||0,u:'',m:String(item.text||''),t:item.createdAt}));
+    active.chat=active.chat.slice(-60);
+    if(location.hash==='#room-'+active.id)render();
+  });
+}
+function sendRoomChat(r,text){
+  const message=String(text||'').trim();if(!message)return false;
+  if(r.serverBacked){
+    const socket=window.migoLiveSocket;
+    if(!socket||!socket.connected||Number(socket.__migoJoinedRoomCode)!==Number(r.serverId||r.id)){
+      toast('جارٍ الاتصال بالغرفة، حاول الإرسال بعد لحظة');roomRealtimeBind(r);return false;
+    }
+    socket.emit('room:chat:send',{text:message},ack=>{
+      if(!ack||!ack.ok){
+        const errors={NOT_IN_ROOM:'أعد دخول الغرفة لإرسال الرسائل',NOT_ROOM_MEMBER:'أنت لست عضوًا في هذه الغرفة',INVALID_MESSAGE:'الرسالة فارغة أو أطول من 200 حرف',RATE_LIMIT:'انتظر لحظة قبل إرسال رسالة أخرى'};
+        toast(errors[ack&&ack.error]||'تعذر إرسال الرسالة إلى الخادم');
+      }else{sfx('msg')}
+    });
+    return true;
+  }
+  r.chat.push({n:U().name,u:me,m:message});r.chat=r.chat.slice(-60);save();render();return true;
+}
+window.addEventListener('migo:live-sync',()=>{if(room)roomRealtimeBind(normRoom(room))});
 function renderRoom(m){
   const r=normRoom(room),adm=isAdm(r,me),hostOK=adm||isHostU(r,me),N=r.seats.length;
   if(r.hostUser&&r.seats.includes(r.hostUser)){r.seats=r.seats.map(k=>k===r.hostUser?null:k);if(r.hostUser===me)talk=false;}
@@ -1226,7 +1273,7 @@ function renderRoom(m){
   <div class="mygo-room-stage"><div class="mygo-room-host" aria-label="مايك المضيف"><button type="button" class="host-mic-seat ${r.hostUser?'active':''} ${r.hostUser===me&&r.hostTalk?'talking':''}" id="hostMic" aria-label="مايك المضيف">${r.hostUser&&DB.users[r.hostUser]?`<span class="host-mic-avatar" ${avS(DB.users[r.hostUser])}>${avL(DB.users[r.hostUser])}</span>`:'🎤'}<span class="host-mic-state">${r.hostUser===me?(r.hostTalk?'🎙️':'🔇'):r.hostUser?'🎙️':'+'}</span></button><b class="host-mic-label">${r.hostUser&&DB.users[r.hostUser]?'المضيف · '+esc(DB.users[r.hostUser].name):'المضيف'}</b></div></div>
   <div class="rbg${bgCss(r)?' has':''}" style="${bgCss(r)}"><div class="seats${N>8?' many':''}"${N>8?' data-lenis-prevent':''}>${r.seats.map((s,i)=>`<button class="seat ${s?'on':''} ${s===me&&talk?'talk':''}" data-s="${i}"><div class="av"${s?avS(DB.users[s]):''}>${s?avL(DB.users[s]):'🎤'}${s?'<em class="mb">'+(mt(s,i)?'🔇':'🎙️')+'</em>':''}</div>${s?uName(DB.users[s]):r.lock.includes(i)?'🔒 مقفل':(i===0&&r.mgr)?'مقعد المدير':''}${mt(s,i)?' 🔇':''}${isOwnerLvl(r,s)?' 👑 مالك الغرفة':''}</button>`).join('')}</div></div>
   ${mg}
-  <div class="chat" id="ch" data-lenis-prevent>${chat.length?chat.map(c=>c.system?`<div class="room-system-line">${esc(c.m)}</div>`:`<div class="msg"><span class="av s2"${avS(DB.users[c.u]||DB.users[String(c.n).toLowerCase()])}>${okAv(DB.users[c.u]||DB.users[String(c.n).toLowerCase()])?'':esc(String(c.n)[0])}</span><div class="bb"><b>${(()=>{const x=DB.users[c.u]||DB.users[String(c.n).toLowerCase()];return x?uName(x):esc(c.n)})()}</b><div>${esc(c.m)}</div></div></div>`).join(''):'<p class="mu">ابدأ المحادثة...</p>'}</div>
+  <div class="chat" id="ch" data-lenis-prevent>${chat.length?chat.map(c=>c.system?`<div class="room-system-line">${esc(c.m)}</div>`:`<div class="msg"><span class="av s2"${avS(DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()])}>${okAv(DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()])?'':esc(String(c.n)[0])}</span><div class="bb"><b>${(()=>{const x=DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()];return x?uName(x):esc(c.n)})()}</b><div>${esc(c.m)}</div></div></div>`).join(''):'<p class="mu">ابدأ المحادثة...</p>'}</div>
   <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="emo" aria-label="إيموجي">😊</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
   m.dataset.rid=r.id;const ns=m.querySelector('.seats');if(ns&&sy)ns.scrollTop=sy;
   const ch=$('#ch');ch.scrollTop=ch.scrollHeight;
@@ -1274,10 +1321,11 @@ function renderRoom(m){
     }
     save();render()});
   const resizeComposer=()=>{const input=$('#mi');if(!input)return;input.style.height='54px';input.style.height=Math.min(108,Math.max(54,input.scrollHeight))+'px'};
-  const send=()=>{const input=$('#mi'),v=input.value.trim();if(!v)return;r.chat.push({n:U().name,u:me,m:v});sfx('msg');r.chat=r.chat.slice(-60);save();render();$('#mi').focus()};
+  roomRealtimeBind(r);
+  const send=()=>{const input=$('#mi'),v=input.value.trim();if(!v)return;if(sendRoomChat(r,v)){input.value='';resizeComposer();if(!r.serverBacked)$('#mi').focus()}};
   $('#sd').onclick=send;$('#mi').oninput=resizeComposer;$('#mi').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};resizeComposer();
   $('#emo').onclick=()=>{const input=$('#mi'),e=['😊','❤️','👍','🔥','😂'];input.value+=e[Math.random()*5|0];resizeComposer();input.focus()};
-  if($('#dice'))$('#dice').onclick=()=>{r.chat.push({n:'🎲',u:me,m:`${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`});r.chat=r.chat.slice(-60);save();render()};
+  if($('#dice'))$('#dice').onclick=()=>sendRoomChat(r,`🎲 ${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`);
   $('#gift').onclick=()=>{const u=U();if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
     const memberIds=[...new Set([...(r.online||[]),...r.seats.filter(Boolean),me])].filter(k=>DB.users[k]);
     if(!memberIds.length)return toast('لا يوجد مستخدمون متاحون للاختيار');
