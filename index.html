@@ -1220,7 +1220,7 @@ function roomRealtimeBind(r){
   if(!Number.isSafeInteger(roomCode))return;
   if(socket.__migoRoomChatBound!==true){
     socket.__migoRoomChatBound=true;
-    socket.on('disconnect',()=>{window.__migoJoinedRoomCode=null});
+    socket.on('disconnect',()=>{window.__migoJoinedRoomCode=null;window.__migoJoiningRoomCode=null});
     socket.on('room:chat:message',payload=>{
       if(!payload||Number(payload.roomCode||socket.__migoJoinedRoomCode)!==Number(socket.__migoJoinedRoomCode))return;
       const active=room&&normRoom(room);
@@ -1232,10 +1232,12 @@ function roomRealtimeBind(r){
       if(location.hash==='#room-'+active.id)render();
     });
   }
-  if(!socket.connected||Number(socket.__migoJoinedRoomCode)===roomCode)return;
-  socket.__migoJoinedRoomCode=roomCode;
+  if(!socket.connected||Number(socket.__migoJoinedRoomCode)===roomCode||Number(socket.__migoJoiningRoomCode)===roomCode)return;
+  socket.__migoJoiningRoomCode=roomCode;
   socket.emit('room:join',{roomCode},ack=>{
+    socket.__migoJoiningRoomCode=null;
     if(!ack||!ack.ok){socket.__migoJoinedRoomCode=null;console.warn('Room chat join failed:',ack&&ack.error);return}
+    socket.__migoJoinedRoomCode=roomCode;
     const active=room&&normRoom(room);
     if(!active||Number(active.serverId||active.id)!==roomCode)return;
     active.chat=(ack.chat||[]).map(item=>({serverId:item.id,n:item.name||'مستخدم',uid:Number(item.uid)||0,u:'',m:String(item.text||''),t:item.createdAt}));
