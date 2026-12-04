@@ -1494,11 +1494,12 @@ function renderRoom(m){
      const grip=ch.querySelector('#chatDragHandle');
      if(grip&&!grip.dataset.bound){
        grip.dataset.bound='1';
-       const setExpanded=on=>{ch.classList.toggle('expanded',!!on);window.__migoRoomChatExpanded=!!on;grip.setAttribute('aria-expanded',on?'true':'false');grip.querySelector('small').textContent=on?'اسحب لأسفل لإغلاق المحادثة':'اسحب لأعلى لفتح المحادثة بالكامل';if(on)requestAnimationFrame(()=>{ch.scrollTop=ch.scrollHeight;});};
-       grip.addEventListener('click',()=>setExpanded(!ch.classList.contains('expanded')));
+       const setExpanded=on=>{ch.classList.toggle('expanded',!!on);window.__migoRoomChatExpanded=!!on;grip.setAttribute('aria-expanded',on?'true':'false');const hint=grip.querySelector('small');if(hint)hint.textContent=on?'اسحب لأسفل لإغلاق المحادثة':'اسحب لأعلى لفتح المحادثة بالكامل';if(on)requestAnimationFrame(()=>{ch.scrollTop=ch.scrollHeight;});};
+       let suppressClickUntil=0;
+       grip.addEventListener('click',()=>{if(Date.now()<suppressClickUntil)return;setExpanded(!ch.classList.contains('expanded'));});
        let startY=0,startX=0,dragging=false;
        grip.addEventListener('pointerdown',e=>{startY=e.clientY;startX=e.clientX;dragging=true;try{grip.setPointerCapture(e.pointerId)}catch(_){}});
-       grip.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;const dy=e.clientY-startY,dx=e.clientX-startX;if(Math.abs(dy)>24&&Math.abs(dy)>Math.abs(dx))setExpanded(dy<0);});
+       grip.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;const dy=e.clientY-startY,dx=e.clientX-startX;if(Math.abs(dy)>24&&Math.abs(dy)>Math.abs(dx)){suppressClickUntil=Date.now()+500;setExpanded(dy<0);}});
        grip.addEventListener('pointercancel',()=>{dragging=false;});
      }
    }
