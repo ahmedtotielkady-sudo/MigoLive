@@ -261,7 +261,10 @@ router.post("/owner", async (req, res, next) => {
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
       // Resolve against the canonical MongoDB users collection, not a device-local
       // cache. Legacy accounts may predate the status field; only an explicit ban blocks them.
-      const manager = await User.findOne({ $or: [{ uid: managerUid }, { legacyUid: String(managerUid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid status");
+      const managerUserId = String(req.body.managerUserId || "").trim();
+      const manager = managerUserId && validObjectId(managerUserId)
+        ? await User.findOne({ _id: managerUserId, status: { $ne: "banned" } }).session(session).select("_id uid legacyUid status")
+        : await User.findOne({ $or: [{ uid: managerUid }, { legacyUid: String(managerUid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid status");
       if (!manager) throw httpError(404, "لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم");
       if (manager.status === "banned") throw httpError(403, "هذا الحساب موقوف ولا يمكن تعيينه مديرًا لوكالة");
       const numericCodes = await Agency.find({ agencyCode: /^\d+$/ }).select("agencyCode").session(session).lean();
