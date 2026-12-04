@@ -44,7 +44,7 @@ router.get("/health", ownerOnly, async (_req, res, next) => {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const [rounds, issues] = await Promise.all([
       GameRound.aggregate([
-        { $match: { createdAt: { $gte: since } } },
+        { $match: { createdAt: { $gte: since }, status: { $in: ["accepted", "settled", "lost"] } } },
         { $group: { _id: "$gameId", rounds: { $sum: 1 }, bets: { $sum: "$bet" }, payouts: { $sum: "$payout" },
           wins: { $sum: { $cond: [{ $and: [{ $eq: ["$status", "settled"] }, { $gt: ["$payout", 0] }] }, 1, 0] } },
           losses: { $sum: { $cond: [{ $eq: ["$status", "lost"] }, 1, 0] } },
