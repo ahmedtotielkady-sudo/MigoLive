@@ -1582,7 +1582,7 @@ function agencyOwnerBind(m){
     }catch(e){list.textContent=e.message||'تعذر تحميل الوكالات من الخادم';}
   };
   const resetVerified=()=>{verifiedUser=null;createButton.disabled=true;};
-  uidInput.addEventListener('input',()=>{resetVerified();errorBox.textContent='';});
+  uidInput.addEventListener('input',()=>{verifySequence++;resetVerified();errorBox.textContent='';});
   verifyButton.onclick=async()=>{
     const sequence=++verifySequence,uidText=normalizeUid(uidInput.value),uid=Number(uidText);
     resetVerified();
