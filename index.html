@@ -1735,6 +1735,99 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 .owner-menu-arrow{color:var(--gd);font-size:24px}
 @media(min-width:430px){.owner-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
+<script id="migo-room-server-bridge-v1">
+(function(){
+  if(window.__migoRoomServerBridgeInstalled)return;
+  window.__migoRoomServerBridgeInstalled=true;
+  let mount=null, joinedCode=null, joining=false, micEnabled=false;
+  const currentRoom=()=>{try{return typeof room!=='undefined'&&room?room:null}catch(_){return null}};
+  const userKeyByUid=uid=>Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(uid));
+  const fail=code=>({NOT_CONNECTED:'الاتصال غير جاهز، حاول مرة أخرى',ROOM_NOT_FOUND:'الغرفة غير موجودة على الخادم',NOT_ROOM_MEMBER:'لا تملك صلاحية دخول الغرفة',SEAT_OCCUPIED:'المايك مشغول',SEATS_FULL:'الغرفة ممتلئة',RATE_LIMIT:'انتظر لحظة قبل إرسال رسالة أخرى'}[code]||'تعذر تنفيذ العملية على الخادم');
+  const refresh=()=>{if(mount&&currentRoom()&&typeof renderRoom==='function')renderRoom(mount)};
+  async function joinActive(){
+    const r=currentRoom(),rt=window.MigoRealtime;
+    if(!r||!rt||!rt.connected||joining)return;
+    const code=Number(r.id);
+    if(!Number.isSafeInteger(code))return;
+    if(joinedCode===code&&rt.roomCode===code)return;
+    joining=true;
+    try{
+      const result=await rt.join(code);
+      if(!result.ok){joinedCode=null;toast(fail(result.error));return}
+      joinedCode=code;
+      r.online=[...new Set([me,...(result.online||[]).map(x=>userKeyByUid(x.uid)).filter(Boolean)])];
+      r.seats=Array(Math.max(1,Math.min(24,r.seats&&r.seats.length||24))).fill(null);
+      (result.seats||[]).forEach(x=>{const key=userKeyByUid(x.uid);if(key&&x.seat>=1&&x.seat<=24)r.seats[x.seat-1]=key});
+      r.chat=(result.chat||[]).map(x=>({n:x.name,u:userKeyByUid(x.uid)||String(x.uid),m:x.text,serverId:x.id}));
+      const self=(result.seats||[]).find(x=>Number(x.uid)===Number(DB.users[me]&&DB.users[me].uid));
+      micEnabled=false;
+      refresh();
+    }catch(e){toast('تعذر مزامنة الغرفة')}finally{joining=false}
+  }
+  const original=window.renderRoom;
+  if(typeof original==='function'){
+    window.renderRoom=function(m){
+      mount=m;
+      const out=original.apply(this,arguments);
+      const r=currentRoom();
+      if(r&&window.MigoRealtime&&window.MigoRealtime.connected)joinActive();
+      const send=()=>{const input=m.querySelector('#mi'),v=input&&input.value.trim();if(!v)return;
+        if(!window.MigoRealtime||!window.MigoRealtime.connected){toast('الاتصال غير جاهز');return}
+        const button=m.querySelector('#sd');if(button)button.disabled=true;
+        window.MigoRealtime.sendChat(v).then(result=>{
+          if(!result.ok){toast(fail(result.error));return}
+          input.value='';input.focus();
+        }).catch(()=>toast('تعذر إرسال الرسالة')).finally(()=>{if(button)button.disabled=false});
+      };
+      const sendButton=m.querySelector('#sd'),input=m.querySelector('#mi');
+      if(sendButton)sendButton.onclick=send;
+      if(input)input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
+      m.querySelectorAll('[data-s]').forEach(button=>button.onclick=async()=>{
+        const seat=Number(button.dataset.s)+1,rt=window.MigoRealtime;
+        if(!rt||!rt.connected)return toast('الاتصال غير جاهز');
+        const r=currentRoom(),mine=r&&r.seats.findIndex(x=>x===me);
+        const result=mine>=0&&mine!==seat-1?await rt.leaveSeat():null;
+        if(result&&!result.ok)return toast(fail(result.error));
+        const action=r&&r.seats[seat-1]===me?await rt.leaveSeat():await rt.takeSeat(seat);
+        if(!action.ok)return toast(fail(action.error));
+        if(action.seats)applySeats(action.seats);
+        else await joinActive();
+        refresh();
+      });
+      const mic=m.querySelector('#mic');
+      if(mic)mic.onclick=async()=>{
+        const r=currentRoom(),seat=r&&r.seats.findIndex(x=>x===me);
+        if(seat==null||seat<0)return toast('اجلس على مقعد أولاً');
+        const next=!micEnabled,rt=window.MigoRealtime;
+        if(!rt||!rt.connected)return toast('الاتصال غير جاهز');
+        const result=await rt.setMic(next);
+        if(!result.ok)return toast(fail(result.error));
+        micEnabled=!!result.enabled;refresh();
+      };
+      return out;
+    };
+  }
+  function applySeats(items){
+    const r=currentRoom();if(!r)return;
+    r.seats=Array(Math.max(1,Math.min(24,r.seats&&r.seats.length||24))).fill(null);
+    (items||[]).forEach(x=>{const key=userKeyByUid(x.uid);if(key&&x.seat>=1&&x.seat<=24)r.seats[x.seat-1]=key});
+  }
+  const on=(name,fn)=>window.addEventListener(name,e=>{if(!currentRoom()||!mount)return;fn(e.detail||{});refresh()});
+  on('migo-room-chat-message',p=>{
+    const r=currentRoom();if(!r)return;
+    if(p.id&&r.chat.some(x=>x.serverId===p.id))return;
+    r.chat.push({n:p.name,u:userKeyByUid(p.uid)||String(p.uid),m:p.text,serverId:p.id});r.chat=r.chat.slice(-60);
+  });
+  on('migo-seats-state',p=>applySeats(p.seats));
+  on('migo-room-roster',p=>{const r=currentRoom();if(r)r.online=[...new Set((p.online||[]).map(x=>userKeyByUid(x.uid)).filter(Boolean))]});
+  on('migo-room-peer-joined',p=>{const r=currentRoom(),key=userKeyByUid(p.uid);if(r&&key&&!r.online.includes(key))r.online.push(key)});
+  on('migo-room-peer-left',p=>{const r=currentRoom(),key=userKeyByUid(p.uid);if(r&&key)r.online=r.online.filter(x=>x!==key)});
+  on('migo-mic-state',p=>{const key=userKeyByUid(p.uid);if(key===me)micEnabled=!!p.enabled});
+  window.addEventListener('migo:live-sync',()=>{joinedCode=null;joinActive()});
+  window.addEventListener('migo-room-rejoin-failed',e=>{joinedCode=null;toast(fail(e.detail&&e.detail.error))});
+  window.addEventListener('hashchange',()=>{joinedCode=null});
+})();
+</script>
 <script src="api-bridge.js"></script>
 </body>
 </html>
