@@ -101,7 +101,7 @@ router.patch("/:roomCode/settings", async (req, res, next) => {
     }
     for (const key of ["background", "image"]) if (Object.prototype.hasOwnProperty.call(body, key)) {
       const value = String(body[key] || "");
-      if (value.length > 1500000 || (value && !/^(#[0-9a-f]{3,8}|data:image\\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+)$/i.test(value))) return res.status(400).json({ ok: false, message: "صورة الغرفة غير صالحة أو كبيرة جداً" });
+      if (value.length > 1500000 || (value && !/^(#[0-9a-f]{3,8}|data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+)$/i.test(value))) return res.status(400).json({ ok: false, message: "صورة الغرفة غير صالحة أو كبيرة جداً" });
       settings[key] = value;
     }
     if (Object.prototype.hasOwnProperty.call(body, "passwordHash")) {
