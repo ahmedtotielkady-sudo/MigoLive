@@ -25,7 +25,17 @@ router.use(async (req, res, next) => {
 });
 
 function escapeRegex(value) {
+  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\function escapeRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+");
+}
+
+async function findManagedUserByUid(uid) {
+  return User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] });
+}
+function canonicalUid(user) {
+  return Number(user && (user.uid || user.legacyUid)) || 0;
 }
 
 function memberView(user) {
@@ -152,7 +162,7 @@ router.post("/:uid/ban", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await findManagedUserByUid(uid);
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن حظر مالك التطبيق" });
@@ -167,7 +177,7 @@ router.post("/:uid/ban", async (req, res, next) => {
     const io = req.app.get("io");
     if (io) {
       const room = "user:" + String(target._id);
-      io.emit("owner:member-updated", { uid: target.uid, action: "banned", status: "banned" });
+      io.emit("owner:member-updated", { uid: canonicalUid(target), action: "banned", status: "banned" });
       io.to(room).emit("auth:revoked", { message: "تم إيقاف هذا الحساب" });
       io.in(room).disconnectSockets(true);
     }
@@ -182,7 +192,7 @@ router.post("/:uid/unban", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await findManagedUserByUid(uid);
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     target.status = "active";
     // A previously banned user must sign in again; never restore an old session.
@@ -191,7 +201,7 @@ router.post("/:uid/unban", async (req, res, next) => {
     await target.save();
     await audit(req,"user.unban",target,"رفع الحظر");
     const io = req.app.get("io");
-    if (io) io.emit("owner:member-updated", { uid: target.uid, action: "unbanned", status: "active" });
+    if (io) io.emit("owner:member-updated", { uid: canonicalUid(target), action: "unbanned", status: "active" });
     return res.json({ ok: true, user: memberView(target) });
   } catch (error) { return next(error); }
 });
@@ -203,7 +213,7 @@ router.patch("/:uid", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await findManagedUserByUid(uid);
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن تعديل صلاحيات مالك التطبيق" });
@@ -232,7 +242,7 @@ router.patch("/:uid", async (req, res, next) => {
     await audit(req,"user.update",target,"تعديل بيانات أو صلاحية",updates);
     const io = req.app.get("io");
     if (io) {
-      const payload = { uid: target.uid, action: "profile-updated", user: memberView(target) };
+      const payload = { uid: canonicalUid(target), action: "profile-updated", user: memberView(target) };
       io.emit("owner:member-updated", payload);
       io.to("user:" + String(target._id)).emit("auth:role-updated", payload);
     }
@@ -247,7 +257,7 @@ router.post("/:uid/logout", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await findManagedUserByUid(uid);
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن إنهاء جلسة مالك التطبيق" });
@@ -259,7 +269,7 @@ router.post("/:uid/logout", async (req, res, next) => {
     const io = req.app.get("io");
     if (io) {
       const room = "user:" + String(target._id);
-      io.emit("owner:member-updated", { uid: target.uid, action: "logout" });
+      io.emit("owner:member-updated", { uid: canonicalUid(target), action: "logout" });
       io.to(room).emit("auth:session-replaced", { message: "تم إنهاء جلسة الحساب بواسطة الإدارة" });
       io.in(room).disconnectSockets(true);
     }
@@ -289,7 +299,7 @@ router.post("/:uid/reset-password", passwordResetLimiter, async (req, res, next)
       return res.status(400).json({ ok: false, message: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل وألا تتجاوز 72 بايتًا" });
     }
 
-    const target = await User.findOne({ uid });
+    const target = await findManagedUserByUid(uid);
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن تغيير كلمة مرور مالك التطبيق من إدارة الأعضاء" });
@@ -305,7 +315,7 @@ router.post("/:uid/reset-password", passwordResetLimiter, async (req, res, next)
     const io = req.app.get("io");
     if (io) {
       const room = "user:" + String(target._id);
-      io.emit("owner:member-updated", { uid: target.uid, action: "password-reset" });
+      io.emit("owner:member-updated", { uid: canonicalUid(target), action: "password-reset" });
       io.to(room).emit("auth:session-replaced", { message: "تم تغيير كلمة مرور الحساب، سجّل الدخول مرة أخرى" });
       io.in(room).disconnectSockets(true);
     }
