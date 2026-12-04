@@ -156,6 +156,8 @@ router.patch("/:roomCode/roster", async (req, res, next) => {
       if (String(target._id) === String(room.owner)) return res.status(409).json({ ok: false, message: "لا يمكن طرد مالك الغرفة" });
       room.members.pull(target._id);
       room.speakerSeats = (room.speakerSeats || []).filter(seat => String(seat.userId) !== String(target._id));
+      settings.hostUids = settings.hostUids.filter(value => value !== targetUid);
+      settings.adminUids = settings.adminUids.filter(value => value !== targetUid);
       if (String(room.hostUser || "") === String(target._id)) room.hostUser = null;
     }
     room.settings = settings;
@@ -171,7 +173,6 @@ router.patch("/:roomCode/roster", async (req, res, next) => {
           peer.data.roomCode = null;
           peer.emit("room:kicked", { roomCode, uid: targetUid });
         }
-        io.to("room:" + roomCode).emit("seats:state", { seats: [] });
         io.to("room:" + roomCode).emit("mic:state", { uid: targetUid, enabled: false });
       }
     }
