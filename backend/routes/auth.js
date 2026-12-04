@@ -56,7 +56,7 @@ router.get("/phone-countries", (_req, res) => {
 function publicUser(user) {
   return {
     id: String(user._id),
-    uid: user.uid,
+    uid: user.uid || Number(user.legacyUid),
     username: user.username,
     displayName: user.displayName,
     phone: user.phone || "",
@@ -70,7 +70,7 @@ function publicUser(user) {
 
 function issueToken(user, sessionId, deviceKey) {
   return jwt.sign(
-    { sub: String(user._id), uid: user.uid, sid: sessionId, ...(deviceKey ? { did: deviceKey } : {}) },
+    { sub: String(user._id), uid: user.uid || Number(user.legacyUid), sid: sessionId, ...(deviceKey ? { did: deviceKey } : {}) },
     process.env.JWT_SECRET,
     { expiresIn: TOKEN_TTL, issuer: "migolive-api", audience: "migolive-app" }
   );
@@ -196,7 +196,7 @@ router.post("/login", async (req, res, next) => {
     const byUid = /^\d{5,10}$/.test(identifier) ? Number(identifier) : -1;
     const user = await User.findOne({
       $or: [
-        ...(byUid > 0 ? [{ uid: byUid }] : []),
+        ...(byUid > 0 ? [{ uid: byUid }, { legacyUid: String(byUid) }] : []),
         { username: identifier.toLowerCase() },
         { phone: normalizedPhone },
         ...(normalizedEmail ? [{ email: normalizedEmail }] : [])
