@@ -671,6 +671,20 @@ body.inroom .room-vip-badge{font-size:9px!important;padding:3px 6px!important;wh
 body.inroom .room-close,body.inroom .room-top-action{width:34px!important;height:34px!important;flex-basis:34px!important;min-width:34px!important;min-height:34px!important;touch-action:manipulation!important}
 body.inroom button,body.inroom input,body.inroom textarea,body.inroom select{touch-action:manipulation}
 </style>
+
+<style id="migo-chat-always-reveal-latest-v3">
+/* Keep the chat panel fixed-size and make the newest message visible after each room render. */
+body.inroom #room-float-panel #ch{
+  display:flex!important;flex-direction:column!important;justify-content:flex-start!important;
+  height:clamp(150px,25dvh,230px)!important;min-height:150px!important;max-height:230px!important;
+  overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;
+  -webkit-overflow-scrolling:touch!important;overscroll-behavior-y:contain!important;
+  scroll-behavior:auto!important;scroll-padding-bottom:8px!important;padding-bottom:12px!important;
+}
+body.inroom #room-float-panel #ch>.msg,
+body.inroom #room-float-panel #ch>.room-system-line{flex:0 0 auto!important}
+body.inroom #room-float-panel #ch .chat-drag-handle{flex:0 0 24px!important;pointer-events:none!important}
+</style>
 </head>
 <body class="auth-screen">
 
@@ -1453,7 +1467,7 @@ function renderRoom(m){
   let mg='';
   if(adm&&sel!=null&&sel<N){const s=r.seats[sel];
     mg=s?`<div class="card"><b>${esc(DB.users[s].name)}</b><div class="sec" style="margin-top:8px"><button class="btn s" data-a="mute">${r.muted.includes(s)?'إلغاء الكتم':'كتم'}</button><button class="btn r s" data-a="kick">إخراج</button><button class="btn o s" data-a="kicklock">إخراج وقفل</button>${isAdm(r,s)?'':'<button class="btn r s" data-a="ban">طرد من الغرفة</button>'}</div></div>`:r.lock.includes(sel)?`<div class="card"><b>مقعد مقفل</b><div class="sec" style="margin-top:8px"><button class="btn s" data-a="unlock">فتح المقعد</button></div></div>`:''}
-  const oldS=m.querySelector('.seats'),sy=(oldS&&m.dataset.rid==r.id)?oldS.scrollTop:0,oldCh=m.querySelector('#ch'),chatWasNearBottom=!oldCh||oldCh.scrollHeight-oldCh.clientHeight-oldCh.scrollTop<36,chatScrollTop=oldCh?oldCh.scrollTop:0;
+  const oldS=m.querySelector('.seats'),sy=(oldS&&m.dataset.rid==r.id)?oldS.scrollTop:0;
   m.innerHTML=`<div class="mygo-room-top"><button class="room-close" id="lv" aria-label="مغادرة الغرفة">×</button><button class="room-top-action" id="shareRoom" aria-label="مشاركة الغرفة">↗</button><button class="room-top-action" id="onl" aria-label="المتواجدون">👥</button>${adm?'<button class="room-top-action" id="adm" aria-label="حقيبة وأدوات الغرفة">▣</button>':''}<div class="room-title-card"><div class="room-title-name">${esc(r.name)}${r.pass?' 🔒':''}</div><div class="room-title-meta">ID: ${r.id} · ${r.seats.filter(Boolean).length}/${N} · 👁 ${(r.online||[]).length} متواجد</div></div><div class="room-vip-badge">VIP ${vipLv(U())||0}</div></div>
   <div class="mygo-room-stage"><div class="mygo-room-host" aria-label="مايك المضيف"><button type="button" class="host-mic-seat ${r.hostUser?'active':''} ${r.hostUser===me&&r.hostTalk?'talking':''}" id="hostMic" aria-label="مايك المضيف">${r.hostUser&&DB.users[r.hostUser]?`<span class="host-mic-avatar" ${avS(DB.users[r.hostUser])}>${avL(DB.users[r.hostUser])}</span>`:'🎤'}<span class="host-mic-state">${r.hostUser===me?(r.hostTalk?'🎙️':'🔇'):r.hostUser?'🎙️':'+'}</span></button><b class="host-mic-label">${r.hostUser&&DB.users[r.hostUser]?'المضيف · '+esc(DB.users[r.hostUser].name):'المضيف'}</b></div></div>
   <div class="rbg${bgCss(r)?' has':''}" style="${bgCss(r)}"><div class="seats${N>8?' many':''}"${N>8?' data-lenis-prevent':''}>${r.seats.map((s,i)=>`<button class="seat ${s?'on':''} ${s===me&&talk?'talk':''}" data-s="${i}"><div class="av"${s?avS(DB.users[s]):''}>${s?avL(DB.users[s]):'🎤'}${s?'<em class="mb">'+(mt(s,i)?'🔇':'🎙️')+'</em>':''}</div>${s?uName(DB.users[s]):r.lock.includes(i)?'🔒 مقفل':(i===0&&r.mgr)?'مقعد المدير':''}${mt(s,i)?' 🔇':''}${isOwnerLvl(r,s)?' 👑 مالك الغرفة':''}</button>`).join('')}</div></div>
@@ -1461,7 +1475,7 @@ function renderRoom(m){
   <div class="chat" id="ch" data-lenis-prevent role="log" aria-live="polite" aria-relevant="additions text" aria-label="رسائل الغرفة"><button type="button" class="chat-drag-handle" id="chatDragHandle" aria-label="اسحب لأعلى لعرض كل الرسائل"><span></span><small>اسحب لأعلى لعرض المحادثة</small></button>${chat.length?chat.map(c=>c.system?`<div class="room-system-line">${esc(c.m)}</div>`:(()=>{const x=DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()];const when=c.t?new Date(c.t):null;const stamp=when&&!Number.isNaN(when.getTime())?when.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';return `<div class="msg"><span class="av s2"${avS(x)}>${okAv(x)?'':esc(String(c.n)[0])}</span><div class="room-msg-body"><div class="room-msg-head"><b>${x?uName(x):esc(c.n)}</b><span class="room-msg-vip">VIP ${x?(vipLv(x)||0):0}</span></div><div class="bb">${esc(c.m)}</div></div><time class="room-msg-time">${stamp}</time></div>`})()).join(''):'<p class="mu">ابدأ المحادثة...</p>'}</div>
   <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="micToggle" aria-label="تشغيل المايك" aria-pressed="false" title="تشغيل أو كتم المايك">🎙️</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
   m.dataset.rid=r.id;const ns=m.querySelector('.seats');if(ns&&sy)ns.scrollTop=sy;
-  const ch=$('#ch');if(ch){requestAnimationFrame(()=>{if(!ch.isConnected)return;ch.scrollTop=chatWasNearBottom?ch.scrollHeight:Math.min(chatScrollTop,Math.max(0,ch.scrollHeight-ch.clientHeight));});}
+  const ch=$('#ch');if(ch){const revealLatest=()=>{if(!ch.isConnected)return;ch.scrollTop=ch.scrollHeight;};requestAnimationFrame(()=>{revealLatest();requestAnimationFrame(revealLatest);});}
   if(ch){ch.classList.remove('expanded');window.__migoRoomChatExpanded=false;}
   $('#lv').onclick=showRoomCloseChoice;
   $('#roomGames').onclick=async()=>{
