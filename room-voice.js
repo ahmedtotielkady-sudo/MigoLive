@@ -21,7 +21,13 @@
   }
   function status(message) { const b=button(); b.textContent=message; }
   function cleanup() {
+    const wasMicOn = micOn;
     micOn = false;
+    // Release the server-side microphone lease before leaving LiveKit, otherwise
+    // the next room/device can be blocked until the lease expires.
+    if (wasMicOn && socket() && socket().connected) {
+      try { socket().emit("mic:state", { enabled: false, transport: "livekit" }, () => {}); } catch (_) {}
+    }
     if (liveRoom) {
       try { liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
       try { liveRoom.disconnect(); } catch (_) {}
@@ -36,9 +42,14 @@
     if (!track || track.kind !== "audio") return;
     const node = track.attach();
     node.autoplay = true;
-    node.setAttribute(" playsinline", "");
+    node.playsInline = true;
+    node.setAttribute("playsinline", "");
     node.dataset.participant = participant.identity;
     document.body.appendChild(node);
+    const playback = node.play();
+    if (playback && typeof playback.catch === "function") {
+      playback.catch(() => status("اضغط تشغيل الصوت للسماح بسماع الموجودين"));
+    }
     audioNodes.set(track.sid, node);
   }
   async function toggleMic() {
