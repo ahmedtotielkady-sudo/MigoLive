@@ -22,7 +22,7 @@ router.post("/:roomCode/token", async (req, res, next) => {
     }
 
     const [room, user] = await Promise.all([
-      Room.findOne({ roomCode, status: "open" }).select("roomCode owner members speakerSeats").lean(),
+      Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("roomCode owner members speakerSeats").lean(),
       User.findById(req.auth.sub).select("_id uid role status").lean()
     ]);
     if (!room || !user || user.status !== "active" || !room.members.some(id => String(id) === String(user._id))) {
