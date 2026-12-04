@@ -235,8 +235,11 @@ async function seatSnapshot(room) {
         // Persist membership before registering presence so every device sees the same roster.
         if (!ctx) {
           const roomBeforeJoin = await Room.findOne({ roomCode, status: "open", systemVersion: 2 })
-            .select("_id isPrivate capacity members").lean();
+            .select("_id isPrivate capacity members settings").lean();
           if (!roomBeforeJoin) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
+          const kickedUids = Array.isArray(roomBeforeJoin.settings?.kickedUids) ? roomBeforeJoin.settings.kickedUids : [];
+          const joiningUser = await User.findById(socket.auth.sub).select("uid").lean();
+          if (joiningUser && kickedUids.includes(Number(joiningUser.uid))) return ack({ ok: false, error: "ROOM_KICKED" });
           if (roomBeforeJoin.isPrivate) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
           const joinedRoom = await Room.findOneAndUpdate(
             {
