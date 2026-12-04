@@ -352,12 +352,12 @@
       }
       if (typeof logIt === 'function') logIt('مالك', 'شحن ' + amount + ' عملة لـ ' + (user.name || targetUid) + ' (إيصال)');
       save();
-      if (typeof toast === 'function') toast('تم الشحن وحفظ الرصيد على الخادم');
+      if (typeof toast === 'function') toast('تم الشحن وحفظ الرصيد');
       if (typeof render === 'function') render();
       window.dispatchEvent(new Event('migo:wallet-updated'));
     } catch (error) {
       if (typeof toast === 'function') {
-        toast('لم يتم تأكيد الشحن على الخادم: ' + (error.message || 'خطأ غير معروف') +
+        toast('لم يتم تأكيد الشحن: ' + (error.message || 'خطأ غير معروف') +
           ' · الطلب لم يُعتمد محلياً، ويمكن إعادة المحاولة بأمان');
       }
     } finally {
@@ -520,7 +520,7 @@
         refreshWallet().catch(() => {});
         if (typeof toast === 'function') toast(registering ? ('تم إنشاء الحساب · رقم ID: ' + data.user.uid) : 'تم تسجيل الدخول بنجاح');
       } catch (error) {
-        message(error.message || 'تعذر الاتصال بالخادم');
+        message(error.message || 'تعذر الاتصال');
       } finally {
         if (button) button.disabled = false;
       }
@@ -1425,13 +1425,15 @@
     bindEntry();
     new MutationObserver(()=>bindEntry()).observe(document.documentElement,{childList:true,subtree:true});
     setInterval(()=>{agencyCache=null;},10000);
-    window.addEventListener('migo:member-updated',()=>{agencyCache=null;myAgencyCache=null;myCheckedAt=0;bindEntry()});
-    window.addEventListener('migo:agency-membership-updated',()=>{agencyCache=null;myAgencyCache=null;myCheckedAt=0;bindEntry()});
-    window.addEventListener('migo:agencies-updated',async()=>{
-      agencyCache=null;myAgencyCache=null;myCheckedAt=0;await bindEntry();
+    const refreshAgencyViews=async()=>{
+      agencyCache=null;myAgencyCache=null;myCheckedAt=0;
+      await bindEntry();
       const root=document.getElementById('migo-agency-directory');
       if(root){try{await showAgencyDirectory(await getAgencies(true))}catch(_){}}
-    });
+    };
+    window.addEventListener('migo:member-updated',refreshAgencyViews);
+    window.addEventListener('migo:agency-membership-updated',refreshAgencyViews);
+    window.addEventListener('migo:agencies-updated',refreshAgencyViews);
     setInterval(async()=>{
       const root=document.getElementById('migo-agency-directory');
       if(!root||document.visibilityState==='hidden')return;
