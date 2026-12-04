@@ -352,12 +352,12 @@
       }
       if (typeof logIt === 'function') logIt('مالك', 'شحن ' + amount + ' عملة لـ ' + (user.name || targetUid) + ' (إيصال)');
       save();
-      if (typeof toast === 'function') toast('تم الشحن وحفظ الرصيد على الخادم');
+      if (typeof toast === 'function') toast('تم الشحن وحفظ الرصيد');
       if (typeof render === 'function') render();
       window.dispatchEvent(new Event('migo:wallet-updated'));
     } catch (error) {
       if (typeof toast === 'function') {
-        toast('لم يتم تأكيد الشحن على الخادم: ' + (error.message || 'خطأ غير معروف') +
+        toast('لم يتم تأكيد الشحن: ' + (error.message || 'خطأ غير معروف') +
           ' · الطلب لم يُعتمد محلياً، ويمكن إعادة المحاولة بأمان');
       }
     } finally {
@@ -520,7 +520,7 @@
         refreshWallet().catch(() => {});
         if (typeof toast === 'function') toast(registering ? ('تم إنشاء الحساب · رقم ID: ' + data.user.uid) : 'تم تسجيل الدخول بنجاح');
       } catch (error) {
-        message(error.message || 'تعذر الاتصال بالخادم');
+        message(error.message || 'تعذر الاتصال');
       } finally {
         if (button) button.disabled = false;
       }
