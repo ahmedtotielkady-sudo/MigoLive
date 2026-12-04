@@ -33,3 +33,9 @@ test("owner dashboard renders and refreshes live room and game metrics", () => {
   assert.match(frontend, /setInterval\(\(\)=>\{if\(!m\.isConnected\)/);
   assert.match(frontend, /data\.games24h/);
 });
+
+test("admin credit writes the same ledger type used by idempotent retries", () => {
+  const creditRoute = wallet.split('router.post("/admin/credit"')[1]?.split('router.post("/admin/debit"')[0] || "";
+  assert.match(creditRoute, /type: "admin_adjustment"/);
+  assert.match(creditRoute, /existing\.type !== "admin_adjustment"/);
+});
