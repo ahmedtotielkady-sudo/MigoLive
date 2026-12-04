@@ -48,6 +48,14 @@ async function agencyAccess(userId, agency, allowedTypes) {
   if (!membership) throw httpError(403, "ليس لديك صلاحية على هذه الوكالة");
   return { actor, membership };
 }
+function normalizeUid(value) {
+  const normalized = String(value == null ? "" : value).normalize("NFKC")
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .trim();
+  const uid = Number(normalized);
+  return Number.isSafeInteger(uid) && uid > 0 ? uid : null;
+}
 function validObjectId(value) { return mongoose.isValidObjectId(value); }
 function safeAgency(agency) {
   return {
@@ -387,6 +395,20 @@ router.post("/owner/:agencyId/credit", async (req, res) => {
       await audit(session, actor, "agency.balance.credit", "agency", agency._id, reason, { amountCoins, before, after: agency.balanceCoins, ledgerId: String(entry._id) });
       result = { agency: safeAgency(agency), transactionId: String(entry._id), repeated: false };
     });
+    if (result && !result.repeated && hostUserId) {
+      const io = req.app.get("io");
+      if (io) {
+        const update = {
+          action: "host-transferred", uid: hostUid, userId: hostUserId,
+          fromAgencyId: result.fromAgencyId, toAgency: targetAgencySnapshot,
+          membershipId: result.membershipId, updatedAt: new Date().toISOString()
+        };
+        io.to("user:" + hostUserId).emit("agency:membership-updated", update);
+        io.emit("owner:agency-members-updated", update);
+        io.emit("agency:members-updated", update);
+        io.emit("owner:agencies-updated", update);
+      }
+    }
     return res.json({ ok: true, ...result });
   } catch (error) {
     if (error && error.code === 11000) {
@@ -474,7 +496,7 @@ router.get("/owner/hosts/:uid/transfers", async (req, res) => {
   try {
     await requireOwner(req.auth.sub);
     const uid = Number(req.params.uid);
-    if (!Number.isSafeInteger(uid) || uid < 1) return res.status(400).json({ ok: false, message: "رقم المضيف غير صحيح" });
+    if (!uid) return res.status(400).json({ ok: false, message: "رقم المضيف غير صحيح" });
     const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).select("_id uid legacyUid").lean();
     if (!host) return res.status(404).json({ ok: false, message: "المضيف غير موجود" });
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 30));
@@ -490,7 +512,7 @@ router.get("/owner/hosts/:uid/transfers", async (req, res) => {
 });
 
 router.post("/owner/hosts/:uid/transfer", async (req, res) => {
-  const uid = Number(req.params.uid);
+  const uid = normalizeUid(req.params.uid);
   const targetAgencyId = String(req.body.targetAgencyId || "");
   const reason = String(req.body.reason || "").trim().slice(0, 240);
   let key;
@@ -504,7 +526,7 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
   if (!reason) return res.status(400).json({ ok: false, message: "سبب نقل المضيف مطلوب" });
   const session = await mongoose.startSession();
   try {
-    let result;
+    let result; let hostUserId = null; let hostUid = uid; let targetAgencySnapshot = null;
     await session.withTransaction(async () => {
       const actor = await requireOwner(req.auth.sub, session);
       const prior = await HostAgencyTransfer.findOne({ idempotencyKey: key }).session(session);
@@ -515,9 +537,12 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
       }
       const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid");
       if (!host) throw httpError(404, "المضيف غير موجود أو موقوف");
+      hostUserId = String(host._id);
+      hostUid = host.uid || Number(host.legacyUid) || uid;
       const targetAgency = await Agency.findById(targetAgencyId).session(session);
       if (!targetAgency || targetAgency.type !== "host") throw httpError(404, "وكالة المضيفين المستهدفة غير موجودة");
       if (targetAgency.status !== "active") throw httpError(409, "الوكالة المستهدفة غير نشطة");
+      targetAgencySnapshot = { id: String(targetAgency._id), agencyCode: targetAgency.agencyCode, name: targetAgency.name, type: targetAgency.type };
       const current = await AgencyMembership.findOne({
         userId: host._id, memberType: "host", status: "active"
       }).session(session);
@@ -730,7 +755,7 @@ router.get("/:agencyId/members", async (req, res, next) => {
 router.post("/:agencyId/members", async (req, res) => {
   const session = await mongoose.startSession();
   try {
-    let result; let repeated = false;
+    let result; let repeated = false; let targetUserId = null; let targetUid = null; let agencySnapshot = null;
     await session.withTransaction(async () => {
       if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
       const agency = await Agency.findById(req.params.agencyId).session(session);
@@ -742,10 +767,13 @@ router.post("/:agencyId/members", async (req, res) => {
         const manager = await AgencyMembership.exists({ agencyId: agency._id, userId: actor._id, memberType: "manager", status: "active" }).session(session);
         if (!manager) throw httpError(403, "إضافة الأعضاء متاحة لمالك التطبيق أو مدير الوكالة");
       }
-      const uid = Number(req.body.uid);
-      if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
+      const uid = normalizeUid(req.body.uid);
+      if (!uid) throw httpError(400, "رقم المستخدم غير صحيح");
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid role");
       if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
+      targetUserId = String(target._id);
+      targetUid = target.uid || Number(target.legacyUid) || uid;
+      agencySnapshot = { id: String(agency._id), agencyCode: agency.agencyCode, name: agency.name, type: agency.type };
       if (String(target._id) === String(agency.managerUserId)) throw httpError(409, "مدير الوكالة مسجل بالفعل");
       const memberType = agency.type === "host" ? "host" : "distributor";
       const rate = Number(req.body.commissionRateBps || 0);
@@ -770,6 +798,20 @@ router.post("/:agencyId/members", async (req, res) => {
       }
       await audit(session, actor, "agency.member.added", "agency", agency._id, req.body.reason || "إضافة عضو", { uid, memberType });
     });
+    if (!repeated && targetUserId) {
+      const io = req.app.get("io");
+      if (io) {
+        const update = {
+          action: "member-added", uid: targetUid, userId: targetUserId,
+          agency: agencySnapshot, memberType: result.memberType,
+          status: result.status, membershipId: String(result._id),
+          updatedAt: new Date().toISOString()
+        };
+        io.to("user:" + targetUserId).emit("agency:membership-updated", update);
+        io.emit("owner:agency-members-updated", update);
+        io.emit("agency:members-updated", update);
+      }
+    }
     return res.status(201).json({ ok: true, membershipId: String(result._id), repeated });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "المستخدم مرتبط بالفعل بوكالة مضيفين نشطة" });
