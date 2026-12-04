@@ -41,6 +41,7 @@
             SPEAKER_SEAT_REQUIRED: "اجلس على مقعد متحدث قبل فتح المايك",
             MIC_ALREADY_ACTIVE: "الميكروفون مستخدم من اتصال آخر",
             SEAT_OCCUPIED: "المقعد مشغول بالفعل",
+            SEAT_LOCKED: "هذا المايك مقفول من إدارة الغرفة",
             SEATS_FULL: "لا توجد مقاعد متاحة",
             FORBIDDEN: "ليست لديك صلاحية تنفيذ هذا الإجراء",
             LIVEKIT_NOT_CONNECTED: "تعذر تفعيل اتصال الصوت",
@@ -1091,6 +1092,10 @@
     setHostAccount: async uid => {
       if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
       return emitAck(voiceSession.socket, "host:set-account", { uid:Number(uid) });
+    },
+    bulkAction: async action => {
+      if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
+      return emitAck(voiceSession.socket, "room:mic:bulk", { action:String(action) });
     },
     // Shared helper for the room-settings screen: build the supported 24 mic-seat choices.
     populateMicSeatOptions: select => {

@@ -1346,6 +1346,7 @@ const userRow=(k,act)=>{const u=DB.users[k];if(!u)return'';return `<div class="c
 function rsRender(keep){const r=room;if(!r||!rs)return;normRoom(r);const el=$('#rs'),st=el.scrollTop;el.classList.remove('hide');
   ({main:rsMain,hosts:(e,x)=>rsTeam(e,x,'hosts'),admins:(e,x)=>rsTeam(e,x,'admins'),members:rsMembers,kicked:rsKicked,mics:rsMics,bg:rsBg})[rs](el,r);
   const x=el.querySelector('#rsx');if(x)x.onclick=()=>history.back();el.scrollTop=keep?st:0}
+async function persistRoomSettings(r,patch){if(!r||!r.serverBacked||!window.migoApi)return true;try{const data=await window.migoApi('/rooms/'+encodeURIComponent(r.serverId||r.id)+'/settings',{method:'PATCH',body:JSON.stringify(patch)});if(data&&data.settings)Object.assign(r,data.settings);return true}catch(e){toast(e.message||'تعذر حفظ إعدادات الغرفة على الخادم');return false}}
 function rsMain(el,r){const q=s=>el.querySelector(s),own=isOwnerLvl(r,me);
   el.innerHTML=rsHead('إعدادات الغرفة',false)+
   `<div class="rsc"><label class="rsimg" for="rimg" style="${rImgS(r)}">${rEmo(r)}<em>📷</em></label><input type="file" id="rimg" accept="image/*" class="hide"><div class="grow"><b class="rsn">${esc(r.name)}</b><div class="mu">ID: ${r.id} · دردشة</div><div class="sec" style="margin-top:8px"><label class="btn o s" for="rimg" style="display:inline-flex;align-items:center">📷 تغيير الصورة</label>${okImg(r.img)?'<button class="btn o s" id="rimgd">حذف الصورة</button>':''}<button class="btn o s" id="rname">✎ الاسم</button></div></div></div>
@@ -1365,35 +1366,61 @@ function rsMain(el,r){const q=s=>el.querySelector(s),own=isOwnerLvl(r,me);
   <h3 class="rst">إجراءات</h3>
   <div class="sec"><button class="btn o s" id="r-clear">🧹 مسح الشات</button><button class="btn o s" id="r-unmute">🎙️ فك كتم الجميع</button>${own?'<button class="btn r s" id="r-del">🗑️ حذف الغرفة</button>':''}</div>`;
   [['hosts'],['admins'],['members'],['kicked'],['mics'],['bg']].forEach(([v])=>{q('#r-'+v).onclick=()=>rsOpen(v)});
-  q('#r-vip').onclick=()=>dlg('غرفة VIP',`<div class="mu">أقل مستوى VIP للدخول</div><select class="in" id="vm"><option value="0">مفتوحة للجميع</option>${Array.from({length:VN},(_,i)=>i+1).map(l=>`<option value="${l}"${r.vipMin===l?' selected':''}>${VBADGE[l]} ${esc(vipCfg(l).name)} فما فوق</option>`).join('')}</select>`,d=>{r.vipMin=+d.querySelector('#vm').value;save();rsRender(true)},'حفظ');
-  q('#t-mgr').onchange=e=>{r.mgr=e.target.checked;save()};
-  q('#t-lucky').onchange=e=>{r.lucky=e.target.checked;save()};
-  q('#t-free').onchange=e=>{r.free=e.target.checked;save()};
-  q('#t-lock').onchange=e=>{if(!e.target.checked){r.pass='';r.ok=[];save();toast('تم فتح الغرفة');return}e.target.checked=false;
-    dlg('قفل الغرفة','<input class="in" id="pw" type="password" placeholder="كلمة المرور (4 أحرف على الأقل)" autocomplete="off">',async d=>{const v=d.querySelector('#pw').value;if(v.length<4){d.querySelector('#dle').textContent='4 أحرف على الأقل';return false}r.pass=await hash(v);r.ok=[];save();toast('تم قفل الغرفة');rsRender(true)},'قفل')};
-  q('#rimg').onchange=e=>{const f=e.target.files[0],old=r.img;rImg(f,360,d=>{r.img=d;if(!save()){r.img=old;return toast('مساحة التخزين ممتلئة، جرّب صورة أصغر')}toast('تم تغيير صورة الغرفة');rsRender(true)});e.target.value=''};
-  if(q('#rimgd'))q('#rimgd').onclick=()=>{delete r.img;save();toast('تم حذف الصورة');rsRender(true)};
-  q('#rname').onclick=()=>dlg('اسم الغرفة',`<input class="in" id="rn" maxlength="40" value="${esc(r.name)}">`,d=>{const v=d.querySelector('#rn').value.trim();if(!v){d.querySelector('#dle').textContent='اكتب اسم الغرفة';return false}r.name=v.slice(0,40);save();rsRender(true)});
-  q('#r-clear').onclick=()=>{r.chat=[];save();toast('تم مسح الشات')};
-  q('#r-unmute').onclick=()=>{r.muted=[];r.smute=[];save();toast('تم فك الكتم عن الجميع')};
+  q('#r-vip').onclick=()=>dlg('غرفة VIP',`<div class="mu">أقل مستوى VIP للدخول</div><select class="in" id="vm"><option value="0">مفتوحة للجميع</option>${Array.from({length:VN},(_,i)=>i+1).map(l=>`<option value="${l}"${r.vipMin===l?' selected':''}>${VBADGE[l]} ${esc(vipCfg(l).name)} فما فوق</option>`).join('')}</select>`,async d=>{const value=+d.querySelector('#vm').value;if(!await persistRoomSettings(r,{vipMin:value}))return false;r.vipMin=value;save();rsRender(true)},'حفظ');
+  q('#t-mgr').onchange=async e=>{const v=e.target.checked;if(!await persistRoomSettings(r,{mgr:v})){e.target.checked=!v;return}r.mgr=v;save()};
+  q('#t-lucky').onchange=async e=>{const v=e.target.checked;if(!await persistRoomSettings(r,{lucky:v})){e.target.checked=!v;return}r.lucky=v;save()};
+  q('#t-free').onchange=async e=>{const v=e.target.checked;if(!await persistRoomSettings(r,{free:v})){e.target.checked=!v;return}r.free=v;save()};
+  q('#t-lock').onchange=async e=>{if(!e.target.checked){if(!await persistRoomSettings(r,{passwordHash:''})){e.target.checked=true;return}r.pass='';r.ok=[];save();toast('تم فتح الغرفة');return}e.target.checked=false;
+    dlg('قفل الغرفة','<input class="in" id="pw" type="password" placeholder="كلمة المرور (4 أحرف على الأقل)" autocomplete="off">',async d=>{const v=d.querySelector('#pw').value;if(v.length<4){d.querySelector('#dle').textContent='4 أحرف على الأقل';return false}const passwordHash=await hash(v);if(!await persistRoomSettings(r,{passwordHash}))return false;r.pass=passwordHash;r.ok=[];save();toast('تم قفل الغرفة');rsRender(true)},'قفل')};
+  q('#rimg').onchange=e=>{const f=e.target.files[0],old=r.img;rImg(f,360,async d=>{r.img=d;if(!await persistRoomSettings(r,{image:d})){r.img=old;return}if(!save()){r.img=old;return toast('مساحة التخزين ممتلئة، جرّب صورة أصغر')}toast('تم تغيير صورة الغرفة');rsRender(true)});e.target.value=''};
+  if(q('#rimgd'))q('#rimgd').onclick=async()=>{if(!await persistRoomSettings(r,{image:''}))return;delete r.img;save();toast('تم حذف الصورة');rsRender(true)};
+  q('#rname').onclick=()=>dlg('اسم الغرفة',`<input class="in" id="rn" maxlength="40" value="${esc(r.name)}">`,async d=>{const v=d.querySelector('#rn').value.trim();if(!v){d.querySelector('#dle').textContent='اكتب اسم الغرفة';return false}const name=v.slice(0,40);if(!await persistRoomSettings(r,{name}))return false;r.name=name;save();rsRender(true)});
+  q('#r-clear').onclick=async()=>{
+    if(r.serverBacked){
+      const api=window.migoVoiceRoom;
+      if(!api||typeof api.bulkAction!=='function')return toast('اتصال الغرفة غير جاهز لمسح الشات');
+      try{await api.bulkAction('clear-chat');r.chat=[];save();toast('تم مسح الشات للجميع')}
+      catch(e){toast(e.message||'تعذر مسح الشات على الخادم')}
+      return;
+    }
+    r.chat=[];save();toast('تم مسح الشات');
+  };
+  q('#r-unmute').onclick=async()=>{
+    if(r.serverBacked){
+      const api=window.migoVoiceRoom;
+      if(!api||typeof api.bulkAction!=='function')return toast('اتصال الغرفة غير جاهز لفك الكتم');
+      try{await api.bulkAction('unmute-all');r.muted=[];r.smute=[];save();toast('تم فك الكتم عن الجميع')}
+      catch(e){toast(e.message||'تعذر فك الكتم')}
+      return;
+    }
+    r.muted=[];r.smute=[];save();toast('تم فك الكتم عن الجميع');
+  };
   if(q('#r-del'))q('#r-del').onclick=()=>dlg('حذف الغرفة','<p class="mu">سيتم حذف الغرفة نهائياً. هل أنت متأكد؟</p>',()=>{const n=rsPushes;DB.rooms=DB.rooms.filter(x=>x!==r);save();leaveRoom(true);toast('تم حذف الغرفة');if(history.length>n+1)history.go(-(n+1));else nav('rooms');setTimeout(()=>{if(location.hash.startsWith('#room-'))nav('rooms')},400)},'حذف')}
-function rsTeam(el,r,kind){const q=s=>el.querySelector(s),isH=kind==='hosts',list=isH?r.hosts:r.admins,can=isH||isOwnerLvl(r,me);
-  el.innerHTML=rsHead(`${isH?'فريق المضيف':'فريق الأدمن'} (${list.length}/50)`,true)+(can?`<div class="card"><div class="sec"><input class="in grow" id="tu" placeholder="اسم المستخدم" style="margin:0"><button class="btn s" id="ta">إضافة</button></div><div class="err" id="te" role="alert"></div></div>`:'')+(list.length?list.map(k=>userRow(k,can?`<button class="btn r s" data-rm="${k}">إزالة</button>`:'')).join(''):'<p class="mu" style="text-align:center;padding:24px">لا يوجد أحد في الفريق بعد</p>');
-  if(!can)return;
-  q('#ta').onclick=()=>{const k=q('#tu').value.trim().toLowerCase(),e=q('#te');if(!DB.users[k])return e.textContent='المستخدم غير موجود';if(list.includes(k))return e.textContent='مضاف بالفعل';if(list.length>=50)return e.textContent='اكتمل العدد';list.push(k);if(!r.members.includes(k))r.members.push(k);r.kicked=r.kicked.filter(x=>x!==k);save();rsRender(true)};
-  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const i=list.indexOf(b.dataset.rm);if(i>-1)list.splice(i,1);save();rsRender(true)})}
+async function roomRosterAction(r,action,key){
+ const u=DB.users[key],uid=Number(u&&u.uid);
+ if(!Number.isSafeInteger(uid)||uid<1){toast('معرّف المستخدم غير متاح لهذا الحساب');return false}
+ if(r.serverBacked){try{await window.migoApi('/rooms/'+encodeURIComponent(r.serverId||r.id)+'/roster',{method:'PATCH',body:JSON.stringify({action,uid})})}catch(e){toast(e.message||'تعذر تحديث الغرفة على الخادم');return false}}
+ const list=action.startsWith('host:')?r.hosts:action.startsWith('admin:')?r.admins:r.kicked;
+ if(action.endsWith(':add')||action==='kick'){if(!list.includes(key))list.push(key)}else{const i=list.indexOf(key);if(i>=0)list.splice(i,1)}
+ if(action==='host:add'||action==='admin:add'){if(!r.members.includes(key))r.members.push(key);r.kicked=r.kicked.filter(x=>x!==key)}
+ if(action==='kick'){r.members=r.members.filter(x=>x!==key);r.seats=r.seats.map(x=>x===key?null:x);r.online=(r.online||[]).filter(x=>x!==key);r.hosts=r.hosts.filter(x=>x!==key);r.admins=r.admins.filter(x=>x!==key)}
+ save();return true;
+}
+function rsTeam(el,r,kind){const q=s=>el.querySelector(s),isH=kind==='hosts',list=isH?r.hosts:r.admins,can=isOwnerLvl(r,me);
+ el.innerHTML=rsHead(`${isH?'فريق المضيف':'فريق الأدمن'} (${list.length}/50)`,true)+(can?`<div class="card"><div class="sec"><input class="in grow" id="tu" placeholder="اسم المستخدم" style="margin:0"><button class="btn s" id="ta">إضافة</button></div><div class="err" id="te" role="alert"></div></div>`:'')+(list.length?list.map(k=>userRow(k,can?`<button class="btn r s" data-rm="${k}">إزالة</button>`:'')).join(''):'<p class="mu" style="text-align:center;padding:24px">لا يوجد أحد في الفريق بعد</p>');
+ if(!can)return;
+ q('#ta').onclick=async()=>{const k=q('#tu').value.trim().toLowerCase(),e=q('#te');if(!DB.users[k])return e.textContent='المستخدم غير موجود على هذا الجهاز';if(list.includes(k))return e.textContent='مضاف بالفعل';if(list.length>=50)return e.textContent='اكتمل العدد';if(await roomRosterAction(r,isH?'host:add':'admin:add',k))rsRender(true)};
+ el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(await roomRosterAction(r,isH?'host:remove':'admin:remove',b.dataset.rm))rsRender(true)})}
 function rsMembers(el,r){const own=isOwnerLvl(r,me),ks=r.members.filter(k=>DB.users[k]);
-  el.innerHTML=rsHead(`أعضاء الغرفة (${ks.length}/650)`,true)+(ks.length?ks.map(k=>{const u=DB.users[k],tags=[isOwnerLvl(r,k)?'مالك':'',r.admins.includes(k)?'أدمن':'',r.hosts.includes(k)?'مضيف':''].filter(Boolean).map(t=>`<span class="badge">${t}</span>`).join(' ');
-    const acts=(isOwnerLvl(r,k)||k===me)?'':`<button class="btn o s" data-h="${k}">${r.hosts.includes(k)?'إزالة مضيف':'مضيف'}</button>${own?`<button class="btn o s" data-ad="${k}">${r.admins.includes(k)?'إزالة أدمن':'أدمن'}</button>`:''}${(r.admins.includes(k)&&!own)?'':`<button class="btn r s" data-kk="${k}">طرد</button>`}`;
-    return `<div class="card"><div class="row"><div class="av"${avS(u)}>${avL(u)}</div><div class="grow"><b>${uName(u)}</b> ${tags}</div></div>${acts?`<div class="sec" style="margin-top:8px">${acts}</div>`:''}</div>`}).join(''):'<p class="mu" style="text-align:center;padding:24px">لا يوجد أعضاء بعد</p>');
-  const tg=(list,k)=>{const i=list.indexOf(k);if(i>-1)list.splice(i,1);else if(list.length<50)list.push(k);else return toast('اكتمل العدد');save();rsRender(true)};
-  el.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>tg(r.hosts,b.dataset.h));
-  el.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>tg(r.admins,b.dataset.ad));
-  el.querySelectorAll('[data-kk]').forEach(b=>b.onclick=()=>{if(kickFromRoom(r,b.dataset.kk))toast('تم الطرد من الغرفة');rsRender(true)})}
-function rsKicked(el,r){const ks=r.kicked.filter(k=>DB.users[k]);
-  el.innerHTML=rsHead(`المطرودون (${ks.length})`,true)+(ks.length?ks.map(k=>userRow(k,`<button class="btn o s" data-uk="${k}">إلغاء الطرد</button>`)).join(''):'<p class="mu" style="text-align:center;padding:24px">لا يوجد مستخدمون مطرودون</p>');
-  el.querySelectorAll('[data-uk]').forEach(b=>b.onclick=()=>{r.kicked=r.kicked.filter(x=>x!==b.dataset.uk);save();rsRender(true)})}
+ el.innerHTML=rsHead(`أعضاء الغرفة (${ks.length}/650)`,true)+(ks.length?ks.map(k=>{const u=DB.users[k],tags=[isOwnerLvl(r,k)?'مالك':'',r.admins.includes(k)?'أدمن':'',r.hosts.includes(k)?'مضيف':''].filter(Boolean).map(t=>`<span class="badge">${t}</span>`).join(' '),acts=(!own||isOwnerLvl(r,k)||k===me)?'':`<button class="btn o s" data-h="${k}">${r.hosts.includes(k)?'إزالة مضيف':'مضيف'}</button><button class="btn o s" data-ad="${k}">${r.admins.includes(k)?'إزالة أدمن':'أدمن'}</button><button class="btn r s" data-kk="${k}">طرد</button>`;
+ return `<div class="card"><div class="row"><div class="av"${avS(u)}>${avL(u)}</div><div class="grow"><b>${uName(u)}</b> ${tags}</div></div>${acts?`<div class="sec" style="margin-top:8px">${acts}</div>`:''}</div>`}).join(''):'<p class="mu" style="text-align:center;padding:24px">لا يوجد أعضاء بعد</p>');
+ el.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{const k=b.dataset.h;if(await roomRosterAction(r,r.hosts.includes(k)?'host:remove':'host:add',k))rsRender(true)});
+ el.querySelectorAll('[data-ad]').forEach(b=>b.onclick=async()=>{const k=b.dataset.ad;if(await roomRosterAction(r,r.admins.includes(k)?'admin:remove':'admin:add',k))rsRender(true)});
+ el.querySelectorAll('[data-kk]').forEach(b=>b.onclick=async()=>{if(await roomRosterAction(r,'kick',b.dataset.kk)){toast('تم طرد العضو من الغرفة');rsRender(true)}})}
+function rsKicked(el,r){const ks=r.kicked.filter(k=>DB.users[k]);el.innerHTML=rsHead(`المطرودون (${ks.length})`,true)+(ks.length?ks.map(k=>userRow(k,`<button class="btn o s" data-uk="${k}">إلغاء الطرد</button>`)).join(''):'<p class="mu" style="text-align:center;padding:24px">لا يوجد مستخدمون مطرودون</p>');
+ el.querySelectorAll('[data-uk]').forEach(b=>b.onclick=async()=>{if(await roomRosterAction(r,'unkick',b.dataset.uk))rsRender(true)})}
 function rsMics(el,r){const n=r.seats.length;
+  const localKeyForUidInRoom=uid=>Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(uid))||('remote-'+Number(uid));
   el.innerHTML=rsHead(`المايكات (${n}/24)`,true)+
   `<div class="card"><b>التحكم في عدد المايكات</b><div class="mu" style="margin-top:5px">غيّر العدد من 1 إلى 24 مايك. التغيير يُحفظ في الغرفة ولا تتم إعادة العدد إلى 24 تلقائياً.</div><div class="row" style="justify-content:center;align-items:center;gap:18px;margin:16px 0"><button class="btn o" id="seat-minus" ${n<=1?'disabled':''}>−</button><div style="text-align:center;min-width:90px"><div style="font-size:30px;font-weight:900" id="seat-count">${n}</div><div class="mu">مايك</div></div><button class="btn o" id="seat-plus" ${n>=24?'disabled':''}>+</button></div><div class="mu" style="margin-bottom:8px">اختيار سريع</div><div class="sec">${[4,8,12,16,20,24].map(c=>`<button class="pill ${n===c?'on':''}" data-n="${c}" aria-pressed="${n===c?'true':'false'}">${c}</button>`).join('')}</div><div class="mu" style="margin-top:10px">العدد الحالي: <b>${n}</b> من 24</div></div>
   <div class="card"><b>تحكم جماعي</b><div class="sp"></div><div class="sec"><button class="btn o s" data-b="lockall">🔒 قفل الفارغة</button><button class="btn o s" data-b="unlockall">🔓 فتح الكل</button><button class="btn o s" data-b="muteall">🔇 كتم الكل</button><button class="btn o s" data-b="unmuteall">🎙️ فك كتم الكل</button><button class="btn r s" data-b="clear">⛔ إخلاء الكل</button></div></div>
@@ -1417,12 +1444,35 @@ function rsMics(el,r){const n=r.seats.length;
   el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const i=+b.dataset.l,k=r.lock.indexOf(i);k>-1?r.lock.splice(k,1):r.lock.push(i);done()});
   el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const i=+b.dataset.m,k=r.smute.indexOf(i);if(k<0&&r.seats[i]&&prot(r,r.seats[i]))return toast('عضو VIP محمي من الكتم');k>-1?r.smute.splice(k,1):r.smute.push(i);done()});
   el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const i=+b.dataset.k;if(r.seats[i]&&prot(r,r.seats[i]))return toast('عضو VIP محمي من الإخراج');if(r.seats[i]===me)talk=false;r.seats[i]=null;done()});
-  el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const a=b.dataset.b,all=r.seats.map((_,i)=>i);if(a==='lockall')r.lock=all.filter(i=>!r.seats[i]||r.lock.includes(i));else if(a==='unlockall')r.lock=[];else if(a==='muteall')r.smute=all.filter(i=>!(r.seats[i]&&prot(r,r.seats[i])));else if(a==='unmuteall')r.smute=[];else if(a==='clear'){r.seats=r.seats.map(x=>x&&prot(r,x)?x:null);if(!r.seats.includes(me))talk=false}done()})}
+  el.querySelectorAll('[data-b]').forEach(b=>b.onclick=async()=>{
+    const a=b.dataset.b,all=r.seats.map((_,i)=>i);
+    const actions={lockall:'lock-empty',unlockall:'unlock-all',muteall:'mute-all',unmuteall:'unmute-all',clear:'clear-seats'};
+    if(r.serverBacked){
+      const api=window.migoVoiceRoom;
+      if(!api||typeof api.bulkAction!=='function')return toast('اتصال التحكم الجماعي بالخادم غير جاهز');
+      try{
+        const result=await api.bulkAction(actions[a]);
+        if(a==='lockall'||a==='unlockall')r.lock=(result.lockedSeats||[]).map(seat=>Number(seat)-1);
+        if(a==='muteall')r.muted=(result.mutedUids||[]).map(uid=>localKeyForUidInRoom(uid));
+        if(a==='unmuteall')r.muted=[];
+        if(a==='clear'){r.seats=all.map(()=>null);if(!r.seats.includes(me))talk=false;}
+        save();rsRender(true);
+        toast(({lockall:'تم قفل المايكات الفارغة للجميع',unlockall:'تم فتح المايكات للجميع',muteall:'تم كتم الأعضاء للجميع',unmuteall:'تم فك الكتم للجميع',clear:'تم إخلاء جميع المايكات'})[a]);
+      }catch(error){toast(error&&error.message?error.message:'تعذر تنفيذ الأمر الجماعي');}
+      return;
+    }
+    if(a==='lockall')r.lock=all.filter(i=>!r.seats[i]||r.lock.includes(i));
+    else if(a==='unlockall')r.lock=[];
+    else if(a==='muteall')r.smute=all.filter(i=>!(r.seats[i]&&prot(r,r.seats[i])));
+    else if(a==='unmuteall')r.smute=[];
+    else if(a==='clear'){r.seats=r.seats.map(x=>x&&prot(r,x)?x:null);if(!r.seats.includes(me))talk=false;}
+    done();
+  })}
 function rsBg(el,r){
   el.innerHTML=rsHead('خلفية الغرفة',true)+`<div class="bgs">${Object.keys(BGS).map(k=>`<button data-bg="${k}" class="${r.bg===k?'on':''}" style="background:${BGS[k]}">${r.bg===k?'✓':''}</button>`).join('')}</div><div class="sp"></div><div class="sec"><label class="btn o s" for="bgf" style="display:inline-flex;align-items:center">📷 رفع صورة خلفية</label><input type="file" id="bgf" accept="image/*" class="hide"><button class="btn o s" id="bgn">بدون خلفية</button></div>${okImg(r.bg)?`<div class="sp"></div><div class="rth" style="width:100%;height:140px;background:url('${r.bg}') center/cover no-repeat"></div>`:''}`;
-  el.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{r.bg=b.dataset.bg;save();rsRender(true)});
-  el.querySelector('#bgn').onclick=()=>{r.bg='';save();rsRender(true)};
-  el.querySelector('#bgf').onchange=e=>{const f=e.target.files[0],old=r.bg;rImg(f,720,d=>{r.bg=d;if(!save()){r.bg=old;return toast('مساحة التخزين ممتلئة، جرّب صورة أصغر')}toast('تم تغيير الخلفية');rsRender(true)});e.target.value=''}}
+  el.querySelectorAll('[data-bg]').forEach(b=>b.onclick=async()=>{if(!await persistRoomSettings(r,{background:b.dataset.bg}))return;r.bg=b.dataset.bg;save();rsRender(true)});
+  el.querySelector('#bgn').onclick=async()=>{if(!await persistRoomSettings(r,{background:''}))return;r.bg='';save();rsRender(true)};
+  el.querySelector('#bgf').onchange=e=>{const f=e.target.files[0],old=r.bg;rImg(f,720,async d=>{r.bg=d;if(!await persistRoomSettings(r,{background:d})){r.bg=old;return}if(!save()){r.bg=old;return toast('مساحة التخزين ممتلئة، جرّب صورة أصغر')}toast('تم تغيير الخلفية');rsRender(true)});e.target.value=''}}
 
 function roomRealtimeBind(r){
   if(!r||!r.serverBacked||!window.migoLiveSocket)return;
@@ -1431,6 +1481,43 @@ function roomRealtimeBind(r){
   if(socket.__migoRoomChatBound!==true){
     socket.__migoRoomChatBound=true;
     socket.on('disconnect',()=>{window.__migoJoinedRoomCode=null;window.__migoJoiningRoomCode=null});
+    socket.on('room:settings-updated',payload=>{
+      if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      const active=room&&normRoom(room);if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
+      if(payload.name)active.name=payload.name;
+      const settings=payload.settings||{};
+      for(const key of ['mgr','lucky','free'])if(typeof settings[key]==='boolean')active[key]=settings[key];
+      if(Number.isInteger(Number(settings.vipMin)))active.vipMin=Number(settings.vipMin);
+      if(typeof settings.background==='string')active.bg=settings.background;
+      if(typeof settings.image==='string')active.img=settings.image;
+      render();
+    });
+    socket.on('room:roster-updated',payload=>{
+ if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+ const active=room&&normRoom(room);if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
+ const settings=payload.settings||{},users=Object.keys(DB.users||{}),mapUids=values=>users.filter(k=>(values||[]).includes(Number(DB.users[k]&&DB.users[k].uid)));
+ active.hosts=mapUids(settings.hostUids);active.admins=mapUids(settings.adminUids);active.kicked=mapUids(settings.kickedUids);
+ if(Array.isArray(payload.memberUids))active.members=mapUids(payload.memberUids);
+ save();if(rs)rsRender(true);render();
+});
+socket.on('room:kicked',payload=>{
+ if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+ const myUid=Number(DB.users[me]&&DB.users[me].uid);
+ if(myUid&&myUid===Number(payload.uid)){toast('تم إخراجك من الغرفة');leaveRoom(true)}
+});
+socket.on('room:mic-lock-state',payload=>{
+      if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      const active=room&&normRoom(room);
+      if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
+      active.lock=(payload.lockedSeats||[]).map(seat=>Number(seat)-1);
+      save();if(rs)rsRender(true);
+    });
+    socket.on('room:chat:cleared',payload=>{
+      if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      const active=room&&normRoom(room);
+      if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
+      active.chat=[];save();render();
+    });
     socket.on('room:chat:message',payload=>{
       if(!payload||Number(payload.roomCode||socket.__migoJoinedRoomCode)!==Number(socket.__migoJoinedRoomCode))return;
       const active=room&&normRoom(room);
@@ -1451,6 +1538,8 @@ function roomRealtimeBind(r){
     const active=room&&normRoom(room);
     if(!active||Number(active.serverId||active.id)!==roomCode)return;
     active.chat=(ack.chat||[]).map(item=>({serverId:item.id,n:item.name||'مستخدم',uid:Number(item.uid)||0,u:'',m:String(item.text||''),t:item.createdAt}));
+    active.lock=(ack.lockedSeats||[]).map(seat=>Number(seat)-1);
+    active.muted=(ack.mutedUids||[]).map(uid=>Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(uid))||('remote-'+Number(uid)));
     active.chat=active.chat.slice(-60);
     if(location.hash==='#room-'+active.id)render();
   });
