@@ -29,7 +29,9 @@ async function activeActor(userId, session) {
   let query = User.findById(userId).select("_id uid role status");
   if (session) query = query.session(session);
   const actor = await query.lean();
-  if (!actor || actor.status !== "active") throw httpError(401, "الحساب غير نشط");
+  // Older accounts may have been created before the status field existed.
+  // Treat a missing status as active; only an explicit ban blocks access.
+  if (!actor || actor.status === "banned") throw httpError(401, "الحساب غير نشط");
   return actor;
 }
 async function requireOwner(userId, session) {
@@ -215,7 +217,11 @@ router.post("/owner", async (req, res, next) => {
       const actor = await requireOwner(req.auth.sub, session);
       const type = String(req.body.type || "");
       const name = String(req.body.name || "").normalize("NFKC").trim();
-      const managerUid = Number(req.body.managerUid);
+      const rawManagerUid = String(req.body.managerUid || "").normalize("NFKC").trim()
+        .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+        .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+        .replace(/^[#＃\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\s]*/i, "");
+      const managerUid = Number(rawManagerUid);
       if (!["host", "recharge"].includes(type)) throw httpError(400, "نوع الوكالة غير صحيح");
       if (name.length < 2 || name.length > 80) throw httpError(400, "اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا");
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
@@ -251,13 +257,16 @@ router.post("/owner", async (req, res, next) => {
         status: "active", invitedBy: actor._id
       }], { session });
       await audit(session, actor, "agency.created", "agency", agency._id, req.body.reason || "إنشاء وكالة", { type, agencyCode: code, managerUid });
-      created = safeAgency(agency);
+      created = { ...safeAgency(agency), manager: { uid: manager.uid, displayName: manager.displayName || "", username: manager.username || "" } };
     });
     const io = req.app.get("io");
     if (io) {
-      const update = { action: "created", agencyId: created.id, agencyCode: created.agencyCode };
-      io.emit("owner:agencies-updated", update);
-      io.to("user:" + String(created.managerUserId)).emit("agency:membership-updated", { ...update, agency: created });
+      const payload = { action: "created", agencyId: created.id, agencyCode: created.agencyCode, agency: created, managerUid: created.manager.uid };
+      // Broadcast to every connected client so lists and dashboards can refresh.
+      io.emit("owner:agencies-updated", payload);
+      // Also target the assigned account explicitly for immediate personal refresh.
+      const managerDoc = await User.findOne({ uid: created.manager.uid }).select("_id").lean();
+      if (managerDoc) io.to("user:" + String(managerDoc._id)).emit("owner:agencies-updated", payload);
     }
     return res.status(201).json({ ok: true, agency: created });
   } catch (error) {
@@ -283,6 +292,8 @@ router.delete("/owner/:agencyId", async (req, res) => {
       await audit(session, actor, "agency.permanently_deleted", "agency", agencyId, req.body && req.body.reason || "حذف نهائي للوكالة", snapshot);
       deleted = snapshot;
     });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:agencies-updated", { action: "deleted", agencyCode: deleted.agencyCode, agencyId: req.params.agencyId });
     return res.json({ ok: true, deleted: true, agency: deleted, message: "تم حذف الوكالة نهائيًا" });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حذف الوكالة نهائيًا" });
@@ -512,7 +523,7 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
         result = { repeated: true, transferId: String(prior._id), fromAgencyId: prior.fromAgencyId ? String(prior.fromAgencyId) : null, toAgencyId: String(prior.toAgencyId) };
         return;
       }
-      const host = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id uid");
+      const host = await User.findOne({ uid, status: "active" }).session(session).select("_id uid");
       if (!host) throw httpError(404, "المضيف غير موجود أو موقوف");
       const targetAgency = await Agency.findById(targetAgencyId).session(session);
       if (!targetAgency || targetAgency.type !== "host") throw httpError(404, "وكالة المضيفين المستهدفة غير موجودة");
@@ -654,8 +665,8 @@ router.patch("/:agencyId/requests/:uid", async (req, res) => {
       }
       const uid = Number(req.params.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
-      const target = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id");
-      if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
+      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id");
+      if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
       const request = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id, status: "pending" }).session(session);
       if (!request) throw httpError(404, "طلب الانضمام غير موجود");
       const action = String(req.body.action || "");
@@ -743,8 +754,8 @@ router.post("/:agencyId/members", async (req, res) => {
       }
       const uid = Number(req.body.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
-      const target = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id uid role");
-      if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
+      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id uid role");
+      if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
       if (String(target._id) === String(agency.managerUserId)) throw httpError(409, "مدير الوكالة مسجل بالفعل");
       const memberType = agency.type === "host" ? "host" : "distributor";
       const rate = Number(req.body.commissionRateBps || 0);
