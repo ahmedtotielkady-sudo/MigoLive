@@ -874,4 +874,45 @@
     script.onerror=()=>{window.__migoLiveSyncInstalled=false;};document.head.append(script);
   })();
 
+  // Explicit authenticated API surface for screens that are server-owned.
+  // The browser cache is presentation-only; mutations below resolve only after
+  // MongoDB commits on the API.
+  window.MigoAPI = Object.freeze({
+    request: api,
+    agencies: Object.freeze({
+      mine: () => api('/agencies/mine'),
+      discover: () => api('/agencies/discover'),
+      members: agencyId => api('/agencies/' + encodeURIComponent(agencyId) + '/members'),
+      requests: agencyId => api('/agencies/' + encodeURIComponent(agencyId) + '/requests'),
+      addHost: (agencyId, uid) => api('/agencies/' + encodeURIComponent(agencyId) + '/members', {
+        method: 'POST', body: JSON.stringify({ uid: Number(uid), commissionRateBps: 0, reason: 'إضافة مضيف من لوحة الوكالة' })
+      }),
+      removeHost: (agencyId, uid) => api('/agencies/' + encodeURIComponent(agencyId) + '/members/' + encodeURIComponent(uid) + '/remove', {
+        method: 'POST', body: JSON.stringify({ reason: 'إزالة من لوحة وكالة المضيفين' })
+      }),
+      decideRequest: (agencyId, uid, action) => api('/agencies/' + encodeURIComponent(agencyId) + '/requests/' + encodeURIComponent(uid), {
+        method: 'PATCH', body: JSON.stringify({ action })
+      }),
+      hostGifts: (agencyId, uid, limit = 100) => api('/agencies/' + encodeURIComponent(agencyId) + '/hosts/' + encodeURIComponent(uid) + '/gifts?limit=' + encodeURIComponent(limit)),
+      ledger: (agencyId, limit = 100) => api('/agencies/' + encodeURIComponent(agencyId) + '/ledger?limit=' + encodeURIComponent(limit)),
+      charge: (agencyId, uid, packageId, idempotencyKey) => api('/agencies/' + encodeURIComponent(agencyId) + '/charge', {
+        method: 'POST', headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({ uid: Number(uid), packageId: String(packageId) })
+      })
+    }),
+    gifts: Object.freeze({
+      catalog: () => api('/gifts/catalog'),
+      send: (payload, idempotencyKey) => api('/gifts/send', {
+        method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload)
+      })
+    }),
+    wallet: Object.freeze({
+      read: () => api('/wallet'),
+      transactions: (limit = 50) => api('/wallet/transactions?limit=' + encodeURIComponent(limit)),
+      transfer: (payload, idempotencyKey) => api('/wallet/transfer', {
+        method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload)
+      })
+    })
+  });
+
 })();
