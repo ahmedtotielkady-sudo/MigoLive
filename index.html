@@ -1811,14 +1811,14 @@ function rMe(m){
     const loadAgencyShortcuts=async()=>{
       try{
         const data=await window.migoApi('/agencies/mine');
-        const memberships=Array.isArray(data.agencies)?data.agencies:[];
+        const memberships=Array.isArray(data.agencies)?data.agencies:[],invitations=Array.isArray(data.invitations)?data.invitations:[];
         if(!agencyShortcuts.isConnected)return;
-        if(memberships.length){
+        if(memberships.length||invitations.length){
           agencyShortcuts.innerHTML=memberships.map((item,index)=>{
             const agency=item.agency||{},membership=item.membership||{},isManager=membership.type==='manager';
             const label=isManager?(agency.type==='recharge'?'🏦 وكالة الشحن':'🏢 وكالة المضيفين'):(agency.type==='recharge'?'🏦 وكالة الشحن':'🏢 وكالتي');
             return '<button class="btn o w" data-home-agency="'+esc(agency.id||'')+'" style="margin-top:10px">'+label+'</button>';
-          }).join('');
+          }).join('')+invitations.map(item=>'<button class="btn o w" data-home-agency="'+esc(item.agency&&item.agency.id||'')+'" style="margin-top:10px">📩 دعوة '+esc(item.agency&&item.agency.name||'وكالة')+' · بانتظار موافقتك</button>').join('');
           agencyShortcuts.querySelectorAll('[data-home-agency]').forEach(button=>button.onclick=()=>{tab='agency';render()});
         }else{
           agencyShortcuts.innerHTML='<button class="btn o w" id="ag" style="margin-top:10px">🏢 الانضمام إلى وكالة</button>';
@@ -1865,7 +1865,17 @@ function rAgency(m){
     if(busy||!box||!box.isConnected||!api)return;
     busy=true;box.innerHTML='<p class="mu">جارٍ تحميل بيانات الوكالات…</p>';
     try{
-      const mineData=await api('/agencies/mine'),mine=Array.isArray(mineData.agencies)?mineData.agencies:[];
+      const mineData=await api('/agencies/mine'),mine=Array.isArray(mineData.agencies)?mineData.agencies:[],invitations=Array.isArray(mineData.invitations)?mineData.invitations:[];
+      if(!mine.length){
+        const directory=await api('/agencies/discover'),available=Array.isArray(directory.agencies)?directory.agencies:[];
+        box.innerHTML=invitations.map(item=>{const a=item.agency||{};return '<article class="card"><b>📩 دعوة للانضمام إلى '+safe(a.name)+'</b><div class="mu">'+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · كود '+safe(a.agencyCode)+'</div><div class="sec"><button class="btn g s" data-invite-accept="'+safe(a.id)+'">قبول الدعوة</button><button class="btn r s" data-invite-reject="'+safe(a.id)+'">رفض</button></div></article>'}).join('')+
+          '<h4 style="margin:14px 0 8px">الوكالات المتاحة للانضمام</h4>'+
+          available.map(a=>'<article class="card"><b>'+safe(a.name)+'</b><div class="mu">'+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · كود '+safe(a.agencyCode)+'</div><button class="btn o s" data-agency-request="'+safe(a.id)+'">طلب الانضمام</button></article>').join('')+
+          (!invitations.length&&!available.length?'<p class="mu">لا توجد دعوات أو وكالات متاحة حاليًا.</p>':'');
+        box.querySelectorAll('[data-invite-accept],[data-invite-reject]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{const accept=button.hasAttribute('data-invite-accept');await api('/agencies/'+encodeURIComponent(button.dataset.inviteAccept||button.dataset.inviteReject)+'/invitation',{method:'PATCH',body:JSON.stringify({action:accept?'accept':'reject'})});toast(accept?'تم قبول الدعوة وربط حسابك بالوكالة':'تم رفض الدعوة');await load()}catch(e){toast(e.message||'تعذر تحديث الدعوة');button.disabled=false}});
+        box.querySelectorAll('[data-agency-request]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{await api('/agencies/'+encodeURIComponent(button.dataset.agencyRequest)+'/request',{method:'POST',body:JSON.stringify({})});toast('تم إرسال طلب الانضمام للوكالة');await load()}catch(e){toast(e.message||'تعذر إرسال الطلب');button.disabled=false}});
+        return;
+      }
       let out=mine.length?mine.map(item=>{
         const a=item.agency||{},membership=item.membership||{},manager=membership.type==='manager';
         const hostAgency=a.type==='host',role=manager?'مدير الوكالة':membership.type==='host'?'مضيف':'عضو';
@@ -1893,12 +1903,12 @@ function rAgency(m){
           });
         } else {
           card.querySelector('[data-host-add]')?.addEventListener('click',()=>{
-            details.innerHTML='<div class="card"><b>إضافة مضيف وإشعاره</b><p class="mu">أدخل ID الحساب المسجل لإضافته إلى وكالة المضيفين وإرسال تحديث فوري لحسابه.</p><input class="in" id="agency-host-uid" inputmode="numeric" placeholder="ID المضيف"><button class="btn g w" id="agency-host-submit">إضافة المضيف</button><div class="mu" id="agency-host-result"></div></div>';
+            details.innerHTML='<div class="card"><b>دعوة مضيف للانضمام</b><p class="mu">أدخل ID الحساب المسجل. ستصل الدعوة إلى حسابه، ولن يصبح عضوًا إلا بعد موافقته.</p><input class="in" id="agency-host-uid" inputmode="numeric" placeholder="ID المضيف"><button class="btn g w" id="agency-host-submit">إرسال الدعوة</button><div class="mu" id="agency-host-result"></div></div>';
             details.querySelector('#agency-host-submit').onclick=async()=>{
               const uid=String(details.querySelector('#agency-host-uid').value||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim(),button=details.querySelector('#agency-host-submit'),result=details.querySelector('#agency-host-result');
               if(!/^\d{1,10}$/.test(uid)||Number(uid)<1){result.textContent='اكتب ID صحيحًا';return}
               button.disabled=true;
-              try{await api('/agencies/'+encodeURIComponent(id)+'/members',{method:'POST',body:JSON.stringify({uid:Number(uid),commissionRateBps:0})});result.textContent='تمت إضافة المضيف وإرسال التحديث لحسابه.';toast('تمت إضافة المضيف');await load()}
+              try{const invite=await api('/agencies/'+encodeURIComponent(id)+'/members',{method:'POST',body:JSON.stringify({uid:Number(uid),commissionRateBps:0})});result.textContent=invite.repeated?'الدعوة موجودة بالفعل.':'تم إرسال الدعوة إلى حساب المضيف. سيظهر له طلب قبول أو رفض.';toast('تم إرسال دعوة المضيف');await load()}
               catch(e){result.textContent=e.message||'تعذرت إضافة المضيف';button.disabled=false}
             };
           });
