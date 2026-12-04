@@ -694,69 +694,11 @@
   };
 
 
-  // Compact owner/appointed-host console for managing the 24 speaker seats.
+  // Microphone-seat administration is handled from the room settings screen.
+  // Remove any legacy floating manager left by an already-running page.
   function installMicManager() {
-    if (window.__migoMicManagerInstalled) return;
-    window.__migoMicManagerInstalled = true;
-    const css = document.createElement("style");
-    css.textContent = `
-      #migo-mic-manager{position:fixed;right:12px;bottom:105px;z-index:2147483000;font:14px sans-serif;color:#fff}
-      #migo-mic-manager-toggle{border:1px solid #f5cf62;border-radius:22px;padding:10px 14px;background:#24152e;color:#ffe28a;font-weight:700;box-shadow:0 4px 18px #0009}
-      #migo-mic-manager-panel{display:none;width:min(310px,88vw);max-height:55vh;overflow:auto;margin-top:8px;padding:12px;border:1px solid #e9c45c;border-radius:16px;background:rgba(15,9,23,.97);box-shadow:0 8px 30px #000b}
-      #migo-mic-manager-panel.open{display:block}
-      #migo-mic-manager-panel label{display:block;margin:8px 0 4px;color:#f4d88c;font-size:12px}
-      #migo-mic-manager-panel select,#migo-mic-manager-panel input{width:100%;box-sizing:border-box;padding:9px;border:1px solid #856caa;border-radius:9px;background:#241a30;color:#fff}
-      #migo-mic-manager-panel button{margin-top:8px;width:100%;padding:9px;border:0;border-radius:9px;background:linear-gradient(90deg,#9b45d8,#d44a9b);color:#fff;font-weight:700}
-      #migo-mic-manager-panel small{display:block;color:#c9b8d6;margin-top:6px}
-    `;
-    document.head.appendChild(css);
-    const ensure = () => {
-      const root = document.querySelector("#room-float-panel");
-      if (!root || !document.body.classList.contains("inroom")) {
-        document.getElementById("migo-mic-manager")?.remove();
-        return;
-      }
-      const allowed = room && (room.owner === me || room.host === me);
-      let wrap = document.getElementById("migo-mic-manager");
-      if (!allowed) { if (wrap) wrap.remove(); return; }
-      if (wrap) return;
-      wrap = document.createElement("div");
-      wrap.id = "migo-mic-manager";
-      wrap.innerHTML = '<button id="migo-mic-manager-toggle" type="button">إدارة المايكات</button><div id="migo-mic-manager-panel"><b>إدارة مقاعد المتحدثين</b><label>المستخدم المتصل</label><select id="migo-mic-target"></select><label>رقم المايك</label><select id="migo-mic-seat"></select><button id="migo-mic-assign" type="button">تخصيص المايك للمستخدم</button><button id="migo-mic-remove" type="button">سحب المايك من المستخدم</button><div id="migo-host-appoint" style="display:none"><label>UID المضيف الجديد</label><input id="migo-host-uid" inputmode="numeric" placeholder="اكتب رقم المستخدم"><button id="migo-host-save" type="button">تعيين حساب المضيف</button></div><small>التحكم متاح لصاحب الغرفة والمضيف المعتمد فقط</small></div>';
-      document.body.appendChild(wrap);
-      const panel=wrap.querySelector("#migo-mic-manager-panel");
-      wrap.querySelector("#migo-mic-manager-toggle").onclick=()=>panel.classList.toggle("open");
-      const target=wrap.querySelector("#migo-mic-target"), seat=wrap.querySelector("#migo-mic-seat");
-      const refresh=()=>{
-        const old=target.value;
-        target.replaceChildren();
-        (room.online||[]).forEach(key=>{
-          const user=DB.users&&DB.users[key]; if(!user||!user.uid)return;
-          const option=document.createElement("option");option.value=String(user.uid);option.textContent=(user.name||"مستخدم")+" — "+user.uid;target.appendChild(option);
-        });
-        if([...target.options].some(o=>o.value===old))target.value=old;
-        seat.replaceChildren();
-        for(let n=1;n<=24;n++){const o=document.createElement("option");o.value=String(n);o.textContent="مايك "+n;seat.appendChild(o);}
-        wrap.querySelector("#migo-host-appoint").style.display=room.owner===me?"block":"none";
-      };
-      refresh();
-      window.__migoRefreshMicManager = refresh;
-      wrap.querySelector("#migo-mic-assign").onclick=async()=>{
-        try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"seat:assign",{uid:Number(target.value),seat:Number(seat.value)});toast("تم تخصيص المايك");}
-        catch(e){toast(e.message||"تعذر تخصيص المايك");}
-      };
-      wrap.querySelector("#migo-mic-remove").onclick=async()=>{
-        try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"seat:remove",{uid:Number(target.value)});toast("تم سحب المايك");}
-        catch(e){toast(e.message||"تعذر سحب المايك");}
-      };
-      wrap.querySelector("#migo-host-save").onclick=async()=>{
-        try{if(!voiceSession)throw new Error("اتصال الغرفة غير جاهز");await emitAck(voiceSession.socket,"host:set-account",{uid:Number(wrap.querySelector("#migo-host-uid").value)});toast("تم تعيين المضيف");}
-        catch(e){toast(e.message||"تعذر تعيين المضيف");}
-      };
-    };
-    const observer=new MutationObserver(ensure);
-    observer.observe(document.body,{childList:true,subtree:true});
-    ensure();
+    document.getElementById("migo-mic-manager")?.remove();
+    window.__migoRefreshMicManager = null;
   }
   installMicManager();
 
@@ -1117,18 +1059,7 @@
         body.inroom .room-compose #sd {
           background:linear-gradient(145deg,#ffd45e,#e34b98)!important;
           color:#27102d!important;
-        }
-        #migo-mic-manager {right:16px!important;bottom:calc(92px + env(safe-area-inset-bottom,0px))!important}
-        #migo-mic-manager-toggle {
-          padding:12px 18px!important;
-          border:2px solid #ffe17a!important;
-          border-radius:28px!important;
-          background:linear-gradient(135deg,#30104f,#170b2b)!important;
-          color:#ffe38a!important;
-          font-size:16px!important;
-          box-shadow:0 0 18px rgba(255,204,75,.42)!important;
-        }
-        @media(max-width:390px) {
+        } @media(max-width:390px) {
           body.inroom #room-float-panel .seats,
           body.inroom #room-float-panel .seats.many {
             grid-template-columns:repeat(6,minmax(0,1fr))!important;
