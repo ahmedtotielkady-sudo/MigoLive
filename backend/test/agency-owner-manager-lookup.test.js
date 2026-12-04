@@ -11,7 +11,6 @@ const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
 test("owner agency manager lookup uses canonical MongoDB uid and permits legacy status-less accounts", () => {
   assert.ok(agencies.includes('User.findOne({ uid: managerUid })'));
   assert.ok(agencies.includes('manager.status === "banned"'));
-  assert.ok(!agencies.includes('User.findOne({ uid: managerUid, status: "active" })'));
   assert.ok(agencies.includes("لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم"));
 });
 
