@@ -1947,6 +1947,11 @@ async function maintenanceOwnerBind(m){
   save.disabled=true;error.textContent='';
   try{
    const payload={enabled,message:$id('mt-message').value.trim(),startsAt:cairoInputToISO($id('mt-start').value),endsAt:cairoInputToISO($id('mt-end').value)};
+   if(enabled&&payload.startsAt&&new Date(payload.startsAt)>new Date()){
+    const startLabel=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',dateStyle:'medium',timeStyle:'short'}).format(new Date(payload.startsAt));
+    const endLabel=payload.endsAt?new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',dateStyle:'medium',timeStyle:'short'}).format(new Date(payload.endsAt)):'بدون موعد انتهاء محدد';
+    if(!confirm('مراجعة جدول الصيانة\\nالبداية: '+startLabel+' بتوقيت القاهرة\\nالنهاية: '+endLabel+'\\nهل تريد نشر الجدول؟'))return;
+   }
    const r=await window.migoApi('/maintenance/owner',{method:'PUT',body:JSON.stringify(payload)});
    show(r.maintenance||{});toast(enabled?'تم نشر إعدادات الصيانة على الخادم':'تم إيقاف الصيانة');
   }catch(e){error.textContent=e.message||'تعذر حفظ إعدادات الصيانة';}
