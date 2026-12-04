@@ -518,7 +518,37 @@ body.inroom #room-float-panel .room-compose{z-index:40!important}
 body.inroom #room-float-panel #micToggle{min-width:46px!important;min-height:46px!important;font-size:21px!important}
 body.inroom #room-float-panel #micToggle.mic-active{background:linear-gradient(145deg,#b72e56,#65152f)!important;border-color:#ff9baf!important;box-shadow:0 0 14px rgba(255,70,110,.42)!important}
 body.inroom #room-float-panel #micToggle:disabled{opacity:.6!important}
-</style></head>
+</style>
+<style id="migo-room-chat-final-cascade-fix">
+/* Final cascade override: large seat grids must not expand and push chat below the viewport. */
+body.inroom #room-float-panel .seats,
+body.inroom #room-float-panel .seats.many{
+  display:grid!important;
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  grid-auto-rows:minmax(58px,auto)!important;
+  align-content:start!important;
+  gap:6px 3px!important;
+  max-height:clamp(180px,32dvh,420px)!important;
+  min-height:0!important;
+  height:auto!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  padding:5px 2px!important;
+  margin:6px 0!important;
+  box-sizing:border-box!important;
+}
+body.inroom #room-float-panel .seats.many .seat{
+  height:auto!important;min-height:58px!important;max-height:64px!important;
+}
+body.inroom #room-float-panel #ch{
+  display:flex!important;position:relative!important;flex:0 0 auto!important;
+  width:calc(100% - 16px)!important;min-height:140px!important;
+  height:clamp(140px,20dvh,190px)!important;max-height:190px!important;
+  margin:8px 8px calc(92px + env(safe-area-inset-bottom,0px))!important;
+  overflow-y:auto!important;visibility:visible!important;opacity:1!important;
+}
+</style>
+</head>
 <body class="auth-screen">
 
 <section id="auth" class="scr">
