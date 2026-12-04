@@ -1667,8 +1667,8 @@ async function ownerUsersBind(m){
    const [data,summary]=await Promise.all([window.migoApi('/admin/users?'+qs.toString()),window.migoApi('/admin/users/summary')]);
    total=Number(data.total)||0;pages=Math.max(1,Number(data.pages)||1);
    $u('total').textContent=fmt(summary.totalUsers||0);
-   $u('active').textContent=fmt(Math.max(0,(summary.totalUsers||0)-((data.status==='banned')?total:0)));
-   $u('banned').textContent=$u('status').value==='banned'?fmt(total):'—';
+   $u('active').textContent=fmt(summary.activeUsers||0);
+   $u('banned').textContent=fmt(summary.bannedUsers||0);
    $u('page').textContent='صفحة '+page+' من '+pages+' · '+fmt(total)+' نتيجة';
    list.innerHTML=(data.users||[]).map(x=>{
     const isOwner=x.role==='owner',banned=x.status==='banned',created=x.createdAt?new Date(x.createdAt).toLocaleDateString('ar-EG'):'—',last=x.lastLoginAt?new Date(x.lastLoginAt).toLocaleString('ar-EG'):'لم يسجل الدخول';
