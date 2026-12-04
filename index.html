@@ -1066,10 +1066,41 @@ function rSecurity(m){const u=U(),acts=(u.act||[]).slice(0,30),mt=DB.tickets.fil
     u.pass=await hash(n);act('تغيير كلمة المرور');save();toast('تم تغيير كلمة المرور');render()};
   $('#tks').onclick=()=>{const v=$('#tkt').value.trim(),e=$('#tke');if(v.length<5)return e.textContent='اكتب تفاصيل أكثر';DB.tickets.unshift({id:Date.now(),user:me,txt:v,status:'open',reply:'',t:now()});notifyOwner(`شكوى دعم جديدة من ${U().name} (ID ${U().uid})`,'request');notifyUserResult(me,'تم استلام شكواك وإرسالها إلى الدعم');act('إرسال شكوى للدعم');save();toast('تم إرسال الشكوى');render()}}
 function staffOwnerHTML(){const st=Object.entries(DB.users).filter(([,x])=>['gm','mod','agm','sup'].includes(x.role));
-  return `<div class="card"><b>تعيين طاقم الإدارة</b><div class="mu">المدير العام: إدارة المشروع · المشرف: المستخدمون والغرف · مسؤول الوكالات · مسؤول الدعم: الشكاوى</div><div class="sp"></div><input class="in" id="sf-u" placeholder="اسم المستخدم أو ID"><select class="in" id="sf-r"><option value="gm">المدير العام</option><option value="mod">المشرف</option><option value="agm">مسؤول الوكالات</option><option value="sup">مسؤول الدعم</option></select><div class="err" id="sf-e" role="alert"></div><button class="btn g w" id="sf-go">تعيين</button></div>
+  return `<div class="card"><b>تعيين طاقم الإدارة</b><div class="mu">المدير العام: إدارة المشروع · المشرف: المستخدمون والغرف · مسؤول الوكالات · مسؤول الدعم: الشكاوى</div><div class="sp"></div><input class="in" id="sf-u" placeholder="اسم المستخدم أو ID"><select class="in" id="sf-r"><option value="gm">المدير العام</option><option value="mod">المشرف</option><option value="agm">مسؤول الوكالات</option><option value="sup">مسؤول الدعم</option><option value="user">إرجاع عضو عادي</option></select><div class="err" id="sf-e" role="alert"></div><button class="btn g w" id="sf-go">تعيين</button></div>
   ${st.map(([k,x])=>`<div class="card row"><div class="grow"><b>${esc(x.name)}</b><div class="mu">${ROLEL[x.role]}</div></div><button class="btn r s" data-sfr="${k}">إزالة</button></div>`).join('')||'<p class="mu">لا يوجد طاقم بعد</p>'}`}
-function staffOwnerBind(m){$('#sf-go').onclick=()=>{const k=findUser($('#sf-u').value),e=$('#sf-e');if(!k)return e.textContent='المستخدم غير موجود';const x=DB.users[k];if(x.role!=='user')return e.textContent='هذا المستخدم له دور بالفعل';x.role=$('#sf-r').value;logIt('مالك',`تعيين ${x.name}: ${ROLEL[x.role]}`);notify(k,`تم تعيينك: ${ROLEL[x.role]}`,'sys');notifyUserResult(k,`تم تفعيل صلاحية ${ROLEL[x.role]} لحسابك`);save();toast('تم التعيين');render()};
-  m.querySelectorAll('[data-sfr]').forEach(b=>b.onclick=()=>{const x=DB.users[b.dataset.sfr];if(!x)return;x.role='user';logIt('مالك',`إزالة ${x.name} من الطاقم`);save();render()})}
+function staffOwnerBind(m){
+  const roleSelect=$('#sf-r'),submit=$('#sf-go'),input=$('#sf-u'),error=$('#sf-e');
+  const updateActionLabel=()=>{submit.textContent=roleSelect.value==='user'?'إرجاع عضو عادي':'تعيين';};
+  roleSelect.onchange=updateActionLabel;updateActionLabel();
+  submit.onclick=()=>{
+    const k=findUser(input.value);
+    if(!k)return error.textContent='المستخدم غير موجود';
+    const x=DB.users[k],role=roleSelect.value;
+    if(role==='user'){
+      if(x.role==='owner')return error.textContent='لا يمكن تغيير صلاحية مالك التطبيق';
+      if(x.role==='user')return error.textContent='هذا الحساب عضو عادي بالفعل';
+      if(!confirm('تأكيد إرجاع '+x.name+' إلى عضو عادي؟'))return;
+      const previousRole=x.role;x.role='user';
+      logIt('مالك',`إرجاع ${x.name} من ${ROLEL[previousRole]||previousRole} إلى عضو عادي`);
+      notify(k,'تم إرجاع حسابك إلى عضو عادي','sys');
+      notifyUserResult(k,'تم إلغاء صلاحيات الطاقم وإرجاع حسابك إلى عضو عادي');
+      save();toast('تم إرجاع العضو إلى عضو عادي');render();return;
+    }
+    if(x.role!=='user')return error.textContent='هذا المستخدم له دور بالفعل';
+    x.role=role;logIt('مالك',`تعيين ${x.name}: ${ROLEL[x.role]}`);
+    notify(k,`تم تعيينك: ${ROLEL[x.role]}`,'sys');
+    notifyUserResult(k,`تم تفعيل صلاحية ${ROLEL[x.role]} لحسابك`);
+    save();toast('تم التعيين');render();
+  };
+  m.querySelectorAll('[data-sfr]').forEach(b=>b.onclick=()=>{
+    const x=DB.users[b.dataset.sfr];if(!x||x.role==='owner')return;
+    const previousRole=x.role;x.role='user';
+    logIt('مالك',`إزالة ${x.name} من الطاقم وإرجاعه عضوًا عاديًا`);
+    notify(b.dataset.sfr,'تم إرجاع حسابك إلى عضو عادي','sys');
+    notifyUserResult(b.dataset.sfr,'تم إلغاء صلاحيات الطاقم وإرجاع حسابك إلى عضو عادي');
+    save();toast('تم إرجاع العضو إلى عضو عادي');render();
+  });
+}
 function supportOwnerHTML(){return DB.tickets.length?DB.tickets.map((x,i)=>`<div class="card"><div class="row"><b class="grow">${esc(DB.users[x.user]?DB.users[x.user].name:x.user)}</b><span class="badge">${x.status==='open'?'مفتوحة':'مغلقة'}</span></div><div class="mu">${x.t}</div><div>${esc(x.txt)}</div>${x.reply?`<div class="mu">الرد: ${esc(x.reply)}</div>`:''}${x.status==='open'?`<div class="sp"></div><input class="in" data-rp="${i}" placeholder="اكتب الرد" maxlength="300"><button class="btn s w" data-rs="${i}">رد وإغلاق</button>`:''}</div>`).join(''):'<p class="mu">لا توجد شكاوى</p>'}
 function supportOwnerBind(m){m.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{const t=DB.tickets[b.dataset.rs],v=m.querySelector(`[data-rp="${b.dataset.rs}"]`).value.trim();if(!t||!v)return toast('اكتب الرد');t.reply=v;t.status='closed';notifyUserResult(t.user,'تم الرد على شكواك وإغلاق الطلب');logIt('دعم',`رد على شكوى ${DB.users[t.user]?DB.users[t.user].name:''}`);save();render()})}
 
