@@ -752,14 +752,21 @@ addEventListener('message',e=>{const d=e.data;
   else if(d.t==='migo:game:request'){
     const requestId=String(d.requestId||''),gameId=String(d.gameId||''),action=String(d.action||''),payload=d.payload&&typeof d.payload==='object'&&!Array.isArray(d.payload)?d.payload:{};
     const reply=packet=>{try{e.source.postMessage(Object.assign({t:'migo:game:response',requestId},packet),'*')}catch(_){}};
-    if(!/^[A-Za-z0-9_-]{16,80}$/.test(requestId)||gameId!=='pizza'||!['state','bet','spin','refund'].includes(action)){reply({ok:false,status:400,message:'لم يتم إتمام العملية'});return}
+    const gameActions={
+      'wheel-animals':{spin:'/games/wheel-animals/spin'},
+      'fruit-luck':{spin:'/games/fruit-luck/spin'},
+      'big-warrior':{fight:'/games/big-warrior/fight'},
+      pizza:{state:'/games/pizza/state',bet:'/games/pizza/bet',spin:'/games/pizza/spin',refund:'/games/pizza/refund'}
+    };
+    const endpoint=gameActions[gameId]&&gameActions[gameId][action];
+    if(!/^[A-Za-z0-9_-]{16,80}$/.test(requestId)||!endpoint){reply({ok:false,status:400,message:'طلب اللعبة غير صالح'});return}
     (async()=>{
       try{
         if(typeof window.migoApi!=='function')throw Object.assign(new Error('API unavailable'),{status:503});
         const options=action==='state'?{}:{method:'POST',headers:{'Idempotency-Key':requestId},body:JSON.stringify(payload)};
         let result,lastError;
         for(let attempt=0;attempt<3;attempt++){
-          try{result=await window.migoApi('/games/pizza/'+action,options);lastError=null;break}
+          try{result=await window.migoApi(endpoint,options);lastError=null;break}
           catch(error){lastError=error;if(Number(error.status)>=400&&Number(error.status)<500&&Number(error.status)!==408&&Number(error.status)!==429)break;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)))}
         }
         if(lastError)throw lastError;
