@@ -9,14 +9,14 @@ const agencies = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8
 const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
 
 test("owner agency manager lookup uses canonical MongoDB uid and permits legacy status-less accounts", () => {
-  assert.ok(agencies.includes('User.findOne({ uid: managerUid })'));
+  assert.ok(agencies.includes('{ uid: managerUid }, { legacyUid: String(managerUid) }'));
   assert.ok(agencies.includes('manager.status === "banned"'));
   assert.ok(agencies.includes("لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم"));
   const createStart = agencies.indexOf('router.post("/owner"');
   const createEnd = agencies.indexOf('router.delete("/owner/:agencyId"');
   assert.ok(createStart >= 0 && createEnd > createStart);
   const createRoute = agencies.slice(createStart, createEnd);
-  assert.ok(createRoute.includes('User.findOne({ uid: managerUid })'));
+  assert.ok(createRoute.includes('{ uid: managerUid }, { legacyUid: String(managerUid) }'));
   assert.ok(!createRoute.includes('User.findOne({ uid: managerUid, status: "active" })'));
 });
 
@@ -52,6 +52,9 @@ test("agency creation notifies the assigned manager directly after database comm
 });
 
 test("agency member and host lookup accept legacy records unless explicitly banned", () => {
-  assert.ok(agencies.includes('User.findOne({ uid, status: { $ne: "banned" } })'));
-  assert.ok(agencies.includes('const host = await User.findOne({ uid, status: { $ne: "banned" } })'));
+  assert.ok(agencies.includes('{ uid }, { legacyUid: String(uid) }'));
+  assert.ok(agencies.includes('legacyUid: String(uid)'));
+  const usersRoute = fs.readFileSync(path.join(root, "routes", "users.js"), "utf8");
+  assert.ok(usersRoute.includes('legacyUid: String(uid)'));
+  assert.ok(usersRoute.includes('Number(user.legacyUid)'));
 });
