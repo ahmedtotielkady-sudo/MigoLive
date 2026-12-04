@@ -1,0 +1,74 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+
+test("game rounds persist a bounded request fingerprint", () => {
+  const schema = require("../models/GameRound").schema;
+  assert.ok(schema.path("idempotencyKey").options.unique);
+  assert.ok(schema.path("requestHash"));
+  assert.equal(schema.path("requestHash").options.maxlength, 64);
+});
+
+test("all remaining live game settlement routes persist request fingerprints", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
+  for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior", "pizza"]) {
+    assert.ok(route.includes('gameId: "' + gameId + '"'));
+  }
+  assert.equal((route.match(/idempotencyKey: key, requestHash/g) || []).length, 6);
+  assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
+});
+
+test("concurrent game round duplicates recover only the committed matching round", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
+  assert.ok(route.includes("async function recoverDuplicateRound"));
+  assert.ok(route.includes("prior.requestHash !== requestHash"));
+  assert.equal((route.match(/error && error.code === 11000/g) || []).length, 5);
+  assert.ok(route.includes("تعذر تأكيد نتيجة الجولة"));
+});
+
+test("duplicate-key replay returns valid quoted game IDs for every remaining route", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
+  for (const gameId of ["wheel-animals", "fruit-luck", "big-warrior"]) {
+    assert.ok(route.includes('gameId: "' + gameId + '", ...replay'));
+  }
+  assert.ok(!route.includes("gameId: wheel-animals"));
+  assert.ok(!route.includes("gameId: fruit-luck"));
+  assert.ok(!route.includes("gameId: big-warrior"));
+  assert.ok(!route.includes("gameId: pizza"));
+});
+
+test("removed games are absent from app, room launcher, and server controls", () => {
+  const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
+  const index = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  const gameControl = fs.readFileSync(path.join(root, "routes", "game-control.js"), "utf8");
+  const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
+  for (const source of [launcher, index, server, gameControl, policy]) {
+    assert.ok(!/veggie|وليمة الخضار/i.test(source));
+  }
+  assert.ok(!fs.existsSync(path.resolve(root, "..", "games", "veggie.html")));
+  assert.ok(!fs.existsSync(path.join(root, "routes", "veggie.js")));
+  assert.ok(!fs.existsSync(path.join(root, "game-engines", "veggie.js")));
+  assert.ok(!fs.existsSync(path.join(root, "models", "VeggieRound.js")));
+});
+
+
+test("pizza wagers debit the canonical wallet immediately and settle from ledger-backed bets", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "games.js"), "utf8");
+  const html = fs.readFileSync(path.resolve(root, "..", "games", "pizza.html"), "utf8");
+  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
+  assert.ok(route.includes('router.post("/pizza/bet"'));
+  assert.ok(route.includes('router.post("/pizza/refund"'));
+  assert.ok(route.includes('return new RegExp("^رهان وليمة الخضار")'));
+  assert.ok(route.includes('user.coins -= amount'));
+  assert.ok(route.includes('description: "مكسب لعبة وليمة الخضار"'));
+  assert.ok(route.includes('JSON.stringify(requestedBets) !== JSON.stringify(actualBets)'));
+  assert.ok(html.includes('request("bet",{round:round,index:i,amount:amount})'));
+  assert.ok(html.includes('request("refund",{round:job.round},job.refundKey)'));
+  assert.ok(html.includes('$("coins").textContent=fmt(coins)'));
+  assert.ok(bridge.includes("'pizza:bet': '/games/pizza/bet'"));
+  assert.ok(bridge.includes("'pizza:refund': '/games/pizza/refund'"));
+});
