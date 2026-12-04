@@ -30,7 +30,7 @@ function escapeRegex(value) {
 
 function memberView(user) {
   return {
-    uid: user.uid,
+    uid: user.uid || Number(user.legacyUid),
     username: user.username,
     displayName: user.displayName,
     avatar: user.avatar || "",
@@ -122,13 +122,13 @@ router.get("/", async (req, res, next) => {
       filter.$or = [
         { username: regex },
         { displayName: regex },
-        ...(numericUid !== null ? [{ uid: numericUid }] : [])
+        ...(numericUid !== null ? [{ uid: numericUid }, { legacyUid: q }] : [])
       ];
     }
     const [total, users] = await Promise.all([
       User.countDocuments(filter),
       User.find(filter)
-        .select("uid username displayName avatar phone email role status coins createdAt lastLoginAt")
+        .select("uid legacyUid username displayName avatar phone email role status coins createdAt lastLoginAt")
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
