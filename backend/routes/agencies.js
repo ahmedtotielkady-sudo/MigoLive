@@ -303,13 +303,8 @@ router.post("/owner", async (req, res, next) => {
       await audit(session, actor, "agency.created", "agency", agency._id, req.body.reason || "إنشاء وكالة", { type, agencyCode: code, managerUid });
       created = safeAgency(agency);
     });
-    const io = req.app.get("io");
-    if (io) {
-      const update = { action: "created", agencyId: created.id, agencyCode: created.agencyCode };
-      io.emit("owner:agencies-updated", update);
-      io.emit("agency:changed", update);
-      io.to("user:" + String(created.managerUserId)).emit("agency:membership-updated", { ...update, agency: created });
-    }
+    emitAgencyChange(req, "created", created);
+    await emitAgencyUpdate(req, { action: "created", agency: created }, [created.managerUserId]);
     return res.status(201).json({ ok: true, agency: created });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إنشاء الوكالة" });
@@ -326,7 +321,8 @@ router.delete("/owner/:agencyId", async (req, res) => {
       const agency = await Agency.findById(req.params.agencyId).session(session);
       if (!agency) throw httpError(404, "الوكالة غير موجودة أو تم حذفها بالفعل");
       const agencyId = agency._id;
-      const snapshot = { agencyCode: agency.agencyCode, name: agency.name, type: agency.type, managerUserId: String(agency.managerUserId) };
+      const memberRows = await AgencyMembership.find({ agencyId }).select("userId").session(session).lean();
+      const snapshot = { id: String(agencyId), agencyCode: agency.agencyCode, name: agency.name, type: agency.type, managerUserId: String(agency.managerUserId), memberUserIds: memberRows.map(row => String(row.userId)) };
       await AgencyMembership.deleteMany({ agencyId }).session(session);
       await AgencyLedger.deleteMany({ agencyId }).session(session);
       await HostAgencyTransfer.deleteMany({ $or: [{ fromAgencyId: agencyId }, { toAgencyId: agencyId }] }).session(session);
@@ -335,7 +331,7 @@ router.delete("/owner/:agencyId", async (req, res) => {
       deleted = snapshot;
     });
     emitAgencyChange(req, "deleted", deleted, { agencyCode: deleted.agencyCode });
-    await emitAgencyUpdate(req, { action: "deleted", agency: deleted }, [deleted.managerUserId]);
+    await emitAgencyUpdate(req, { action: "deleted", agencyId: deleted.id, agency: deleted }, [deleted.managerUserId, ...(deleted.memberUserIds || [])]);
     return res.json({ ok: true, deleted: true, agency: deleted, message: "تم حذف الوكالة نهائيًا" });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حذف الوكالة نهائيًا" });
