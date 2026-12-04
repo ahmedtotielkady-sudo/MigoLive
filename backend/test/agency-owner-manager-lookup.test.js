@@ -19,7 +19,7 @@ test("owner agency manager lookup uses canonical MongoDB uid and permits legacy 
   const createRoute = agencies.slice(createStart, createEnd);
   assert.ok(createRoute.includes('User.collection.findOne({'));
   assert.ok(createRoute.includes('String(managerUid)'));
-  assert.ok(!createRoute.includes('status: "active"'));
+  assert.ok(createRoute.includes('manager.status === "banned"'));
 });
 
 test("owner agency directory returns manager identity and member counts from MongoDB", () => {
