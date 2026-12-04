@@ -23,9 +23,12 @@ on:
       - feature/owner-live-monitoring-dashboard
       - fix/owner-agency-server-database-live
       - fix/persist-staff-roles-on-server
+      - fix/owner-agency-create-server-user-lookup
   pull_request:
     paths:
       - "android/**"
+      - "index.html"
+      - "api-bridge.js"
       - "index.html"
       - "games/**"
       - "api-bridge.js"

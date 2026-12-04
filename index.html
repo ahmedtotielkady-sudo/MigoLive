@@ -1450,7 +1450,7 @@ function rAgency(m){
     <b>🏆 ترتيب أعضاء ${esc(a.name)} (هذا الشهر)</b><div class="sp"></div>${st.rows.length?st.rows.map((r,i)=>`<div class="card row"><div class="av"${avS(r.x)}>${avL(r.x)}</div><div class="grow"><b>${['🥇','🥈','🥉'][i]||(i+1)+'.'} ${uName(r.x)}</b><div class="mu">ID ${r.x.uid} · ⏱ ${r.h.toFixed(1)} ساعة · 🎁 ${r.g}</div></div><button class="btn r s" data-rmem="${r.k}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد أعضاء بعد</p>'}`}).join('');
   const myApp=DB.agencyApplications.find(a=>a.user===me&&a.status==='pending');
   const applicationForm=!cur&&!mine.length&&!myApp?`<div class="card"><b>📝 طلب إنشاء وكالة</b><div class="mu">أرسل اسم الوكالة وشعارها وصورة بطاقتك. الموافقة النهائية للمالك فقط.</div><div class="sp"></div><input class="in" id="app-name" maxlength=40 placeholder="اسم الوكالة"><label class="mu">شعار الوكالة</label><input class="in" id="app-logo" type="file" accept="image/*"><label class="mu">صورة البطاقة الشخصية (يراها المالك فقط)</label><input class="in" id="app-card" type="file" accept="image/*"><div class="err" id="app-err"></div><button class="btn g w" id="app-send">إرسال طلب إنشاء وكالة</button></div>`:'';
-  m.innerHTML=`<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3>
+  m.innerHTML=`<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3><section class="card" id="server-my-agencies"><b>وكالاتك المسجلة على الخادم</b><p class="mu">جارٍ التحقق من عضويتك على قاعدة البيانات…</p></section>
   ${cur?`<div class="card"><b>وكالتك: ${esc(cur.name)}</b><div class="mu">الوكيل: ${esc(DB.users[cur.head]?DB.users[cur.head].name:'-')} · نسبة الوكالة ${agRate(cur)}%</div><div class="mu">ساعاتك هذا الشهر: ⏱ ${hostHours(me,true).toFixed(1)} · هداياك المستلمة: 🎁 ${u.gifts||0}</div><div class="sp"></div>${cur.head!==me?'<button class="btn r s" id="lvg">مغادرة الوكالة</button>':'<span class="badge">إدارة الوكالة</span>'}</div>`:myApp?'<div class="card"><b>⏳ طلب إنشاء الوكالة قيد مراجعة المالك</b><div class="mu">اسم الوكالة: '+esc(myApp.name)+' · لا يمكن إرسال طلب آخر حالياً.</div></div>':list+applicationForm}
   ${dash}
   ${mine.length?'<div class="sp"></div><b>طلبات الانضمام لوكالتك</b><div class="sp"></div>'+reqs(a=>a.head===me):''}`;
@@ -1460,6 +1460,24 @@ function rAgency(m){
   m.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const a=ag(+b.dataset.j);DB.joins.push({user:me,agency:+b.dataset.j,status:'pending',t:now()});if(a&&a.head)notify(a.head,`طلب ${u.name} (ID ${u.uid}) الانضمام إلى وكالتك ${a.name}`,'request');notify(me,`تم إرسال طلب الانضمام إلى ${a?a.name:'الوكالة'} وهو قيد المراجعة`,'result');save();toast('تم إرسال الطلب');render()});
   m.querySelectorAll('[data-rmem]').forEach(b=>b.onclick=()=>{const x=DB.users[b.dataset.rmem];if(!x)return;dlg('إزالة من الوكالة',`<p>إزالة ${esc(x.name)} من وكالتك؟</p>`,()=>{x.agency=null;logIt('وكالة',`${U().name} أزال ${x.name} من الوكالة`);save();render()},'إزالة')});
   bindReqs(m);
+  const loadMyServerAgencies=async()=>{
+    const box=m.querySelector('#server-my-agencies');if(!box||!window.migoApi)return;
+    try{
+      const data=await window.migoApi('/agencies/mine');
+      const rows=Array.isArray(data.agencies)?data.agencies:[];
+      box.innerHTML='<b>وكالاتك المسجلة على الخادم</b>'+(rows.length?rows.map(item=>{
+        const a=item.agency||{},membership=item.membership||{};
+        const role=membership.type==='manager'?'مدير الوكالة':membership.type==='host'?'مضيف':membership.type==='distributor'?'موزع':'عضو';
+        const state={active:'نشطة',pending:'قيد المراجعة',suspended:'موقوفة',closed:'مغلقة'}[a.status]||a.status||'غير محددة';
+        return '<article class="card"><b>'+esc(a.name||'وكالة')+'</b><div class="mu">كود الوكالة: '+esc(a.agencyCode||'—')+' · صفتك: '+role+'</div><div class="mu">النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · الحالة: '+esc(state)+'</div></article>';
+      }).join(''):'<p class="mu">لا توجد وكالة مرتبطة بحسابك على الخادم حاليًا.</p>');
+    }catch(e){box.innerHTML='<b>وكالاتك المسجلة على الخادم</b><p class="err">'+esc(e.message||'تعذر تحميل بيانات الوكالة')+'</p>';}
+  };
+  loadMyServerAgencies();
+  if(!window.__migoMyAgencyLiveBound){
+    window.__migoMyAgencyLiveBound=true;
+    window.addEventListener('migo:agencies-updated',()=>{const box=document.getElementById('server-my-agencies');if(box)loadMyServerAgencies();});
+  }
 }
 function rHostPerformance(m){
   const u=U(),agency=u&&u.agency?ag(u.agency):null;
@@ -1513,19 +1531,61 @@ function agentsOwnerBind(m){
 }
 function agencyOwnerHTML(){
   const owner=U()&&U().role==='owner';
-  const apps=(DB.agencyApplications||[]).filter(x=>x.status==='pending').map(a=>{const x=DB.users[a.user];return `<div class="card"><div class="row"><img src="${a.logo||''}" style="width:54px;height:54px;object-fit:cover;border-radius:12px"><div class="grow"><b>${esc(a.name)}</b><div class="mu">مقدم الطلب: ${esc(x?x.name:'حساب غير موجود')} · ID ${x?x.uid:a.uid}</div><div class="mu">${new Date(a.created).toLocaleString('ar-EG')} · قيد المراجعة</div></div></div>${owner?`<div class="sp"></div><b>مستند خاص بالمالك فقط</b><img src="${a.card||''}" alt="البطاقة الشخصية" style="display:block;width:100%;max-height:260px;object-fit:contain;background:#111;border-radius:12px;margin-top:8px"><div class="sp"></div><button class="btn g s" data-app-ok="${a.id}">موافقة وإنشاء الوكالة</button> <button class="btn r s" data-app-no="${a.id}">رفض الطلب</button>`:'<div class="mu">مراجعة إدارية للبيانات العامة فقط؛ مستند الهوية مخفي ولا تملك الإدارة صلاحية الموافقة.</div>'}</div>`}).join('')||'<p class="mu">لا توجد طلبات إنشاء وكالات معلقة.</p>';
-  return `${owner?`<div class="card"><b>طلبات إنشاء الوكالات</b><div class="mu">المالك وحده يطّلع على البطاقة ويملك قرار الموافقة النهائي.</div>${apps}</div>`:`<div class="card"><b>طلبات إنشاء الوكالات</b><div class="mu">عرض معلومات الطلب العامة فقط. صور البطاقات وقرار الموافقة النهائي متاحان للمالك وحده.</div>${apps}</div>`}
-  <div class="card"><b>إنشاء وكالة يدوياً (المالك فقط)</b><div class="sp"></div><input class="in" id="an" placeholder="اسم الوكالة" maxlength=40><input class="in" id="tu" placeholder="ID رئيس الوكالة"><div class="err" id="er"></div><button class="btn g w" id="go">إنشاء</button></div>
-  ${DB.agencies.map(a=>{const st=agStats(a),out=(a.earn||0)-(a.paid||0);return `<div class="card" data-agc="${a.id}"><div class="row"><div class="grow"><b>${esc(a.name)}</b><div class="mu">الوكيل: ${esc(DB.users[a.head]?DB.users[a.head].name:'-')} · الأعضاء ${st.rows.length} · النسبة ${agRate(a)}%</div><div class="mu">هذا الشهر: ⏱ ${st.hours.toFixed(1)} ساعة · 🎁 ${st.gifts} · عمولة ${st.fee}</div><div class="mu">المستحقات ${a.earn||0} · المُسدّد ${a.paid||0} · المتبقي ${out}</div></div>${owner?`<button class="btn r s" data-da="${a.id}">حذف</button>`:''}</div>
-    <div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" data-f="rate" type="number" min="0" max="100" inputmode="numeric" value="${agRate(a)}" aria-label="نسبة الوكالة %" style="margin:0"><button class="btn o s" data-agr="${a.id}">حفظ النسبة</button></div>
-    <div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" data-f="pay" type="number" min="1" inputmode="numeric" placeholder="مبلغ التسوية" style="margin:0"><button class="btn s" data-agp="${a.id}">تسجيل تسوية</button></div></div>`}).join('')}`}
+  const apps=(DB.agencyApplications||[]).filter(x=>x.status==='pending').map(a=>{const x=DB.users[a.user];return `<div class="card"><div class="row"><img src="${a.logo||''}" style="width:54px;height:54px;object-fit:cover;border-radius:12px"><div class="grow"><b>${esc(a.name)}</b><div class="mu">مقدم الطلب: ${esc(x?x.name:'حساب قديم · تحقق بالـ ID من الخادم')} · ID ${x?x.uid:a.uid}</div><div class="mu">${new Date(a.created).toLocaleString('ar-EG')} · قيد المراجعة</div></div></div><div class="mu">هذا طلب قديم محفوظ على الجهاز؛ لا تتم الموافقة عليه محليًا. أنشئ الوكالة من قاعدة بيانات الخادم باستخدام ID الحساب.</div></div>`}).join('')||'<p class="mu">لا توجد طلبات قديمة معلقة.</p>';
+  return `${owner?`<div class="card"><b>طلبات الوكالات القديمة</b><div class="mu">هذه الطلبات محفوظة محليًا وتحتاج مطابقة الحساب من الخادم قبل إنشاء وكالة.</div>${apps}</div>`:''}
+  ${owner?`<div class="card"><b>إنشاء وكالة وربطها بحساب موجود على الخادم</b><div class="mu">ابحث برقم ID من قاعدة بيانات ميجو لايف مباشرة؛ لا يشترط أن يكون الحساب محفوظًا على هذا الهاتف.</div><div class="sp"></div><select class="in" id="agency-type"><option value="host">وكالة مضيفين</option><option value="recharge">وكالة شحن</option></select><input class="in" id="an" placeholder="اسم الوكالة" maxlength="80"><input class="in" id="tu" placeholder="ID المستخدم المسجل بالخادم" inputmode="numeric"><button class="btn o w" id="agency-lookup" type="button">التحقق من الحساب على الخادم</button><div id="agency-user-preview" class="mu"></div><div class="err" id="er" role="alert"></div><button class="btn g w" id="go">إنشاء وربط الحساب</button></div><div class="card"><b>الوكالات المسجلة على الخادم</b><div class="mu" id="server-agency-status">جارٍ تحميل الوكالات…</div><div id="server-agency-list"></div></div>`:''}`;
+}
 function agencyOwnerBind(m){
   const owner=U()&&U().role==='owner';
-  const f=(b,n)=>b.closest('[data-agc]').querySelector(`[data-f="${n}"]`);
-  m.querySelectorAll('[data-app-ok]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الموافقة للمالك فقط');const a=DB.agencyApplications.find(x=>x.id==b.dataset.appOk&&x.status==='pending');if(!a)return;const x=DB.users[a.user];if(!x)return toast('حساب مقدم الطلب غير موجود');if(x.agency||DB.agencies.some(z=>z.head===a.user))return toast('الحساب مرتبط بوكالة بالفعل');const id=Date.now();DB.agencies.push({id,name:a.name,head:a.user,logo:a.logo,rate:0,earn:0,paid:0,created:Date.now()});x.agency=id;/* إنشاء وكالة مضيفين لا يمنح صلاحيات شحن مطلقاً */if(x.shippingAgency){DB.shippingAgencies=DB.shippingAgencies.filter(z=>z.id!==x.shippingAgency);x.shippingAgency=null}if(x.role==='shipping'||x.role==='agent')x.role='user';a.status='approved';a.reviewed=Date.now();a.reviewedBy=me;logIt('مالك',`وافق على إنشاء وكالة ${a.name} لصاحب ID ${x.uid}`);notifyUserResult(a.user,`تمت الموافقة على إنشاء وكالتك ${a.name} وأصبحت وكيل الوكالة`);save();toast('تم إنشاء الوكالة والموافقة');render()});
-  m.querySelectorAll('[data-app-no]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الرفض للمالك فقط');const a=DB.agencyApplications.find(x=>x.id==b.dataset.appNo&&x.status==='pending');if(!a)return;const reason=prompt('سبب رفض الطلب (اختياري)')||'';a.status='rejected';a.reason=reason;a.reviewed=Date.now();a.reviewedBy=me;logIt('مالك',`رفض طلب وكالة ${a.name}`);notifyUserResult(a.user,`تم رفض طلب إنشاء الوكالة ${a.name}${reason?' · السبب: '+reason:''}`);save();render()});
-  m.querySelectorAll('[data-agr]').forEach(b=>b.onclick=()=>{const a=ag(+b.dataset.agr);if(!a)return;a.rate=Math.min(100,Math.max(0,Math.floor(+f(b,'rate').value)||0));logIt('مالك',`نسبة وكالة ${a.name}: ${a.rate}%`);save();toast('تم الحفظ');render()});
-  m.querySelectorAll('[data-agp]').forEach(b=>b.onclick=()=>{const a=ag(+b.dataset.agp),n=Math.floor(+f(b,'pay').value),out=a?(a.earn||0)-(a.paid||0):0;if(!a||!(n>0))return toast('اكتب مبلغاً صحيحاً');if(n>out)return toast('المبلغ أكبر من المتبقي ('+out+')');a.paid=(a.paid||0)+n;logIt('مالك',`تسوية ${n} لوكالة ${a.name}`);save();toast('تم تسجيل التسوية');render()});
+  const api=window.migoApi;
+  const $id=id=>m.querySelector('#'+id);
+  let verifiedManager=null;
+  const normalizeDigits=value=>String(value||'').normalize('NFKC').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).trim();
+  const lookupManager=async()=>{
+    if(!owner)return toast('إنشاء الوكالات متاح لمالك التطبيق فقط');
+    const uid=normalizeDigits($id('tu')&&$id('tu').value);
+    const preview=$id('agency-user-preview'),error=$id('er');
+    verifiedManager=null;if(preview)preview.textContent='';
+    if(!/^\d{1,10}$/.test(uid)||Number(uid)<1){if(error)error.textContent='اكتب ID صحيحًا';return null;}
+    if(!api){if(error)error.textContent='اتصال الخادم غير متاح';return null;}
+    try{
+      const data=await api('/admin/users?q='+encodeURIComponent(uid)+'&limit=5');
+      const user=(data.users||[]).find(item=>Number(item.uid)===Number(uid));
+      if(!user){if(error)error.textContent='لم نعثر على هذا الـ ID في قاعدة بيانات الخادم. راجع الرقم أو تأكد أن الحساب موجود ضمن حسابات الخادم.';return null;}
+      if(user.status==='banned'){if(error)error.textContent='هذا الحساب موقوف ولا يمكن تعيينه مدير وكالة';return null;}
+      verifiedManager={uid:Number(user.uid),name:user.displayName||user.username||String(user.uid),username:user.username};
+      if(preview)preview.textContent='✓ الحساب موجود على الخادم: '+verifiedManager.name+' · ID '+verifiedManager.uid;
+      if(error)error.textContent='';return verifiedManager;
+    }catch(error){if($id('er'))$id('er').textContent=error.message||'تعذر التحقق من الحساب على الخادم';return null;}
+  };
+  if($id('agency-lookup'))$id('agency-lookup').onclick=lookupManager;
+  if($id('tu'))$id('tu').addEventListener('input',()=>{verifiedManager=null;if($id('agency-user-preview'))$id('agency-user-preview').textContent=''});
+  const renderServerAgencies=async()=>{
+    if(!owner||!api)return;
+    const status=$id('server-agency-status'),list=$id('server-agency-list');if(!status||!list)return;
+    try{const data=await api('/agencies/owner');const agencies=Array.isArray(data.agencies)?data.agencies:[];
+      status.textContent='عدد الوكالات على الخادم: '+agencies.length;
+      list.innerHTML=agencies.map(a=>'<article class="card"><b>'+esc(a.name)+'</b><div class="mu">الكود: '+esc(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · الحالة: '+esc(a.status)+'</div><div class="mu">المدير ID: '+esc(a.manager&&a.manager.uid||'—')+' · '+esc(a.manager&&a.manager.displayName||'')+'</div></article>').join('')||'<p class="mu">لا توجد وكالات مسجلة.</p>';
+    }catch(error){status.textContent=error.message||'تعذر تحميل وكالات الخادم';}
+  };
+  if($id('go'))$id('go').onclick=async()=>{
+    if(!owner)return toast('إنشاء الوكالات متاح لمالك التطبيق فقط');
+    const name=String($id('an')&&$id('an').value||'').trim(),type=$id('agency-type')&&$id('agency-type').value;
+    if(name.length<2||name.length>80){$id('er').textContent='اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا';return;}
+    const manager=verifiedManager||await lookupManager();if(!manager)return;
+    if(!confirm('تأكيد إنشاء '+(type==='host'?'وكالة مضيفين':'وكالة شحن')+' باسم '+name+' وربطها بالحساب '+manager.name+' · ID '+manager.uid+'؟'))return;
+    const button=$id('go');button.disabled=true;button.textContent='جارٍ الإنشاء على الخادم…';
+    try{const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type,name,managerUid:manager.uid})});
+      $id('er').textContent='';toast('تم إنشاء الوكالة وربطها بحساب '+manager.name+' · الكود '+(result.agency&&result.agency.agencyCode||''));
+      $id('an').value='';$id('tu').value='';verifiedManager=null;if($id('agency-user-preview'))$id('agency-user-preview').textContent='';
+      await renderServerAgencies();
+    }catch(error){$id('er').textContent=error.message||'تعذر إنشاء الوكالة على الخادم';}
+    finally{button.disabled=false;button.textContent='إنشاء وربط الحساب';}
+  };
+  if(owner){renderServerAgencies();window.addEventListener('migo:agencies-updated',renderServerAgencies);
+    const refreshTimer=setInterval(()=>{if(!document.getElementById('server-agency-list')){clearInterval(refreshTimer);return;}if(document.visibilityState!=='hidden')renderServerAgencies()},10000);}
+  m.querySelectorAll('[data-app-ok]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الموافقة للمالك فقط');const a=DB.agencyApplications.find(x=>x.id==b.dataset.appOk&&x.status==='pending');if(!a)return;const x=DB.users[a.user];if(!x)return toast('طلب الوكالة القديم لا يرتبط بحساب محلي؛ استخدم الإنشاء من قاعدة بيانات الخادم بالـ ID');toast('طلبات الوكالات القديمة تحتاج ترحيلًا إلى الخادم؛ استخدم إنشاء وكالة وربط الحساب من قاعدة البيانات');});
+  m.querySelectorAll('[data-app-no]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الرفض للمالك فقط');toast('طلبات الوكالات القديمة محفوظة محليًا ولم يتم تعديلها في هذا التحديث')});
 }
 const logTable=a=>a.length?`<div class="tbw"><table><tr><th>الوقت</th><th>التفاصيل</th></tr>${a.map(l=>`<tr><td>${l.t}</td><td>${esc(l.txt)}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
 let ot='tp';
