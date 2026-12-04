@@ -12,6 +12,12 @@ test("owner agency manager lookup uses canonical MongoDB uid and permits legacy 
   assert.ok(agencies.includes('User.findOne({ uid: managerUid })'));
   assert.ok(agencies.includes('manager.status === "banned"'));
   assert.ok(agencies.includes("لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم"));
+  const createStart = agencies.indexOf('router.post("/owner"');
+  const createEnd = agencies.indexOf('router.delete("/owner/:agencyId"');
+  assert.ok(createStart >= 0 && createEnd > createStart);
+  const createRoute = agencies.slice(createStart, createEnd);
+  assert.ok(createRoute.includes('User.findOne({ uid: managerUid })'));
+  assert.ok(!createRoute.includes('User.findOne({ uid: managerUid, status: "active" })'));
 });
 
 test("owner agency directory returns manager identity and member counts from MongoDB", () => {
