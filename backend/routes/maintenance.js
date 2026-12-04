@@ -49,10 +49,23 @@ router.get("/status", async (req, res, next) => {
     if (token) {
       try {
         const claims = jwt.verify(token, process.env.JWT_SECRET, { issuer: "migolive-api", audience: "migolive-app" });
-        if (claims.sid) ownerBypass = !!(await User.findOne({
-          _id: claims.sub, role: "owner", status: "active",
-          activeSessionId: claims.sid, activeSessionExpiresAt: { $gt: new Date() }
-        }).select("_id").lean());
+        if (claims.sid) {
+          const device = require("../utils/device").getDeviceIdentity(req);
+          const rawDeviceId = String(req.headers["x-migo-device-id"] || "").trim().slice(0, 256);
+          const jwtSecret = String(process.env.JWT_SECRET || "");
+          const legacyDeviceKey = rawDeviceId && jwtSecret.length >= 32
+            ? require("crypto").createHmac("sha256", jwtSecret).update(rawDeviceId).digest("hex")
+            : null;
+          const acceptedDeviceKeys = new Set([device && device.deviceKey, legacyDeviceKey].filter(Boolean));
+          const deviceMatches = (!claims.did || acceptedDeviceKeys.has(claims.did)) &&
+            !(acceptedDeviceKeys.size && await require("../models/Device").exists({
+              deviceKey: { $in: [...acceptedDeviceKeys] }, blocked: true
+            }));
+          if (deviceMatches) ownerBypass = !!(await User.findOne({
+            _id: claims.sub, role: "owner", status: "active",
+            activeSessionId: claims.sid, activeSessionExpiresAt: { $gt: new Date() }
+          }).select("_id").lean());
+        }
       } catch (_) {}
     }
     return res.json({ ok: true, maintenance: publicView(policy), ownerBypass });
