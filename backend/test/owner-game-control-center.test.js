@@ -20,6 +20,9 @@ test("owner game center exposes server-side game health and issue workflow", () 
   assert.match(server, /require\("\.\/routes\/game-control"\)/);
   assert.match(frontend, /مركز مراقبة وتحكم الألعاب/);
   assert.match(frontend, /migo:game:report/);
+  assert.match(frontend, /const offlineGameHtml=gameSource\.replace/);
+  assert.match(frontend, /reportButton\.onclick=async/);
+  assert.match(frontend, /\$\('#gf'\)\.srcdoc=offlineGameHtml/);
   assert.match(frontend, /ownerGamesBind/);
   assert.match(frontend, /\['games','🎮 مركز مراقبة الألعاب'\]/);
 });
