@@ -6,7 +6,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const agencies = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
-const bridge = fs.readFileSync(path.join(root, "..", "..", "api-bridge.js"), "utf8");
+const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
 
 test("owner agency manager lookup uses canonical MongoDB uid and permits legacy status-less accounts", () => {
   assert.ok(agencies.includes('User.findOne({ uid: managerUid })'));
