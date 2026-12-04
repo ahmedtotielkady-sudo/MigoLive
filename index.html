@@ -1813,7 +1813,7 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
     (items||[]).forEach(x=>{const key=userKeyByUid(x.uid);if(key&&x.seat>=1&&x.seat<=24)r.seats[x.seat-1]=key});
   }
   const on=(name,fn)=>window.addEventListener(name,e=>{if(!currentRoom()||!mount)return;fn(e.detail||{});refresh()});
-  on('migo-room-chat-message',p=>{
+  on('migo:room-chat-message',p=>{
     const r=currentRoom();if(!r)return;
     if(p.id&&r.chat.some(x=>x.serverId===p.id))return;
     r.chat.push({n:p.name,u:userKeyByUid(p.uid)||String(p.uid),m:p.text,serverId:p.id});r.chat=r.chat.slice(-60);
@@ -1822,7 +1822,7 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
   on('migo-room-roster',p=>{const r=currentRoom();if(r)r.online=[...new Set((p.online||[]).map(x=>userKeyByUid(x.uid)).filter(Boolean))]});
   on('migo-room-peer-joined',p=>{const r=currentRoom(),key=userKeyByUid(p.uid);if(r&&key&&!r.online.includes(key))r.online.push(key)});
   on('migo-room-peer-left',p=>{const r=currentRoom(),key=userKeyByUid(p.uid);if(r&&key)r.online=r.online.filter(x=>x!==key)});
-  on('migo-mic-state',p=>{const key=userKeyByUid(p.uid);if(key===me)micEnabled=!!p.enabled});
+  on('migo:mic-state',p=>{const key=userKeyByUid(p.uid);if(key===me)micEnabled=!!p.enabled});
   window.addEventListener('migo:live-sync',()=>{joinedCode=null;joinActive()});
   window.addEventListener('migo-room-rejoin-failed',e=>{joinedCode=null;toast(fail(e.detail&&e.detail.error))});
   window.addEventListener('hashchange',()=>{joinedCode=null});
