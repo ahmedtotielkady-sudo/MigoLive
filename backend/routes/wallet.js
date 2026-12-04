@@ -272,9 +272,11 @@ router.post("/admin/debit", async (req, res) => {
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) {
         throw Object.assign(new Error("صلاحية الخصم للإدارة فقط"), { status: 403 });
       }
-      const target = await User.findOne({ uid: targetUid, status: "active" })
-        .session(session).select("_id uid coins username displayName");
-      if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
+      // Owner can adjust any registered account, including legacy or currently
+      // suspended accounts; only the primary owner account is protected.
+      const target = await User.findOne({ uid: targetUid })
+        .session(session).select("_id uid coins username displayName role");
+      if (!target) throw Object.assign(new Error("المستخدم غير موجود"), { status: 404 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
@@ -290,7 +292,7 @@ router.post("/admin/debit", async (req, res) => {
       }
 
       const updated = await User.findOneAndUpdate(
-        { _id: target._id, status: "active", coins: { $gte: amount } },
+        { _id: target._id, coins: { $gte: amount } },
         { $inc: { coins: -amount } },
         { new: true, session, projection: { uid: 1, coins: 1 } }
       );
