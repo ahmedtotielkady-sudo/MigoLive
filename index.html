@@ -1684,6 +1684,7 @@ function rOwner(m){
 function ownerUsersHTML(){
  if(!U()||U().role!=='owner')return '<div class="card">إدارة جميع الحسابات متاحة لمالك التطبيق فقط.</div>';
  return `<section class="owner-control-hero"><span class="owner-control-icon">👥</span><div class="owner-control-title"><span class="owner-eyebrow">GLOBAL MEMBER CONTROL</span><h4>إدارة جميع المستخدمين</h4><p>قائمة مباشرة من قاعدة بيانات الخادم تشمل الحسابات القديمة والجديدة، مع صلاحيات وإجراءات فورية.</p></div></section>
+ <section class="card owner-control-card"><b>التحكم في التسجيل</b><p class="mu">فتح أو إغلاق إنشاء الحسابات الجديدة. لن يؤثر ذلك على الحسابات الموجودة.</p><div id="ou-policy-state" class="owner-inline-state">جارٍ تحميل حالة التسجيل…</div><button class="btn o s" id="ou-policy-toggle" disabled>تحميل…</button></section>
  <div class="owner-control-stats"><div class="owner-control-stat"><span>كل الحسابات</span><b id="ou-total">—</b></div><div class="owner-control-stat"><span>النشطة</span><b id="ou-active">—</b></div><div class="owner-control-stat"><span>الموقوفة</span><b id="ou-banned">—</b></div></div>
  <section class="card owner-control-card"><div class="row"><input class="in grow" id="ou-q" placeholder="ابحث بالاسم أو اسم المستخدم أو ID" style="margin:0"><button class="btn o s" id="ou-search">بحث</button></div>
  <div class="row" style="margin-top:8px"><select class="in grow" id="ou-status" style="margin:0"><option value="all">كل الحالات</option><option value="active">الحسابات النشطة</option><option value="banned">الحسابات الموقوفة</option></select><button class="btn o s" id="ou-refresh">↻ تحديث</button></div>
@@ -1716,6 +1717,17 @@ async function ownerUsersBind(m){
   }catch(e){state.classList.add('is-error');state.textContent='تعذر تحميل الحسابات: '+(e.message||'خطأ اتصال');}
   finally{loading=false;}
  };
+ const policyState=$u('policy-state'),policyButton=$u('policy-toggle');
+ const loadPolicy=async()=>{
+  try{const policy=await window.migoApi('/admin/users/policy');const enabled=policy.registrationEnabled!==false;policyState.textContent=enabled?'التسجيل مفتوح — يمكن إنشاء حسابات جديدة':'التسجيل مغلق — لا يمكن إنشاء حسابات جديدة';policyButton.textContent=enabled?'إغلاق التسجيل':'فتح التسجيل';policyButton.dataset.enabled=enabled?'true':'false';policyButton.disabled=false;}
+  catch(e){policyState.textContent='تعذر قراءة إعداد التسجيل: '+(e.message||'خطأ اتصال');policyButton.disabled=true;}
+ };
+ policyButton.onclick=async()=>{
+  const enabled=policyButton.dataset.enabled==='true';policyButton.disabled=true;
+  try{await window.migoApi('/admin/users/policy',{method:'PUT',body:JSON.stringify({registrationEnabled:!enabled})});toast(!enabled?'تم فتح التسجيل':'تم إغلاق التسجيل');await loadPolicy();}
+  catch(e){toast(e.message||'تعذر تحديث إعداد التسجيل');policyButton.disabled=false;}
+ };
+ loadPolicy();
  const act=async(btn)=>{
   if(!U()||U().role!=='owner')return toast('هذه العملية للمالك فقط');
   const action=btn.dataset.ouAction,uid=btn.dataset.uid;let path='/admin/users/'+encodeURIComponent(uid),opts={method:'POST',body:JSON.stringify({})};
