@@ -1759,8 +1759,11 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
       r.seats=Array(Math.max(1,Math.min(24,r.seats&&r.seats.length||24))).fill(null);
       (result.seats||[]).forEach(x=>{const key=userKeyByUid(x.uid);if(key&&x.seat>=1&&x.seat<=24)r.seats[x.seat-1]=key});
       r.chat=(result.chat||[]).map(x=>({n:x.name,u:userKeyByUid(x.uid)||String(x.uid),m:x.text,serverId:x.id}));
+      r.hostUser=result.hostUid?userKeyByUid(result.hostUid):null;
+      r.hostTalk=false;
       const self=(result.seats||[]).find(x=>Number(x.uid)===Number(DB.users[me]&&DB.users[me].uid));
       micEnabled=false;
+      window.migoRoomMicEnabled=false;
       refresh();
     }catch(e){toast('تعذر مزامنة الغرفة')}finally{joining=false}
   }
@@ -1782,6 +1785,24 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
       const sendButton=m.querySelector('#sd'),input=m.querySelector('#mi');
       if(sendButton)sendButton.onclick=send;
       if(input)input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
+      const hostMic=m.querySelector('#hostMic');
+      if(hostMic)hostMic.onclick=async()=>{
+        const r=currentRoom(),rt=window.MigoRealtime,user=DB.users&&DB.users[me],uid=Number(user&&user.uid);
+        if(!rt||!rt.connected)return toast('الاتصال غير جاهز');
+        if(!Number.isSafeInteger(uid)||uid<1)return toast('تعذر تحديد حسابك');
+        if(r.hostUser&&r.hostUser!==me)return toast('مايك المضيف مشغول');
+        if(!r.hostUser){
+          if(!window.migoRoomIsOwner)return toast('اطلب من مالك الغرفة تعيينك مضيفاً');
+          const appointed=await rt.setHostAccount(uid);
+          if(!appointed.ok)return toast(fail(appointed.error));
+          r.hostUser=me;
+        }
+        const result=await rt.setMic(!window.migoRoomMicEnabled);
+        if(!result.ok)return toast(fail(result.error));
+        window.migoRoomMicEnabled=!!result.enabled;
+        r.hostTalk=!!result.enabled;
+        refresh();
+      };
       m.querySelectorAll('[data-s]').forEach(button=>button.onclick=async()=>{
         const seat=Number(button.dataset.s)+1,rt=window.MigoRealtime;
         if(!rt||!rt.connected)return toast('الاتصال غير جاهز');
@@ -1822,7 +1843,8 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
   on('migo-room-roster',p=>{const r=currentRoom();if(r)r.online=[...new Set((p.online||[]).map(x=>userKeyByUid(x.uid)).filter(Boolean))]});
   on('migo-room-peer-joined',p=>{const r=currentRoom(),key=userKeyByUid(p.uid);if(r&&key&&!r.online.includes(key))r.online.push(key)});
   on('migo-room-peer-left',p=>{const r=currentRoom(),key=userKeyByUid(p.uid);if(r&&key)r.online=r.online.filter(x=>x!==key)});
-  on('migo:mic-state',p=>{const key=userKeyByUid(p.uid);if(key===me)micEnabled=!!p.enabled});
+  on('migo:mic-state',p=>{const key=userKeyByUid(p.uid);if(key===me){micEnabled=!!p.enabled;window.migoRoomMicEnabled=!!p.enabled;const r=currentRoom();if(r&&r.hostUser===me)r.hostTalk=!!p.enabled}});
+  on('migo:room-host-account',p=>{const r=currentRoom();if(r){r.hostUser=p.uid?userKeyByUid(p.uid):null;r.hostTalk=false;window.migoRoomIsHost=!!r.hostUser&&r.hostUser===me;}});
   window.addEventListener('migo:live-sync',()=>{joinedCode=null;joinActive()});
   window.addEventListener('migo-room-rejoin-failed',e=>{joinedCode=null;toast(fail(e.detail&&e.detail.error))});
   window.addEventListener('hashchange',()=>{joinedCode=null});
