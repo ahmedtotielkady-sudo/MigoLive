@@ -303,8 +303,14 @@ router.post("/owner", async (req, res, next) => {
       await audit(session, actor, "agency.created", "agency", agency._id, req.body.reason || "إنشاء وكالة", { type, agencyCode: code, managerUid });
       created = safeAgency(agency);
     });
-    emitAgencyChange(req, "created", created);
-    await emitAgencyUpdate(req, { action: "created", agency: created }, [created.managerUserId]);
+    const io = req.app.get("io");
+    if (io) {
+      const update = { action: "created", agencyId: created.id, agencyCode: created.agencyCode, updatedAt: new Date().toISOString() };
+      io.emit("owner:agencies-updated", update);
+      io.emit("agency:changed", update);
+      io.emit("agency:members-updated", update);
+      io.to("user:" + String(created.managerUserId)).emit("agency:membership-updated", { ...update, agency: created });
+    }
     return res.status(201).json({ ok: true, agency: created });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إنشاء الوكالة" });
@@ -330,8 +336,9 @@ router.delete("/owner/:agencyId", async (req, res) => {
       await audit(session, actor, "agency.permanently_deleted", "agency", agencyId, req.body && req.body.reason || "حذف نهائي للوكالة", snapshot);
       deleted = snapshot;
     });
-    emitAgencyChange(req, "deleted", deleted, { agencyCode: deleted.agencyCode });
-    await emitAgencyUpdate(req, { action: "deleted", agencyId: deleted.id, agency: deleted }, [deleted.managerUserId, ...(deleted.memberUserIds || [])]);
+    const { memberUserIds = [], ...deletedAgency } = deleted;
+    emitAgencyChange(req, "deleted", deletedAgency, { agencyCode: deletedAgency.agencyCode });
+    await emitAgencyUpdate(req, { action: "deleted", agencyId: deleted.id, agency: deletedAgency }, [deleted.managerUserId, ...memberUserIds]);
     return res.json({ ok: true, deleted: true, agency: deleted, message: "تم حذف الوكالة نهائيًا" });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حذف الوكالة نهائيًا" });
