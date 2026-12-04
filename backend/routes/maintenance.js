@@ -18,6 +18,7 @@ function activeNow(policy, now = new Date()) {
 function publicView(policy, now = new Date()) {
   return {
     enabled: activeNow(policy, now),
+    configuredEnabled: !!(policy && policy.enabled),
     scheduled: !!(policy && policy.enabled && policy.startsAt && now < new Date(policy.startsAt)),
     startsAt: policy && policy.startsAt || null,
     endsAt: policy && policy.endsAt || null,
