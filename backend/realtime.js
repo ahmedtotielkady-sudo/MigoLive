@@ -338,6 +338,63 @@ async function seatSnapshot(room) {
       } catch (_error) { ack({ ok: false, error: "SERVER_ERROR" }); }
     });
 
+    socket.on("room:mic:bulk", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = Number(socket.data.roomCode);
+        const ctx = Number.isSafeInteger(roomCode) && await memberContext(socket, roomCode);
+        if (!ctx || !ctx.isController) return ack({ ok: false, error: "FORBIDDEN" });
+        const action = String(payload.action || "");
+        const room = await Room.findOne({ _id: ctx.room._id, status: "open", systemVersion: 2 })
+          .select("roomCode owner hostUser members speakerSeats micCapacity settings").lean();
+        if (!room) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
+        if (action === "lock-empty" || action === "unlock-all") {
+          const current = Array.isArray(room.settings?.micLockedSeats) ? room.settings.micLockedSeats.map(Number) : [];
+          const occupied = new Set((room.speakerSeats || []).map(item => Number(item.seat)));
+          const lockedSeats = action === "unlock-all" ? [] : [...new Set(current.concat(
+            Array.from({ length: Number(room.micCapacity || 24) }, (_, index) => index + 1).filter(seat => !occupied.has(seat))
+          ))].sort((a,b) => a-b);
+          await Room.updateOne({ _id: room._id }, { $set: { "settings.micLockedSeats": lockedSeats } });
+          emitRoom(roomCode, "room:mic-lock-state", { roomCode, lockedSeats });
+          return ack({ ok: true, lockedSeats });
+        }
+        if (action === "mute-all" || action === "unmute-all") {
+          const members = await User.find({ _id: { $in: room.members } }).select("_id uid").lean();
+          const protectedIds = new Set([String(room.owner), String(room.hostUser || "")]);
+          const targets = members.filter(user => !protectedIds.has(String(user._id)));
+          const mutedUids = action === "mute-all" ? targets.map(user => Number(user.uid)) : [];
+          await Room.updateOne({ _id: room._id }, { $set: { "settings.mutedUids": mutedUids } });
+          for (const user of targets) {
+            const muted = action === "mute-all";
+            mutedUsers.set(String(roomCode) + ":" + String(user._id), muted);
+            if (muted) {
+              await releaseMic(roomCode, user._id);
+              await livekitRevoke(roomCode, user._id);
+            }
+            emitRoom(roomCode, "host:mute-state", { uid: user.uid, muted });
+            if (muted) emitRoom(roomCode, "mic:state", { uid: user.uid, enabled: false });
+          }
+          return ack({ ok: true, mutedUids });
+        }
+        if (action === "clear-seats") {
+          const occupants = await User.find({ _id: { $in: (room.speakerSeats || []).map(item => item.userId) } }).select("_id uid").lean();
+          await Room.updateOne({ _id: room._id }, { $set: { speakerSeats: [] } });
+          for (const user of occupants) {
+            await releaseMic(roomCode, user._id);
+            await livekitRevoke(roomCode, user._id);
+            emitRoom(roomCode, "mic:state", { uid: user.uid, enabled: false });
+          }
+          emitRoom(roomCode, "seats:state", { seats: [] });
+          return ack({ ok: true, seats: [] });
+        }
+        if (action === "clear-chat") {
+          await RoomMessage.deleteMany({ roomCode });
+          emitRoom(roomCode, "room:chat:cleared", { roomCode, clearedAt: new Date().toISOString() });
+          return ack({ ok: true });
+        }
+        return ack({ ok: false, error: "INVALID_ACTION" });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
     socket.on("room:chat:send", async (payload = {}, ack = () => {}) => {
       try {
         const roomCode = Number(socket.data.roomCode);
@@ -501,6 +558,7 @@ async function seatSnapshot(room) {
         const room = await Room.findOneAndUpdate(
           {
             roomCode, status: "open", systemVersion: 2,
+            "settings.micLockedSeats": { $ne: seat },
             speakerSeats: { $not: { $elemMatch: { seat, userId: { $ne: userId } } } },
             $or: [
               { speakerSeats: { $elemMatch: { userId } } },
@@ -529,6 +587,7 @@ async function seatSnapshot(room) {
         if (!room) {
           const current = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("speakerSeats").lean();
           if (!current) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
+          if ((current.settings?.micLockedSeats || []).map(Number).includes(seat)) return ack({ ok: false, error: "SEAT_LOCKED" });
           if ((current.speakerSeats || []).some(s => s.seat === seat && String(s.userId) !== String(userId))) {
             return ack({ ok: false, error: "SEAT_OCCUPIED" });
           }
@@ -571,12 +630,13 @@ async function seatSnapshot(room) {
         if (!roomCode) return ack({ ok: false, error: "NOT_IN_ROOM" });
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
-        const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("owner hostUser speakerSeats").lean();
+        const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("owner hostUser speakerSeats settings").lean();
         if (!room) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
         const isOwner = String(room.owner) === String(ctx.user._id);
         const isHost = String(room.hostUser || "") === String(ctx.user._id);
         const hasSeat = isHost || (room.speakerSeats || []).some(s => String(s.userId) === String(ctx.user._id));
-        const muted = mutedUsers.get(String(roomCode) + ":" + socket.auth.sub) === true;
+        const persistedMuted = Array.isArray(room.settings?.mutedUids) && room.settings.mutedUids.map(Number).includes(Number(ctx.user.uid));
+        const muted = persistedMuted || mutedUsers.get(String(roomCode) + ":" + socket.auth.sub) === true;
         if (payload.enabled === true && !isOwner && !hasSeat) {
           return ack({ ok: false, error: "SPEAKER_SEAT_REQUIRED" });
         }
@@ -631,6 +691,9 @@ async function seatSnapshot(room) {
         if (String(room.owner) === String(target._id) || String(ctx.room.hostUser || "") === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
         const mute = payload.muted === true;
         mutedUsers.set(String(roomCode) + ":" + String(target._id), mute);
+        await Room.updateOne({ _id: room._id }, mute
+          ? { $addToSet: { "settings.mutedUids": targetUid } }
+          : { $pull: { "settings.mutedUids": targetUid } });
         if (mute) {
           await releaseMic(roomCode, target._id);
           await livekitRevoke(roomCode, target._id);
