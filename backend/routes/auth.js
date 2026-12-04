@@ -2,6 +2,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const UserPolicy = require("../models/UserPolicy");
 const Wallet = require("../models/Wallet");
 const Counter = require("../models/Counter");
 const requireAuth = require("../middleware/requireAuth");
@@ -99,6 +100,11 @@ router.post("/register", async (req, res, next) => {
     }
     if (!phone && !email) {
       return res.status(400).json({ ok: false, message: "أدخل رقم الهاتف أو البريد الإلكتروني" });
+    }
+
+    const registrationPolicy = await UserPolicy.findById("global").lean();
+    if (registrationPolicy && registrationPolicy.registrationEnabled === false) {
+      return res.status(403).json({ ok: false, code: "REGISTRATION_CLOSED", message: "التسجيل مغلق مؤقتًا بواسطة إدارة ميجو لايف" });
     }
 
     const normalized = username;

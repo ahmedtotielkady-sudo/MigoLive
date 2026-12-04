@@ -1554,6 +1554,31 @@ async function ownerFinancialBind(m){
  $f('of-next').onclick=()=>{if(page*30<total){page++;load()}};
  await Promise.all([loadOverview(),load()]);
 }
+function ownerUsersHTML(){return `<div class="card"><b>إدارة كل أعضاء الخادم</b><p class="mu">الحسابات القديمة والجديدة، بحث مباشر، إيقاف ورفع إيقاف، صلاحيات، جلسات وكلمات مرور.</p><div class="owner-control-stats"><div><small>كل الأعضاء</small><b id="ou-total">—</b></div><div><small>نشطون</small><b id="ou-active">—</b></div><div><small>موقوفون</small><b id="ou-banned">—</b></div><div><small>جدد اليوم</small><b id="ou-new">—</b></div></div></div><div class="card"><b>التسجيل الجديد</b><p class="mu">يمكن للمالك فتح أو إغلاق إنشاء الحسابات الجديدة من الخادم.</p><span id="ou-reg-state">جارٍ التحميل…</span><button class="btn o w" id="ou-reg" disabled>تحميل…</button></div><div class="card"><input class="in" id="ou-q" placeholder="بحث بالاسم أو ID"><div class="row"><select class="in grow" id="ou-status"><option value="">كل الحالات</option><option value="active">نشط</option><option value="banned">موقوف</option></select><select class="in grow" id="ou-role"><option value="">كل الصلاحيات</option><option value="user">عضو</option><option value="admin">مشرف</option></select></div><button class="btn o w" id="ou-search">بحث</button></div><div class="card"><b>تعديل رصيد عضو</b><input class="in" id="ou-uid" placeholder="ID العضو" inputmode="numeric"><input class="in" id="ou-amount" placeholder="عدد العملات" type="number"><input class="in" id="ou-reason" placeholder="سبب الخصم (مطلوب للخصم)"><div class="row"><button class="btn g grow" id="ou-credit">شحن</button><button class="btn r grow" id="ou-debit">خصم</button></div><div class="err" id="ou-money-error"></div></div><div id="ou-list" class="mu">جارٍ التحميل…</div><div class="row"><button class="btn o grow" id="ou-prev">السابق</button><span id="ou-page" class="mu">1</span><button class="btn o grow" id="ou-next">التالي</button></div><div id="ou-error" class="err"></div>`;}
+async function ownerUsersBind(m){
+ if(!U()||U().role!=='owner')return toast('إدارة الأعضاء للمالك فقط');
+ const el=id=>m.querySelector('#'+id);let page=1,total=0,q='',status='',role='',registrationEnabled=true;
+ const load=async()=>{try{
+  const [sum,data]=await Promise.all([window.migoApi('/admin/users/summary'),window.migoApi('/admin/users?'+new URLSearchParams({page,limit:20,q,status,role}))]);
+  el('ou-total').textContent=fmt(sum.totalUsers||0);el('ou-active').textContent=fmt(sum.activeUsers||0);el('ou-banned').textContent=fmt(sum.bannedUsers||0);el('ou-new').textContent=fmt(sum.newUsers24h||0);total=data.total||0;el('ou-page').textContent='صفحة '+page+' · '+fmt(total);
+  el('ou-list').innerHTML=(data.users||[]).map(u=>'<div class="card"><div class="row"><div class="grow"><b>'+esc(u.displayName||u.username)+'</b><div class="mu">ID '+fmt(u.uid)+' · @'+esc(u.username)+' · '+(u.role==='admin'?'مشرف':'عضو')+'</div><div class="mu">🪙 '+fmt(u.coins)+' · '+(u.status==='banned'?'موقوف':'نشط')+'</div><div class="mu">إنشاء '+(u.createdAt?new Date(u.createdAt).toLocaleDateString('ar-EG'):'—')+'</div></div></div><div class="sec"><button class="btn '+(u.status==='banned'?'g':'r')+' s" data-ou-ban="'+u.uid+'" data-status="'+u.status+'">'+(u.status==='banned'?'رفع الإيقاف':'إيقاف')+'</button><button class="btn o s" data-ou-logout="'+u.uid+'">إنهاء الجلسة</button><button class="btn o s" data-ou-role="'+u.uid+'" data-role="'+u.role+'">'+(u.role==='admin'?'إزالة مشرف':'تعيين مشرف')+'</button><button class="btn o s" data-ou-name="'+u.uid+'" data-name="'+esc(u.displayName||u.username)+'">تعديل الاسم</button><button class="btn o s" data-ou-pass="'+u.uid+'">تغيير كلمة المرور</button></div></div>').join('')||'لا توجد نتائج';
+  el('ou-prev').disabled=page<=1;el('ou-next').disabled=page*20>=total;
+  m.querySelectorAll('[data-ou-ban]').forEach(b=>b.onclick=()=>run('/admin/users/'+b.dataset.ouBan+(b.dataset.status==='banned'?'/unban':'/ban'),{method:'POST',body:JSON.stringify({reason:'قرار مالك التطبيق'})}));
+  m.querySelectorAll('[data-ou-logout]').forEach(b=>b.onclick=()=>run('/admin/users/'+b.dataset.ouLogout+'/logout',{method:'POST',body:'{}'}));
+  m.querySelectorAll('[data-ou-role]').forEach(b=>b.onclick=()=>run('/admin/users/'+b.dataset.ouRole,{method:'PATCH',body:JSON.stringify({role:b.dataset.role==='admin'?'user':'admin'})}));
+  m.querySelectorAll('[data-ou-name]').forEach(b=>b.onclick=()=>{const n=prompt('الاسم الجديد',b.dataset.name);if(n!==null)run('/admin/users/'+b.dataset.ouName,{method:'PATCH',body:JSON.stringify({displayName:n})})});
+  m.querySelectorAll('[data-ou-pass]').forEach(b=>b.onclick=()=>{const p=prompt('كلمة مرور جديدة (8 أحرف على الأقل)');if(p!==null)run('/admin/users/'+b.dataset.ouPass+'/reset-password',{method:'POST',body:JSON.stringify({newPassword:p})})});
+ }catch(e){el('ou-list').textContent='';el('ou-error').textContent=e.message||'تعذر تحميل بيانات الخادم'}};
+ const run=async(path,opt)=>{try{const d=await window.migoApi(path,opt);toast(d.message||'تم تنفيذ الإجراء');await load()}catch(e){toast(e.message||'فشل الإجراء')}};
+ const policy=async()=>{try{const d=await window.migoApi('/admin/users/policy');registrationEnabled=d.registrationEnabled!==false;el('ou-reg-state').textContent=registrationEnabled?'التسجيل مفتوح':'التسجيل مغلق';el('ou-reg').textContent=registrationEnabled?'إغلاق التسجيل':'فتح التسجيل';el('ou-reg').disabled=false}catch(e){el('ou-reg-state').textContent=e.message}};
+ el('ou-reg').onclick=async()=>{el('ou-reg').disabled=true;await run('/admin/users/policy',{method:'PUT',body:JSON.stringify({registrationEnabled:!registrationEnabled})});await policy();};
+ el('ou-search').onclick=()=>{q=el('ou-q').value.trim();status=el('ou-status').value;role=el('ou-role').value;page=1;load()};
+ el('ou-q').onkeydown=e=>{if(e.key==='Enter')el('ou-search').click()};
+ el('ou-prev').onclick=()=>{if(page>1){page--;load()}};el('ou-next').onclick=()=>{if(page*20<total){page++;load()}};
+ const money=async(kind)=>{const uid=Number(el('ou-uid').value),amount=Number(el('ou-amount').value),reason=el('ou-reason').value.trim();el('ou-money-error').textContent='';if(!Number.isSafeInteger(uid)||uid<100000||!Number.isSafeInteger(amount)||amount<1)return el('ou-money-error').textContent='أدخل ID ومبلغ صحيحين';if(kind==='debit'&&!reason)return el('ou-money-error').textContent='سبب الخصم مطلوب';try{const headers={'idempotency-key':crypto.randomUUID()};const d=await window.migoApi('/wallet/admin/'+kind,{method:'POST',headers,body:JSON.stringify({targetUid:uid,amount,description:reason||(kind==='credit'?'شحن من المالك':'خصم من المالك')})});toast('الرصيد الجديد '+fmt(d.coins));await load()}catch(e){el('ou-money-error').textContent=e.message}};
+ el('ou-credit').onclick=()=>money('credit');el('ou-debit').onclick=()=>money('debit');
+ await Promise.all([load(),policy()]);
+}
 function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
@@ -1572,7 +1597,7 @@ function rOwner(m){
   if(ot==='coins')body=`<div class="card"><b>منح عملات</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم"><input class="in" id="am" type="number" placeholder="العدد (سالب للخصم)"><div class="err" id="er"></div><button class="btn g w" id="go">تنفيذ</button></div>
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
   if(ot==='agents')body=agentsOwnerHTML(agents);
-  if(ot==='users')body=users.map(([k,x])=>{const bn=isBanned(x);return `<div class="card"><div class="row"><div class="grow"><b>${esc(x.name)}</b> ${x.role!=='user'?`<span class="badge">${(ROLEL[x.role]||x.role).replace(/^\S+\s/,'')}</span>`:''} ${bn?`<span class="badge">${banTxt(x)}</span>`:''}<div class="mu">🪙 ${x.coins}</div></div>${x.role==='owner'?'':bn?`<button class="btn o s" data-ub="${k}">رفع الحظر</button>`:`<button class="btn o s" data-bn="${k}">${banFor===k?'إلغاء':'حظر'}</button>`}</div>${banFor===k&&!bn&&x.role!=='owner'?`<div class="sp"></div><div class="row"><input class="in grow" id="bd" type="number" min="1" inputmode="numeric" value="1" aria-label="المدة" style="margin:0"><select class="in" id="bu" aria-label="الوحدة" style="margin:0;width:auto"><option value="d">يوم</option><option value="m">شهر</option><option value="p">دائم</option></select></div><div class="err" id="be" role="alert"></div><button class="btn r s w" data-bc="${k}">تأكيد الحظر</button>`:''}</div>`}).join('');
+  if(ot==='users')body=ownerUsersHTML();
   if(ot==='hosts')body=DB.hosts.length?`<div class="tbw"><table><tr><th>المضيف</th><th>الغرفة</th><th>البدء</th><th>الانتهاء</th></tr>${DB.hosts.map(h=>`<tr><td>${esc(h.user)}</td><td>${esc(h.room)}</td><td>${h.t}</td><td>${h.end||'نشط'}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
   if(ot==='alog')body=logTable(DB.log.filter(l=>l.type!=='حساب'));
   if(ot==='ag')body=agencyOwnerHTML();
@@ -1618,6 +1643,7 @@ function rOwner(m){
   if(ot==='localsec')localSecurityBind(m);
   if(ot==='coins')packsOwnerBind(m);
   if(ot==='finance')ownerFinancialBind(m);
+  if(ot==='users')ownerUsersBind(m);
   m.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.lk];a.locked=!a.locked;logIt('مالك',`${a.locked?'قفل':'فتح'} الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.rm];a.role='user';a.locked=false;logIt('مالك',`إزالة الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{banFor=banFor===b.dataset.bn?null:b.dataset.bn;render()});

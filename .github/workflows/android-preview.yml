@@ -20,6 +20,7 @@ on:
       - feature/owner-control-unified-rooms-realtime
       - fix/global-owner-search-recharge-sync
       - fix/owner-dashboard-global-user-totals
+      - feature/owner-global-member-control
   pull_request:
     paths:
       - "android/**"
