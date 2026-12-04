@@ -27,7 +27,7 @@ function policyGames(policy) {
   const stored = policy && policy.games ? policy.games : {};
   return GAMES.map(game => {
     const value = stored instanceof Map ? stored.get(game.id) : stored[game.id];
-    return { ...game, enabled: !(value && value.enabled === false) };
+    return { ...game, enabled: !(value && value.enabled === false), targetPayoutRate: value && Number.isFinite(value.targetPayoutRate) ? value.targetPayoutRate : null };
   });
 }
 router.get("/status", async (_req, res, next) => {
