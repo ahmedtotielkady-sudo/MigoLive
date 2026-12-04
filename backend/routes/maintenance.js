@@ -4,6 +4,7 @@ const User = require("../models/User");
 const MaintenancePolicy = require("../models/MaintenancePolicy");
 const requireAuth = require("../middleware/requireAuth");
 const AdminAuditLog = require("../models/AdminAuditLog");
+const jwt = require("jsonwebtoken");
 
 const router = express.Router();
 const CAIRO_TZ = "Africa/Cairo";
@@ -37,11 +38,23 @@ async function ownerOnly(req, res, next) {
   } catch (error) { next(error); }
 }
 
-router.get("/status", async (_req, res, next) => {
+router.get("/status", async (req, res, next) => {
   try {
     res.set({ "Cache-Control": "no-store, no-cache, must-revalidate", Pragma: "no-cache", Expires: "0" });
     const policy = await MaintenancePolicy.findById("global").lean();
-    return res.json({ ok: true, maintenance: publicView(policy) });
+    let ownerBypass = false;
+    const header = String(req.headers.authorization || "");
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (token) {
+      try {
+        const claims = jwt.verify(token, process.env.JWT_SECRET, { issuer: "migolive-api", audience: "migolive-app" });
+        if (claims.sid) ownerBypass = !!(await User.findOne({
+          _id: claims.sub, role: "owner", status: "active",
+          activeSessionId: claims.sid, activeSessionExpiresAt: { $gt: new Date() }
+        }).select("_id").lean());
+      } catch (_) {}
+    }
+    return res.json({ ok: true, maintenance: publicView(policy), ownerBypass });
   } catch (error) { next(error); }
 });
 
