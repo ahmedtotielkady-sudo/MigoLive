@@ -1934,11 +1934,11 @@ async function maintenanceOwnerBind(m){
  if(!U()||U().role!=='owner')return;
  const $id=id=>m.querySelector('#'+id),state=$id('mt-state'),error=$id('mt-error'),save=$id('mt-save');
  const show=p=>{
-  $id('mt-enabled').checked=!!p.enabled;
+  $id('mt-enabled').checked=!!(p.configuredEnabled!==undefined?p.configuredEnabled:p.enabled);
   $id('mt-start').value=cairoISOToInput(p.startsAt);
   $id('mt-end').value=cairoISOToInput(p.endsAt);
   $id('mt-message').value=p.message||'التطبيق متوقف مؤقتًا للصيانة. سنعود للعمل قريبًا.';
-  state.textContent=p.enabled?'الصيانة مفعّلة الآن':p.scheduled?'الصيانة مجدولة وستبدأ في '+new Date(p.startsAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):'التطبيق يعمل بصورة طبيعية';
+  state.textContent=p.enabled?'الصيانة مفعّلة الآن':p.scheduled?'الصيانة مجدولة وستبدأ في '+new Date(p.startsAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):p.configuredEnabled?'موعد الصيانة انتهى؛ أوقف الجدولة أو اضبط موعدًا جديدًا':'التطبيق يعمل بصورة طبيعية';
  };
  const load=async()=>{const r=await window.migoApi('/maintenance/owner');show(r.maintenance||{});};
  try{await load()}catch(e){state.textContent=e.message||'تعذر تحميل حالة الصيانة';}
