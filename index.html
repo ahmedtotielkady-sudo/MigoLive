@@ -1898,7 +1898,7 @@ function rAgency(m){
               const uid=String(details.querySelector('#agency-charge-uid').value||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim(),packageId=details.querySelector('#agency-charge-package').value,button=details.querySelector('#agency-charge-submit'),result=details.querySelector('#agency-charge-result');
               if(!/^\d{1,10}$/.test(uid)||Number(uid)<1){result.textContent='اكتب ID صحيحًا';return}
               button.disabled=true;result.textContent='جارٍ تنفيذ الشحن…';
-              try{const key='agency_'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random().toString(36).slice(2));const data=await api('/agencies/'+encodeURIComponent(id)+'/charge',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({uid:Number(uid),packageId})});result.textContent='تم شحن '+fmt(data.coins)+' عملة بنجاح. رصيد المستخدم الآن '+fmt(data.coins)+' عملة.';toast('تم الشحن بنجاح')}
+              try{const key='agency_'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'_'+Math.random().toString(36).slice(2));const data=await api('/agencies/'+encodeURIComponent(id)+'/charge',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({uid:Number(uid),packageId})});result.textContent='تم شحن '+fmt(data.coins)+' عملة للمستخدم بنجاح. تم تسجيل العملية على الخادم.';toast('تم الشحن بنجاح')}
               catch(e){result.textContent=e.message||'تعذر تنفيذ الشحن';button.disabled=false}
             });
           });
