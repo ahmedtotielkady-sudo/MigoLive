@@ -25,10 +25,7 @@ router.use(async (req, res, next) => {
 });
 
 function escapeRegex(value) {
-  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\function escapeRegex(value) {
-  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-");
+  return String(value || "").replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
 }
 
 async function findManagedUserByUid(uid) {
