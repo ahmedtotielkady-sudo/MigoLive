@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - release/room-agency-live-2026-12-05
       - feature/global-phone-registration-2026-11-20
       - hotfix/game-control-api-production-2026-11-19
       - feature/owner-control-unified-rooms-realtime
