@@ -331,7 +331,7 @@ async function seatSnapshot(room) {
         /* Keep Socket.IO room membership for same-process signaling; MongoDB presence
            is the cross-replica source of truth for the visible online roster. */
         const chat = await RoomMessage.find({ roomCode }).sort({ createdAt: -1 }).limit(60).lean();
-        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, seats: await seatSnapshot(ctx.room), chat: chat.reverse().map(item => ({ id: String(item._id), uid: item.uid, userId: String(item.userId), name: item.displayName, text: item.text, createdAt: item.createdAt })) });
+        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, lockedSeats: Array.isArray(ctx.room.settings?.micLockedSeats) ? ctx.room.settings.micLockedSeats : [], mutedUids: Array.isArray(ctx.room.settings?.mutedUids) ? ctx.room.settings.mutedUids : [], seats: await seatSnapshot(ctx.room), chat: chat.reverse().map(item => ({ id: String(item._id), uid: item.uid, userId: String(item.userId), name: item.displayName, text: item.text, createdAt: item.createdAt })) });
         socket.to("room:" + key).emit("room:peer-joined", {
           socketId: socket.id, uid: ctx.user.uid, displayName: ctx.user.displayName, isOwner: ctx.isOwner
         });
@@ -359,8 +359,9 @@ async function seatSnapshot(room) {
         }
         if (action === "mute-all" || action === "unmute-all") {
           const members = await User.find({ _id: { $in: room.members } }).select("_id uid").lean();
+          const protectedUids = new Set([...(room.settings?.hostUids || []), ...(room.settings?.adminUids || [])].map(Number));
           const protectedIds = new Set([String(room.owner), String(room.hostUser || "")]);
-          const targets = members.filter(user => !protectedIds.has(String(user._id)));
+          const targets = members.filter(user => !protectedIds.has(String(user._id)) && !protectedUids.has(Number(user.uid)));
           const mutedUids = action === "mute-all" ? targets.map(user => Number(user.uid)) : [];
           await Room.updateOne({ _id: room._id }, { $set: { "settings.mutedUids": mutedUids } });
           for (const user of targets) {
@@ -585,7 +586,7 @@ async function seatSnapshot(room) {
           { new: true }
         );
         if (!room) {
-          const current = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("speakerSeats").lean();
+          const current = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("speakerSeats settings").lean();
           if (!current) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
           if ((current.settings?.micLockedSeats || []).map(Number).includes(seat)) return ack({ ok: false, error: "SEAT_LOCKED" });
           if ((current.speakerSeats || []).some(s => s.seat === seat && String(s.userId) !== String(userId))) {
