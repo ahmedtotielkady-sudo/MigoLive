@@ -742,6 +742,7 @@ router.post("/:agencyId/members", async (req, res) => {
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid role");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
+      targetUserId = String(target._id); agencySnapshot = { id: String(agency._id), name: agency.name, agencyCode: agency.agencyCode, type: agency.type };
       if (String(target._id) === String(agency.managerUserId)) throw httpError(409, "مدير الوكالة مسجل بالفعل");
       const memberType = agency.type === "host" ? "host" : "distributor";
       const rate = Number(req.body.commissionRateBps || 0);
