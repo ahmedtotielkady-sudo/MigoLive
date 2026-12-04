@@ -30,6 +30,7 @@ function escapeRegex(value) {
 
 function memberView(user) {
   return {
+    userId: String(user._id),
     uid: user.uid || Number(user.legacyUid) || undefined,
     username: user.username,
     displayName: user.displayName,

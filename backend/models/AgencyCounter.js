@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 
 const agencyCounterSchema = new mongoose.Schema({
   _id: { type: String, required: true },
-  seq: { type: Number, required: true, min: 999 }
+  seq: { type: Number, required: true, min: 99 }
 }, { versionKey: false, collection: "agencycounters" });
 
 module.exports = mongoose.models.AgencyCounter ||

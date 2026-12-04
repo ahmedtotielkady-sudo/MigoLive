@@ -9,6 +9,7 @@ const agencyMembershipSchema = new mongoose.Schema({
   permissions: { type: [String], default: [] },
   commissionRateBps: { type: Number, default: 0, min: 0, max: 10000 },
   invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  invitation: { type: Boolean, default: false, index: true },
   joinedAt: { type: Date, default: Date.now },
   removedAt: { type: Date, default: null },
   removalReason: { type: String, default: "", maxlength: 240 }
