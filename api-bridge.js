@@ -1434,11 +1434,6 @@
     window.addEventListener('migo:member-updated',refreshAgencyViews);
     window.addEventListener('migo:agency-membership-updated',refreshAgencyViews);
     window.addEventListener('migo:agencies-updated',refreshAgencyViews);
-    window.addEventListener('migo:agencies-updated',async()=>{
-      agencyCache=null;myAgencyCache=null;myCheckedAt=0;await bindEntry();
-      const root=document.getElementById('migo-agency-directory');
-      if(root){try{await showAgencyDirectory(await getAgencies(true))}catch(_){}}
-    });
     setInterval(async()=>{
       const root=document.getElementById('migo-agency-directory');
       if(!root||document.visibilityState==='hidden')return;
