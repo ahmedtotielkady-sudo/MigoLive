@@ -644,19 +644,28 @@
     };
   }
 
-  // Intercept opening a room: membership is confirmed by the API before local navigation.
-  document.addEventListener('click', async (event) => {
+  // Open server-backed rooms immediately; confirm membership in the background.
+  // Socket.IO room:join is also authoritative and safely handles the same idempotent join.
+  document.addEventListener('click', (event) => {
     const card = event.target && event.target.closest && event.target.closest('[data-r]');
-    if (!card || event.target.closest('[data-fav]')) return;
+    if (!card || (event.target.closest && event.target.closest('[data-fav]'))) return;
     const roomId = Number(card.getAttribute('data-r'));
     const localRoom = DB.rooms.find((r) => Number(r.id) === roomId);
     if (!localRoom || !localRoom.serverBacked) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    try {
-      await api('/rooms/' + encodeURIComponent(roomId) + '/join', { method: 'POST', body: JSON.stringify({}) });
-      nav('room-' + roomId);
-    } catch (e) { toast(e.message || 'تعذر دخول الغرفة'); }
+    nav('room-' + roomId);
+    api('/rooms/' + encodeURIComponent(roomId) + '/join', { method: 'POST', body: JSON.stringify({}) })
+      .then(() => { localRoom.serverMember = true; })
+      .catch((error) => {
+        toast(error.message || 'تعذر تأكيد دخول الغرفة');
+        if (room && Number(room.id) === roomId) {
+          leaveRoom(true);
+          tab = 'rooms';
+          try { history.replaceState(null, '', '#rooms'); } catch (_) {}
+          render();
+        }
+      });
   }, true);
 
   // Direct messages are persisted by the API rather than the browser's local cache.
