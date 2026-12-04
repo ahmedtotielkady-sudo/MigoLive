@@ -43,7 +43,8 @@
             SEAT_OCCUPIED: "المقعد مشغول بالفعل",
             SEATS_FULL: "لا توجد مقاعد متاحة",
             FORBIDDEN: "ليست لديك صلاحية تنفيذ هذا الإجراء",
-            LIVEKIT_NOT_CONNECTED: "تعذر تفعيل اتصال الصوت"
+            LIVEKIT_NOT_CONNECTED: "تعذر تفعيل اتصال الصوت",
+            LIVEKIT_NOT_CONFIGURED: "خدمة الصوت المباشر غير مهيأة على الخادم؛ يلزم ضبط LiveKit"
           };
           return reject(new Error(errors[response && response.error] || "تعذر تنفيذ العملية"));
         }
