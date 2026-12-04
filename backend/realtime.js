@@ -6,6 +6,7 @@ const MaintenancePolicy = require("./models/MaintenancePolicy");
 const User = require("./models/User");
 const MicLease = require("./models/MicLease");
 const RoomPresence = require("./models/RoomPresence");
+const RoomMessage = require("./models/RoomMessage");
 const { RoomServiceClient, TrackSource } = require("livekit-server-sdk");
 
 function attachRealtime(httpServer, allowedOrigins) {
@@ -320,11 +321,46 @@ async function seatSnapshot(room) {
         emitRoom(roomCode, "room:roster", { roomCode, online });
         /* Keep Socket.IO room membership for same-process signaling; MongoDB presence
            is the cross-replica source of truth for the visible online roster. */
-        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, seats: await seatSnapshot(ctx.room) });
+        const chat = await RoomMessage.find({ roomCode }).sort({ createdAt: -1 }).limit(60).lean();
+        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, seats: await seatSnapshot(ctx.room), chat: chat.reverse().map(item => ({ id: String(item._id), uid: item.uid, userId: String(item.userId), name: item.displayName, text: item.text, createdAt: item.createdAt })) });
         socket.to("room:" + key).emit("room:peer-joined", {
           socketId: socket.id, uid: ctx.user.uid, displayName: ctx.user.displayName, isOwner: ctx.isOwner
         });
       } catch (_error) { ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
+    socket.on("room:chat:send", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = Number(socket.data.roomCode);
+        const text = String(payload.text || "").trim();
+        if (!Number.isSafeInteger(roomCode) || !socketRooms.has(socket.id)) return ack({ ok: false, error: "NOT_IN_ROOM" });
+        if (!text || text.length > 200) return ack({ ok: false, error: "INVALID_MESSAGE" });
+        const now = Date.now();
+        if (now - Number(socket.data.lastChatAt || 0) < 500) return ack({ ok: false, error: "RATE_LIMIT" });
+        const ctx = await memberContext(socket, roomCode);
+        if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
+        socket.data.lastChatAt = now;
+        const saved = await RoomMessage.create({
+          roomCode,
+          userId: ctx.user._id,
+          uid: ctx.user.uid,
+          displayName: String(ctx.user.displayName || "").slice(0, 60),
+          text
+        });
+        const message = {
+          id: String(saved._id),
+          uid: ctx.user.uid,
+          userId: String(ctx.user._id),
+          name: String(ctx.user.displayName || ""),
+          text: saved.text,
+          createdAt: saved.createdAt
+        };
+        emitRoom(roomCode, "room:chat:message", message);
+        // Keep only the most recent 100 messages per room.
+        const stale = await RoomMessage.find({ roomCode }).sort({ createdAt: -1 }).skip(100).select("_id").lean();
+        if (stale.length) await RoomMessage.deleteMany({ _id: { $in: stale.map(item => item._id) } });
+        return ack({ ok: true, message });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
     });
 
     for (const event of ["rtc:offer", "rtc:answer", "rtc:ice"]) {
