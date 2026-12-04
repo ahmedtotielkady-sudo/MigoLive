@@ -106,3 +106,36 @@ test("concert room keeps the 24 speaker seats in a consistent six-column grid at
   assert.ok(!bridge.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
   assert.ok(bridge.includes("for(let n=1;n<=24;n++)"));
 });
+
+
+test("collective room mic controls are permission-checked, persisted, and broadcast", () => {
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  const client = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  assert.match(realtime, /socket\.on\("room:mic:bulk"/);
+  assert.match(realtime, /if \(!ctx \|\| !ctx\.isController\)/);
+  assert.match(realtime, /"settings\.micLockedSeats": \{ \$ne: seat \}/);
+  assert.match(realtime, /\$set: \{ "settings\.micLockedSeats": lockedSeats \}/);
+  assert.match(realtime, /\$set: \{ "settings\.mutedUids": mutedUids \}/);
+  assert.match(realtime, /emitRoom\(roomCode, "room:mic-lock-state"/);
+  assert.match(realtime, /emitRoom\(roomCode, "host:mute-state"/);
+  assert.match(realtime, /action === "clear-seats"/);
+  assert.match(realtime, /emitRoom\(roomCode, "seats:state", \{ seats: \[\] \}\)/);
+  assert.match(realtime, /action === "clear-chat"/);
+  assert.match(realtime, /RoomMessage\.deleteMany\(\{ roomCode \}\)/);
+  assert.match(realtime, /emitRoom\(roomCode, "room:chat:cleared"/);
+  assert.match(realtime, /"settings\.micLockedSeats": \{ \$ne: seat \}/);
+  assert.match(bridge, /bulkAction: async action/);
+  assert.match(bridge, /SEAT_LOCKED:/);
+  assert.match(client, /api\.bulkAction\(actions\[a\]\)/);
+  assert.match(client, /api\.bulkAction\('clear-chat'\)/);
+  assert.match(client, /socket\.on\('room:mic-lock-state'/);
+  assert.match(client, /socket\.on\('room:chat:cleared'/);
+});
+
+test("individual host mute state is persisted so all backend instances enforce it", () => {
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  assert.match(realtime, /persistedMuted = Array\.isArray\(room\.settings\?\.mutedUids\)/);
+  assert.match(realtime, /\$addToSet: \{ "settings\.mutedUids": targetUid \}/);
+  assert.match(realtime, /\$pull: \{ "settings\.mutedUids": targetUid \}/);
+});
