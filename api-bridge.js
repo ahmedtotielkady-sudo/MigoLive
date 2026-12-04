@@ -874,6 +874,10 @@
         });
         window.MigoRealtime=Object.freeze({
           join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok)activeRoomCode=code;return result;},
+          leaveRoom:async()=>{if(activeRoomCode===null)return {ok:true};if(!socket||!socket.connected){activeRoomCode=null;return {ok:true,deferred:true};}const result=await roomRequest('room:leave');if(result.ok)activeRoomCode=null;return result;},
+          setHostAccount:uid=>roomRequest('host:set-account',{uid:Number(uid)}),
+          muteMember:(uid,muted)=>roomRequest('host:mute',{uid:Number(uid),muted:muted===true}),
+          kickMember:uid=>roomRequest('host:kick',{uid:Number(uid)}),
           sendChat:text=>roomRequest('room:chat:send',{text:String(text||'')}),
           takeSeat:seat=>roomRequest('seat:take',{seat:Number(seat)}),
           leaveSeat:()=>roomRequest('seat:leave'),
@@ -884,6 +888,19 @@
           get connected(){return !!(socket&&socket.connected);},
           get roomCode(){return activeRoomCode;}
         });
+        // Keep the existing local room-exit flow, but make it release the
+        // authenticated server presence/seat/mic after local UI cleanup.
+        if(typeof window.leaveRoom==='function'&&!window.__migoLeaveRoomServerWrapped){
+          window.__migoLeaveRoomServerWrapped=true;
+          const localLeaveRoom=window.leaveRoom;
+          window.leaveRoom=function(){
+            const result=localLeaveRoom.apply(this,arguments);
+            if(window.MigoRealtime&&window.MigoRealtime.roomCode!==null){
+              window.MigoRealtime.leaveRoom().catch(()=>{});
+            }
+            return result;
+          };
+        }
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
         socket.on('owner:announcement',payload=>{const msg=String(payload&&payload.message||'').trim();if(msg&&typeof toast==='function')toast(msg);window.dispatchEvent(new CustomEvent('migo:announcement',{detail:payload||{}}));});
         socket.on('owner:policy-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:policy-updated',{detail:payload||{}}));if(payload&&payload.kind==='app-update'&&typeof checkMandatoryUpdate==='function')checkMandatoryUpdate();if(payload&&payload.kind==='game-control')window.dispatchEvent(new Event('migo:games-updated'));});
