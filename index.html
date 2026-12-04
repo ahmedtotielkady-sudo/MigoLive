@@ -1008,7 +1008,7 @@ $('#bin').onclick=async()=>{
     if(loginMode==='id'&&!/^\d{5,10}$/.test(raw))return e.textContent='أدخل رقم ID الصحيح فقط';
   }
   $('#bin').disabled=true;
-  const oldLabel=$('#bin').textContent; $('#bin').textContent='جارٍ الاتصال بالخادم...';
+  const oldLabel=$('#bin').textContent; $('#bin').textContent='جارٍ الاتصال...';
   try {
     const result=reg
       ? await apiRequest('/auth/register',{method:'POST',body:JSON.stringify({username:raw,displayName:raw,phone,password})})
@@ -1266,7 +1266,7 @@ function rSecurity(m){const u=U(),acts=(u.act||[]).slice(0,30),mt=DB.tickets.fil
     u.pass=await hash(n);act('تغيير كلمة المرور');save();toast('تم تغيير كلمة المرور');render()};
   $('#tks').onclick=()=>{const v=$('#tkt').value.trim(),e=$('#tke');if(v.length<5)return e.textContent='اكتب تفاصيل أكثر';DB.tickets.unshift({id:Date.now(),user:me,txt:v,status:'open',reply:'',t:now()});notifyOwner(`شكوى دعم جديدة من ${U().name} (ID ${U().uid})`,'request');notifyUserResult(me,'تم استلام شكواك وإرسالها إلى الدعم');act('إرسال شكوى للدعم');save();toast('تم إرسال الشكوى');render()}}
 function staffOwnerHTML(){
-  return `<div class="card"><b>تعيين طاقم الإدارة</b><div class="mu">البحث يتم مباشرة في قاعدة بيانات الخادم ويشمل الحسابات القديمة والجديدة، حتى لو لم تكن محفوظة على هذا الهاتف.</div><div class="sp"></div><input class="in" id="sf-u" placeholder="اسم المستخدم أو ID" autocomplete="off"><select class="in" id="sf-r"><option value="gm">المدير العام</option><option value="mod">المشرف</option><option value="agm">مسؤول الوكالات</option><option value="sup">مسؤول الدعم</option><option value="user">إرجاع عضو عادي</option></select><div class="err" id="sf-e" role="alert"></div><button class="btn g w" id="sf-go">تعيين</button></div><div id="sf-list"><p class="mu">جارٍ تحميل طاقم الإدارة من الخادم…</p></div>`;
+  return `<div class="card"><b>تعيين طاقم الإدارة</b><div class="mu">البحث يشمل الحسابات القديمة والجديدة، حتى لو لم تكن محفوظة على هذا الهاتف.</div><div class="sp"></div><input class="in" id="sf-u" placeholder="اسم المستخدم أو ID" autocomplete="off"><select class="in" id="sf-r"><option value="gm">المدير العام</option><option value="mod">المشرف</option><option value="agm">مسؤول الوكالات</option><option value="sup">مسؤول الدعم</option><option value="user">إرجاع عضو عادي</option></select><div class="err" id="sf-e" role="alert"></div><button class="btn g w" id="sf-go">تعيين</button></div><div id="sf-list"><p class="mu">جارٍ تحميل طاقم الإدارة…</p></div>`;
 }
 function staffOwnerBind(m){
   const roleSelect=$('#sf-r'),submit=$('#sf-go'),input=$('#sf-u'),error=$('#sf-e'),list=$('#sf-list');
@@ -1274,12 +1274,12 @@ function staffOwnerBind(m){
   const updateActionLabel=()=>{submit.textContent=roleSelect.value==='user'?'إرجاع عضو عادي':'تعيين';};
   roleSelect.onchange=updateActionLabel;updateActionLabel();
   const loadStaff=async()=>{
-    if(!window.migoApi){list.textContent='اتصال الخادم غير متاح';return;}
+    if(!window.migoApi){list.textContent='الاتصال غير متاح';return;}
     try{
       const roles=await Promise.all(['gm','mod','agm','sup'].map(role=>window.migoApi('/admin/users?role='+role+'&status=all&limit=100')));
       const staff=roles.flatMap((result,i)=>(result.users||[]).map(user=>({...user,staffRole:['gm','mod','agm','sup'][i]})));
       const unique=[...new Map(staff.map(user=>[String(user.uid),user])).values()];
-      list.innerHTML=unique.length?unique.map(user=>`<div class="card row"><div class="grow"><b>${esc(user.displayName||user.username||'مستخدم')}</b><div class="mu">ID: ${esc(user.uid)} · ${esc(labels[user.role]||user.role)}</div></div><button class="btn r s" data-sfr="${esc(user.uid)}" data-role="${esc(user.role)}" data-name="${esc(user.displayName||user.username||user.uid)}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد طاقم إدارة معيّن على الخادم بعد</p>';
+      list.innerHTML=unique.length?unique.map(user=>`<div class="card row"><div class="grow"><b>${esc(user.displayName||user.username||'مستخدم')}</b><div class="mu">ID: ${esc(user.uid)} · ${esc(labels[user.role]||user.role)}</div></div><button class="btn r s" data-sfr="${esc(user.uid)}" data-role="${esc(user.role)}" data-name="${esc(user.displayName||user.username||user.uid)}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد طاقم إدارة معيّن بعد</p>';
       list.querySelectorAll('[data-sfr]').forEach(button=>button.onclick=()=>changeRole({uid:Number(button.dataset.sfr),displayName:button.dataset.name,role:button.dataset.role},'user'));
     }catch(e){list.textContent=e&&e.message?e.message:'تعذر تحميل طاقم الإدارة من الخادم';}
   };
@@ -1289,29 +1289,29 @@ function staffOwnerBind(m){
     if(user.role==='owner')return error.textContent='لا يمكن تغيير صلاحية مالك التطبيق';
     if(user.role===role)return error.textContent=role==='user'?'هذا الحساب عضو عادي بالفعل':'هذا المستخدم يحمل الصلاحية نفسها بالفعل';
     if(role==='user'&&!confirm('تأكيد إرجاع '+(user.displayName||user.username||uid)+' إلى عضو عادي؟'))return;
-    submit.disabled=true;error.textContent='جارٍ حفظ الصلاحية على الخادم…';
+    submit.disabled=true;error.textContent='جارٍ حفظ الصلاحية…';
     try{
       await window.migoApi('/admin/users/'+encodeURIComponent(uid),{method:'PATCH',body:JSON.stringify({role})});
       const localKey=Object.keys(DB.users||{}).find(key=>Number(DB.users[key]&&DB.users[key].uid)===uid);
       if(localKey){const local=DB.users[localKey];local.role=role;save();}
-      toast(role==='user'?'تم إرجاع العضو إلى عضو عادي':'تم تعيين الصلاحية وحفظها على الخادم');
+      toast(role==='user'?'تم إرجاع العضو إلى عضو عادي':'تم تعيين الصلاحية وحفظها');
       error.textContent='';await loadStaff();
-    }catch(e){error.textContent=e&&e.message?e.message:'تعذر حفظ الصلاحية على الخادم';}
+    }catch(e){error.textContent=e&&e.message?e.message:'تعذر حفظ الصلاحية';}
     finally{submit.disabled=false;}
   };
   submit.onclick=async()=>{
     const query=String(input.value||'').normalize('NFKC').trim();
     if(!query)return error.textContent='اكتب اسم المستخدم أو رقم ID أولاً';
-    submit.disabled=true;error.textContent='جارٍ البحث في جميع حسابات الخادم…';
+    submit.disabled=true;error.textContent='جارٍ البحث في جميع الحسابات…';
     try{
       const result=await window.migoApi('/admin/users?q='+encodeURIComponent(query)+'&status=all&limit=20');
       const users=result.users||[];
       const normalized=query.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i,'').trim();
       const exact=users.find(user=>String(user.uid)===normalized)||users.find(user=>String(user.username||'').toLowerCase()===normalized.toLowerCase());
       const user=exact|| (users.length===1?users[0]:null);
-      if(!user){error.textContent=users.length?'تم العثور على أكثر من حساب؛ اكتب ID المستخدم بدقة':'لم يتم العثور على المستخدم في قاعدة بيانات الخادم';return;}
+      if(!user){error.textContent=users.length?'تم العثور على أكثر من حساب؛ اكتب ID المستخدم بدقة':'لم يتم العثور على المستخدم';return;}
       await changeRole(user,roleSelect.value);
-    }catch(e){error.textContent=e&&e.message?e.message:'تعذر البحث في قاعدة بيانات الخادم';}
+    }catch(e){error.textContent=e&&e.message?e.message:'تعذر البحث عن المستخدم';}
     finally{submit.disabled=false;}
   };
   loadStaff();
@@ -1400,14 +1400,14 @@ function rsMics(el,r){const n=r.seats.length;
   <div class="card"><b>تخصيص المايك لمستخدم متصل</b><div class="mu" style="margin-top:5px">اختر المستخدم ورقم المايك لإسناد المقعد من إعدادات الغرفة</div><div class="sec" style="margin-top:10px"><select class="in grow" id="mic-user"><option value="">اختر المستخدم</option>${(r.online||[]).map(k=>{const u=DB.users[k];return u&&u.uid?`<option value="${Number(u.uid)}">${esc(u.name||'مستخدم')} — ${Number(u.uid)}</option>`:''}).join('')}</select><select class="in" id="mic-seat" style="max-width:100px">${r.seats.map((_,i)=>`<option value="${i+1}">مايك ${i+1}</option>`).join('')}</select></div><div class="sec"><button class="btn s grow" id="mic-assign">تخصيص المايك</button><button class="btn o s grow" id="mic-remove">سحب المايك</button></div>${r.owner===me?'<div class="mu" style="margin-top:8px">تغيير حساب المضيف</div><div class="sec"><input class="in grow" id="mic-host-uid" inputmode="numeric" placeholder="UID المضيف الجديد" style="margin:0"><button class="btn o s" id="mic-host-save">تعيين</button></div>':''}</div>
   ${r.seats.map((s,i)=>`<div class="card mrow"><b>No.${i+1}</b><div class="grow mu">${s&&DB.users[s]?esc(DB.users[s].name):(r.lock.includes(i)?'🔒 مقفل':'فارغ')}${i===0&&r.mgr?' · مدير':''}</div><button class="btn o s" data-l="${i}" aria-label="قفل">${r.lock.includes(i)?'🔓':'🔒'}</button><button class="btn o s" data-m="${i}" aria-label="كتم">${r.smute.includes(i)?'🎙️':'🔇'}</button>${s?`<button class="btn r s" data-k="${i}" aria-label="إخراج">⛔</button>`:''}</div>`).join('')}`;
   const done=()=>{save();rsRender(true)};
-  const resize=async c=>{c=Math.max(1,Math.min(24,Number(c)||n));if(c===r.seats.length)return;if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;if(gone&&!confirm(`تقليل العدد إلى ${c} سيؤدي إلى إنزال ${gone} مستخدم من المايكات الأخيرة. هل تريد المتابعة؟`))return}const oldSeats=r.seats.slice(),oldLock=r.lock.slice(),oldMute=r.smute.slice();if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;r.seats=r.seats.slice(0,c);if(!r.seats.includes(me)){talk=false;closeHost()}if(gone)toast(`تم إنزال ${gone} مستخدم من المايكات المحذوفة`)}else{while(r.seats.length<c)r.seats.push(null)}r.lock=r.lock.filter(i=>i<c);r.smute=r.smute.filter(i=>i<c);sel=null;if(r.serverBacked&&window.migoApi){try{await window.migoApi('/rooms/'+encodeURIComponent(r.serverId||r.id)+'/mic-capacity',{method:'PATCH',body:JSON.stringify({micCapacity:c})})}catch(e){r.seats=oldSeats;r.lock=oldLock;r.smute=oldMute;toast(e.message||'تعذر حفظ عدد المايكات على الخادم');rsRender(true);return}}done();if(r.serverBacked)toast('تم تحديث عدد المايكات على الخادم')};
+  const resize=async c=>{c=Math.max(1,Math.min(24,Number(c)||n));if(c===r.seats.length)return;if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;if(gone&&!confirm(`تقليل العدد إلى ${c} سيؤدي إلى إنزال ${gone} مستخدم من المايكات الأخيرة. هل تريد المتابعة؟`))return}const oldSeats=r.seats.slice(),oldLock=r.lock.slice(),oldMute=r.smute.slice();if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;r.seats=r.seats.slice(0,c);if(!r.seats.includes(me)){talk=false;closeHost()}if(gone)toast(`تم إنزال ${gone} مستخدم من المايكات المحذوفة`)}else{while(r.seats.length<c)r.seats.push(null)}r.lock=r.lock.filter(i=>i<c);r.smute=r.smute.filter(i=>i<c);sel=null;if(r.serverBacked&&window.migoApi){try{await window.migoApi('/rooms/'+encodeURIComponent(r.serverId||r.id)+'/mic-capacity',{method:'PATCH',body:JSON.stringify({micCapacity:c})})}catch(e){r.seats=oldSeats;r.lock=oldLock;r.smute=oldMute;toast(e.message||'تعذر حفظ عدد المايكات على الخادم');rsRender(true);return}}done();if(r.serverBacked)toast('تم تحديث عدد المايكات')};
   el.querySelector('#seat-minus').onclick=()=>resize(r.seats.length-1);el.querySelector('#seat-plus').onclick=()=>resize(r.seats.length+1);
   el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>resize(+b.dataset.n));
   const micUser=el.querySelector('#mic-user'),micSeat=el.querySelector('#mic-seat');
   const micAction=async(action,payload)=>{
     const api=window.migoVoiceRoom;
-    if(!api||typeof api[action]!=='function')return toast('اتصال إدارة المايكات بالخادم غير جاهز');
-    try{await api[action](...payload);toast('تم تنفيذ أمر المايك على الخادم');}
+    if(!api||typeof api[action]!=='function')return toast('إدارة المايكات غير جاهزة');
+    try{await api[action](...payload);toast('تم تنفيذ أمر المايك');}
     catch(error){toast(error&&error.message?error.message:'تعذر تنفيذ أمر المايك');}
   };
   el.querySelector('#mic-assign').onclick=()=>{if(!micUser.value)return toast('اختر مستخدمًا متصلًا أولاً');micAction('assignSeat',[Number(micUser.value),Number(micSeat.value)])};
@@ -1465,7 +1465,7 @@ function sendRoomChat(r,text){
     socket.emit('room:chat:send',{text:message},ack=>{
       if(!ack||!ack.ok){
         const errors={NOT_IN_ROOM:'أعد دخول الغرفة لإرسال الرسائل',NOT_ROOM_MEMBER:'أنت لست عضوًا في هذه الغرفة',INVALID_MESSAGE:'الرسالة فارغة أو أطول من 200 حرف',RATE_LIMIT:'انتظر لحظة قبل إرسال رسالة أخرى'};
-        toast(errors[ack&&ack.error]||'تعذر إرسال الرسالة إلى الخادم');
+        toast(errors[ack&&ack.error]||'تعذر إرسال الرسالة');
       }else{sfx('msg')}
     });
     return true;
@@ -1564,7 +1564,7 @@ function renderRoom(m){
     if(micButton.disabled)return;
     const enabled=!(talk||(r.talkingUsers||[]).includes(me));
     if(!window.migoVoiceRoom||typeof window.migoVoiceRoom.setMicrophoneEnabled!=='function'){
-      toast('اتصال الصوت بالخادم غير جاهز، انتظر لحظة ثم حاول مرة أخرى');return;
+      toast('الصوت غير جاهز، انتظر لحظة ثم حاول مرة أخرى');return;
     }
     micButton.disabled=true;
     try{await window.migoVoiceRoom.setMicrophoneEnabled(enabled);}
@@ -1690,7 +1690,7 @@ function rMe(m){
   <div class="card" style="padding:14px">
     <div class="row"><b class="grow">حسابك وخدماتك</b><span class="mu">⚙️</span></div>
     ${isStaff(u)?`<button class="btn o w" id="go" style="margin-top:10px">${u.role==='owner'?'👑 لوحة المالك':'🛠️ لوحة الإدارة'}${u.role==='owner'?ownerTotalBadge():''}</button>`:''}
-    <div id="server-agency-shortcuts"><div class="mu" style="margin-top:10px">جارٍ التحقق من عضوية الوكالة على الخادم…</div></div>
+    <div id="server-agency-shortcuts"><div class="mu" style="margin-top:10px"></div></div>
     <button class="btn o w" id="lo" style="margin-top:10px">🚪 تسجيل الخروج</button>
   </div>`;
   $('#profile-edit-open').onclick=()=>$('#profile-edit-panel').classList.remove('hide');$('#profile-edit-close').onclick=()=>$('#profile-edit-panel').classList.add('hide');
@@ -1736,7 +1736,7 @@ function rMe(m){
           $('#ag').onclick=()=>{tab='agency';render()};
         }
       }catch(error){
-        if(agencyShortcuts.isConnected)agencyShortcuts.innerHTML='<div class="mu" style="margin-top:10px">تعذر تحميل عضوية الوكالة من الخادم. حاول تحديث الصفحة.</div>';
+        if(agencyShortcuts.isConnected)agencyShortcuts.innerHTML='<div class="mu" style="margin-top:10px">تعذر تحميل بيانات العضوية. حاول تحديث الصفحة.</div>';
       }
     };
     loadAgencyShortcuts();
@@ -1767,7 +1767,7 @@ function agStats(a){const d=new Date(),inM=ts=>{const t=new Date(ts);return t.ge
   rows.sort((p,q)=>q.g-p.g||q.h-p.h);
   return{rows,hours:rows.reduce((p,r)=>p+r.h,0),gifts:rows.reduce((p,r)=>p+r.g,0),fee:DB.gifts.filter(g=>g.ag===a.id&&inM(g.t)).reduce((p,g)=>p+g.fee,0)}}
 function rAgency(m){
-  m.innerHTML='<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3><section id="server-my-agencies"><p class="mu">جارٍ تحميل بيانات الوكالات من الخادم…</p></section>';
+  m.innerHTML='<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3><section id="server-my-agencies"><p class="mu">جارٍ تحميل بيانات الوكالات…</p></section>';
   m.querySelector('#bk').onclick=()=>goBack('me');
   const box=m.querySelector('#server-my-agencies');
   const api=window.migoApi;
@@ -1809,7 +1809,7 @@ function rAgency(m){
         card.querySelector('[data-load-ledger]')?.addEventListener('click',()=>show('/ledger?limit=50',data=>(data.entries||[]).map(x=>'<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">'+safe(x.description||x.type)+'</span><b>'+safe(x.amountCoins)+' 🪙</b></div>').join('')||'لا توجد حركات مسجلة'));
         card.querySelector('[data-load-report]')?.addEventListener('click',()=>show('/reports?period=monthly',data=>(data.reports||[]).map(x=>'<div class="mu">الفترة: '+safe(x.period)+' · عمليات الشحن: '+safe(x.chargeCount)+' · العملات: '+safe(x.chargedCoins)+' · العمولة: '+safe(x.commissionMinor)+' '+safe(x.currency)+'</div>').join('')||'لا توجد بيانات تقرير لهذه الفترة'));
       });
-    }catch(error){box.innerHTML='<p class="err">'+escText(error.message||'تعذر تحميل بيانات الوكالات من الخادم')+'</p><button class="btn o s" id="agency-retry">إعادة المحاولة</button>';box.querySelector('#agency-retry').onclick=load;}
+    }catch(error){box.innerHTML='<p class="err">'+escText(error.message||'تعذر تحميل بيانات الوكالات')+'</p><button class="btn o s" id="agency-retry">إعادة المحاولة</button>';box.querySelector('#agency-retry').onclick=load;}
     finally{busy=false;}
   }
   load();
@@ -1847,9 +1847,9 @@ function agentsOwnerBind(m){
 }
 function agencyOwnerHTML(){
   const owner=U()&&U().role==='owner';
-  const apps=(DB.agencyApplications||[]).filter(x=>x.status==='pending').map(a=>{const x=DB.users[a.user];return `<div class="card"><div class="row"><img src="${a.logo||''}" style="width:54px;height:54px;object-fit:cover;border-radius:12px"><div class="grow"><b>${esc(a.name)}</b><div class="mu">مقدم الطلب: ${esc(x?x.name:'حساب قديم · تحقق بالـ ID من الخادم')} · ID ${x?x.uid:a.uid}</div><div class="mu">${new Date(a.created).toLocaleString('ar-EG')} · قيد المراجعة</div></div></div><div class="mu">هذا طلب قديم محفوظ على الجهاز؛ لا تتم الموافقة عليه محليًا. أنشئ الوكالة من قاعدة بيانات الخادم باستخدام ID الحساب.</div></div>`}).join('')||'<p class="mu">لا توجد طلبات قديمة معلقة.</p>';
-  return `${owner?`<div class="card"><b>طلبات الوكالات القديمة</b><div class="mu">هذه الطلبات محفوظة محليًا وتحتاج مطابقة الحساب من الخادم قبل إنشاء وكالة.</div>${apps}</div>`:''}
-  ${owner?`<div class="card"><b>إنشاء وكالة وربطها بحساب موجود على الخادم</b><div class="mu">ابحث برقم ID من قاعدة بيانات ميجو لايف مباشرة؛ لا يشترط أن يكون الحساب محفوظًا على هذا الهاتف.</div><div class="sp"></div><select class="in" id="agency-type"><option value="host">وكالة مضيفين</option><option value="recharge">وكالة شحن</option></select><input class="in" id="an" placeholder="اسم الوكالة" maxlength="80"><input class="in" id="tu" placeholder="ID المستخدم المسجل بالخادم" inputmode="numeric"><button class="btn o w" id="agency-lookup" type="button">التحقق من الحساب على الخادم</button><div id="agency-user-preview" class="mu"></div><div class="err" id="er" role="alert"></div><button class="btn g w" id="go">إنشاء وربط الحساب</button></div><div class="card"><b>الوكالات المسجلة على الخادم</b><div class="mu" id="server-agency-status">جارٍ تحميل الوكالات…</div><div id="server-agency-list"></div></div>`:''}`;
+  const apps=(DB.agencyApplications||[]).filter(x=>x.status==='pending').map(a=>{const x=DB.users[a.user];return `<div class="card"><div class="row"><img src="${a.logo||''}" style="width:54px;height:54px;object-fit:cover;border-radius:12px"><div class="grow"><b>${esc(a.name)}</b><div class="mu">مقدم الطلب: ${esc(x?x.name:'حساب قديم · تحقق بالـ ID')} · ID ${x?x.uid:a.uid}</div><div class="mu">${new Date(a.created).toLocaleString('ar-EG')} · قيد المراجعة</div></div></div><div class="mu">هذا طلب قديم محفوظ على الجهاز؛ لا تتم الموافقة عليه محليًا. أنشئ الوكالة من قاعدة بيانات الخادم باستخدام ID الحساب.</div></div>`}).join('')||'<p class="mu">لا توجد طلبات قديمة معلقة.</p>';
+  return `${owner?`<div class="card"><b>طلبات الوكالات القديمة</b><div class="mu">هذه الطلبات محفوظة محليًا وتحتاج مطابقة الحساب قبل إنشاء وكالة.</div>${apps}</div>`:''}
+  ${owner?`<div class="card"><b>إنشاء وكالة وربطها بحساب موجود</b><div class="mu">ابحث برقم ID للحساب؛ لا يشترط أن يكون الحساب محفوظًا على هذا الهاتف.</div><div class="sp"></div><select class="in" id="agency-type"><option value="host">وكالة مضيفين</option><option value="recharge">وكالة شحن</option></select><input class="in" id="an" placeholder="اسم الوكالة" maxlength="80"><input class="in" id="tu" placeholder="ID المستخدم المسجل" inputmode="numeric"><button class="btn o w" id="agency-lookup" type="button">التحقق من الحساب</button><div id="agency-user-preview" class="mu"></div><div class="err" id="er" role="alert"></div><button class="btn g w" id="go">إنشاء وربط الحساب</button></div><div class="card"><b>الوكالات المسجلة</b><div class="mu" id="server-agency-status">جارٍ تحميل الوكالات…</div><div id="server-agency-list"></div></div>`:''}`;
 }
 function agencyOwnerBind(m){
   const owner=U()&&U().role==='owner';
@@ -1863,7 +1863,7 @@ function agencyOwnerBind(m){
     const preview=$id('agency-user-preview'),error=$id('er');
     verifiedManager=null;if(preview)preview.textContent='';
     if(!/^\d{1,10}$/.test(uid)||Number(uid)<1){if(error)error.textContent='اكتب ID صحيحًا';return null;}
-    if(!api){if(error)error.textContent='اتصال الخادم غير متاح';return null;}
+    if(!api){if(error)error.textContent='الاتصال غير متاح';return null;}
     try{
       const data=await api('/admin/users?q='+encodeURIComponent(uid)+'&limit=5');
       const user=(data.users||[]).find(item=>Number(item.uid)===Number(uid));
@@ -1872,7 +1872,7 @@ function agencyOwnerBind(m){
       verifiedManager={userId:String(user.userId||''),uid:Number(user.uid),name:user.displayName||user.username||String(user.uid),username:user.username};
       if(preview)preview.textContent='✓ الحساب موجود على الخادم: '+verifiedManager.name+' · ID '+verifiedManager.uid;
       if(error)error.textContent='';return verifiedManager;
-    }catch(error){if($id('er'))$id('er').textContent=error.message||'تعذر التحقق من الحساب على الخادم';return null;}
+    }catch(error){if($id('er'))$id('er').textContent=error.message||'تعذر التحقق من الحساب';return null;}
   };
   if($id('agency-lookup'))$id('agency-lookup').onclick=lookupManager;
   if($id('tu'))$id('tu').addEventListener('input',()=>{verifiedManager=null;if($id('agency-user-preview'))$id('agency-user-preview').textContent=''});
@@ -2491,7 +2491,7 @@ function shippingOwnerHTML(){return `
  <div class="sp"></div>
  <input class="in" id="shname" placeholder="اسم الوكالة" maxlength="80">
  <input class="in" id="shuser" placeholder="ID المستخدم القديم أو الجديد أو اسم الحساب" autocomplete="off">
- <button class="btn o w" id="shlookup" type="button">التحقق من الحساب على الخادم</button>
+ <button class="btn o w" id="shlookup" type="button">التحقق من الحساب</button>
  <div class="mu" id="shpreview"></div>
  <input class="in" id="shstock" type="number" min="0" step="1" placeholder="رصيد افتتاحي للوكالة (اختياري)">
  <button class="btn g w" id="shcreate">إنشاء وربط الوكالة</button>
@@ -2511,7 +2511,7 @@ function shippingOwnerBind(m){
   const q=digits($('shuser')&&$('shuser').value);verified=null;
   if($('shpreview'))$('shpreview').textContent='';
   if(!q){err('اكتب ID المستخدم أو اسم الحساب');return null}
-  if(!api){err('اتصال الخادم غير متاح');return null}
+  if(!api){err('الاتصال غير متاح');return null}
   try{
    const data=await api('/admin/users?q='+encodeURIComponent(q)+'&status=all&limit=30');
    const users=Array.isArray(data.users)?data.users:[];
@@ -2522,7 +2522,7 @@ function shippingOwnerBind(m){
    verified={uid:Number(user.uid),name:user.displayName||user.username||String(user.uid),username:user.username,role:user.role};
    if($('shpreview'))$('shpreview').textContent='✓ تم العثور على الحساب: '+verified.name+' · ID '+verified.uid+' · '+(verified.role||'user');
    err('');return verified;
-  }catch(e){err(e.message||'تعذر البحث في قاعدة بيانات الخادم');return null}
+  }catch(e){err(e.message||'تعذر البحث عن المستخدم');return null}
  };
  if($('shlookup'))$('shlookup').onclick=lookup;
  if($('shuser'))$('shuser').addEventListener('input',()=>{verified=null;if($('shpreview'))$('shpreview').textContent='';err('')});
