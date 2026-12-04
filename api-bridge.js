@@ -129,6 +129,45 @@
   checkMandatoryUpdate();
   setInterval(checkMandatoryUpdate,60000);
 
+  // Server-backed maintenance gate. It checks on launch, reconnect, and periodically.
+  let maintenanceOverlay=null;
+  function removeMaintenanceGate(){
+    if(maintenanceOverlay){maintenanceOverlay.remove();maintenanceOverlay=null;document.body.style.overflow='';}
+  }
+  function showMaintenanceGate(policy){
+    if(maintenanceOverlay)return;
+    const overlay=document.createElement('div');
+    overlay.id='migo-maintenance-gate';
+    overlay.setAttribute('role','alert');
+    overlay.style.cssText='position:fixed;inset:0;z-index:2147483646;background:#090516;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;text-align:center';
+    const card=document.createElement('div');
+    card.style.cssText='width:100%;max-width:420px;background:#1a1035;border:1px solid #7542bb;border-radius:22px;padding:26px;box-shadow:0 12px 50px #0009';
+    const icon=document.createElement('div');icon.textContent='🛠️';icon.style.cssText='font-size:48px;margin-bottom:12px';
+    const title=document.createElement('h2');title.textContent='ميجو لايف في وضع الصيانة';title.style.cssText='font-size:22px;margin:0 0 14px;color:#ffc24a';
+    const message=document.createElement('p');message.textContent=policy.message||'التطبيق متوقف مؤقتًا للصيانة. سنعود للعمل قريبًا.';message.style.cssText='line-height:1.9;margin:0 0 16px';
+    const end=document.createElement('p');end.style.cssText='color:#c7b5ee;font-size:13px;margin:0';
+    if(policy.endsAt){try{end.textContent='العودة المتوقعة: '+new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',dateStyle:'medium',timeStyle:'short'}).format(new Date(policy.endsAt))+' بتوقيت القاهرة';}catch(_){end.textContent='موعد العودة: '+policy.endsAt;}}
+    else end.textContent='سنبلغك عند انتهاء الصيانة.';
+    card.append(icon,title,message,end);overlay.append(card);document.body.append(overlay);
+    document.body.style.overflow='hidden';maintenanceOverlay=overlay;
+  }
+  async function checkMaintenance(){
+    try{
+      const headers={};if(token())headers.Authorization='Bearer '+token();
+      const response=await fetch(API+'/maintenance/status',{headers,cache:'no-store'});
+      if(!response.ok)return;
+      const data=await response.json(),policy=data.maintenance||{};
+      // Keep the login screen available to users without a session; the API
+      // itself blocks registration and protected operations during maintenance.
+      if(token()&&policy.enabled&&!data.ownerBypass)showMaintenanceGate(policy);
+      else removeMaintenanceGate();
+    }catch(_){}
+  }
+  checkMaintenance();
+  setInterval(checkMaintenance,15000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkMaintenance();checkMandatoryUpdate();}});
+
+
   const message = (text) => { const el = $id('aerr'); if (el) el.textContent = text; else if (typeof toast === 'function') toast(text); };
 
   // Graceful offline gate: wait 7 seconds before blocking the app, then resume automatically.
