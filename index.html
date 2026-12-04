@@ -1851,6 +1851,9 @@ async function ownerUsersBind(m){
  $u('search').onclick=()=>{page=1;load()};$u('refresh').onclick=load;$u('status').onchange=()=>{page=1;load()};$u('role').onchange=()=>{page=1;load()};
  $u('q').onkeydown=e=>{if(e.key==='Enter'){page=1;load()}};
  $u('prev').onclick=()=>{if(page>1){page--;load()}};$u('next').onclick=()=>{if(page<pages){page++;load()}};
+ const onMemberUpdated=event=>{if(event&&event.detail&&event.detail.uid!=null)load();};
+ window.addEventListener('migo:member-updated',onMemberUpdated);
+ const liveRefresh=setInterval(()=>{if(!m.isConnected){clearInterval(liveRefresh);window.removeEventListener('migo:member-updated',onMemberUpdated);return;}if(document.visibilityState!=='hidden')load();},15000);
  await load();
 }
 
