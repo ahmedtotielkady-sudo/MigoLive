@@ -705,7 +705,8 @@ try{
   if(!GB[k])throw new Error('ملف اللعبة غير موجود');
   gameSource=dec(GB[k]);
  }
- const offlineGameHtml=gameSource.replace(/<link\b[^>]*href=["']https?:\/\/[^"']+["'][^>]*>/gi,'');
+ const gameReportUi = '<style>#migo-game-report{position:fixed;z-index:2147483000;top:8px;left:8px;border:1px solid #c7a45b;border-radius:20px;padding:7px 11px;background:#241044;color:#fff;font:700 12px sans-serif}</style><button id="migo-game-report" type="button">⚠️ إبلاغ عن مشكلة</button><script>(function(){var b=document.getElementById("migo-game-report");if(!b)return;b.onclick=function(){var message=prompt("اكتب المشكلة التي واجهتك في اللعبة:");if(!message||message.trim().length<5){if(message!==null)alert("اكتب وصفاً أوضح للمشكلة");return;}var category=prompt("نوع المشكلة: crash / result / wallet / performance / display / other","other")||"other";parent.postMessage({t:"migo:game:report",gameId:"__GAME_ID__",message:message.trim().slice(0,1000),category:category,appVersion:"legacy-client"},"*");b.disabled=true;b.textContent="تم إرسال البلاغ";setTimeout(function(){b.disabled=false;b.textContent="⚠️ إبلاغ عن مشكلة"},3000)}})();<\/script>';
+const offlineGameHtml=gameSource.replace(/<link\b[^>]*href=["']https?:\/\/[^"']+["'][^>]*>/gi,'').replace(/<\/body>/i,gameReportUi.replace('__GAME_ID__',({wheel:'wheel-animals',warrior:'big-warrior',fruit:'fruit-luck',pizza:'pizza'}[k]||k))+'</body>');
  $('#gf').onload=()=>{if(gameOn===k&&me)try{$('#gf').contentWindow.postMessage({t:'get'},'*')}catch(e){}};
  $('#gf').srcdoc=offlineGameHtml;
  $('#gm').classList.remove('hide');
@@ -744,6 +745,9 @@ addEventListener('message',e=>{const d=e.data;
   const legacy=$('#gf');if(legacy&&!frames.includes(legacy))frames.push(legacy);
   if(!d||!me||!frames.some(frame=>frame.contentWindow===e.source))return;
   if(d.t==='get'){const sendBalance=value=>e.source.postMessage({t:'bal',v:Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):0},'*');sendBalance(U().coins);e.source.postMessage({t:'me',name:U().name,avatar:okAv(U())?U().avatar:''},'*')}
+  else if(d.t==='migo:game:report'){
+    (async()=>{try{await window.migoApi('/game-control/reports',{method:'POST',body:JSON.stringify({gameId:String(d.gameId||''),message:String(d.message||'').slice(0,1000),category:String(d.category||'other'),severity:'medium',appVersion:String(d.appVersion||'')})});toast('تم إرسال بلاغ المشكلة إلى إدارة الألعاب')}catch(error){toast(error.message||'تعذر إرسال البلاغ')}})();
+  }
   else if(d.t==='migo:game:request'){
     const requestId=String(d.requestId||''),gameId=String(d.gameId||''),action=String(d.action||''),payload=d.payload&&typeof d.payload==='object'&&!Array.isArray(d.payload)?d.payload:{};
     const reply=packet=>{try{e.source.postMessage(Object.assign({t:'migo:game:response',requestId},packet),'*')}catch(_){}};
