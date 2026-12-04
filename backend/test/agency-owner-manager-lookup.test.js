@@ -32,3 +32,26 @@ test("agency creation is server-backed in the owner screen and receives live upd
   assert.ok(bridge.includes("owner:agencies-updated"));
   assert.ok(bridge.includes("setInterval(()=>{const current=agencyForm()"));
 });
+
+test("owner agency create screen verifies legacy account IDs through the server user directory", () => {
+  const index = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
+  assert.ok(index.includes("api('/admin/users?q='+encodeURIComponent(uid)+'&limit=5')"));
+  assert.ok(index.includes("api('/agencies/owner'"));
+  assert.ok(index.includes("server-agency-list"));
+  assert.ok(index.includes("migo:agencies-updated"));
+  assert.ok(!index.includes("if(!x)return toast('حساب مقدم الطلب غير موجود')"));
+});
+
+test("agency creation notifies the assigned manager directly after database commit", () => {
+  const createStart = agencies.indexOf('router.post("/owner"');
+  const createEnd = agencies.indexOf('router.delete("/owner/:agencyId"');
+  const route = agencies.slice(createStart, createEnd);
+  assert.ok(route.includes('io.emit("owner:agencies-updated"'));
+  assert.ok(route.includes('io.to("user:" + String(created.managerUserId)).emit("agency:membership-updated"'));
+  assert.ok(bridge.includes("socket.on('agency:membership-updated'"));
+});
+
+test("agency member and host lookup accept legacy records unless explicitly banned", () => {
+  assert.ok(agencies.includes('User.findOne({ uid, status: { $ne: "banned" } })'));
+  assert.ok(agencies.includes('const host = await User.findOne({ uid, status: { $ne: "banned" } })'));
+});
