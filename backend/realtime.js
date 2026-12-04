@@ -39,6 +39,9 @@ function attachRealtime(httpServer, allowedOrigins) {
       });
       if (!active) return next(new Error("SESSION_REPLACED"));
       socket.auth = claims;
+      // Only trusted owner/admin sessions join the private owner notification room.
+      const account = await User.findById(claims.sub).select("role").lean();
+      if (account && (account.role === "owner" || account.role === "admin")) socket.data.isPrivileged = true;
       next();
     } catch (_error) { next(new Error("INVALID_TOKEN")); }
   });
@@ -186,6 +189,7 @@ async function seatSnapshot(room) {
 
   io.on("connection", socket => {
     socket.join("user:" + String(socket.auth.sub));
+    if (socket.data.isPrivileged) socket.join("owners");
     socket.join("game:veggie");
     socket.on("room:heartbeat", async (_payload = {}, ack = () => {}) => {
       try {
