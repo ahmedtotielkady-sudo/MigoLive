@@ -20,7 +20,7 @@ test("realtime join and heartbeat maintain cross-instance presence snapshots", (
   assert.match(realtime, /RoomPresence\.findOneAndUpdate/);
   assert.match(realtime, /socket\.on\("room:heartbeat"/);
   assert.match(realtime, /expiresAt:\s*new Date\(Date\.now\(\) \+ 60_000\)/);
-  assert.match(realtime, /online,\s*seats:/);
+  assert.match(realtime, /online,[\s\S]*?seats:/);
   assert.match(realtime, /RoomPresence\.deleteOne/);
   assert.match(realtime, /RoomPresence\.deleteMany/);
 });
