@@ -206,25 +206,32 @@
     const form = findCoinsAdjustmentForm(node);
     if (!form) return false;
     const rawUid = String(form.username.value || '').trim()
-      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g, '');
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/٬/g, '').replace(/,/g, '');
     const targetUid = Number(rawUid);
     const rawAmount = String(form.amount.value || '').trim()
-      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٬/g, '').replace(/٫/g, '.');
-    const amount = Number(rawAmount);
-    if (!/^\d{6,10}$/.test(rawUid) || !Number.isSafeInteger(targetUid) || !Number.isSafeInteger(amount) ||
-        amount < 1 || amount > 1000000000) {
-      if (typeof toast === 'function') toast('اكتب رقم ID صحيحًا (6 إلى 10 أرقام) وعدد عملات موجبًا');
+      .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/[٬,]/g, '').replace(/٫/g, '.')
+      .replace(/[−–—]/g, '-');
+    const signedAmount = Number(rawAmount);
+    const amount = Math.abs(signedAmount);
+    if (!/^\d{6,10}$/.test(rawUid) || !Number.isSafeInteger(targetUid) ||
+        !Number.isSafeInteger(signedAmount) || signedAmount === 0 || amount > 1000000000) {
+      if (typeof toast === 'function') toast('اكتب رقم ID صحيحًا (6 إلى 10 أرقام) وعدد عملات صحيحًا غير صفر؛ استخدم السالب للخصم');
       return true;
     }
+    const action = signedAmount < 0 ? 'debit' : 'credit';
     let pending = ownerAdjustmentRetries.get(form.root);
-    if (!pending || pending.targetUid !== targetUid || pending.amount !== amount) {
+    if (!pending || pending.targetUid !== targetUid || pending.amount !== signedAmount) {
       if (!window.crypto || !window.crypto.getRandomValues) {
         if (typeof toast === 'function') toast('تعذر تأمين العملية');
         return true;
       }
       const bytes = new Uint8Array(20);
       window.crypto.getRandomValues(bytes);
-      pending = { targetUid, amount, key: 'owner-adjust-' +
+      pending = { targetUid, amount: signedAmount, key: 'owner-adjust-' +
         Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('') };
       ownerAdjustmentRetries.set(form.root, pending);
     }
@@ -232,18 +239,16 @@
       .find(x => /تنفيذ/.test(x.textContent || x.value || ''));
     if (button) button.disabled = true;
     try {
-      const data = await api('/wallet/admin/credit', {
+      const data = await api('/wallet/admin/' + action, {
         method: 'POST',
         headers: { 'Idempotency-Key': pending.key },
         body: JSON.stringify({
           targetUid,
           amount,
-          description: 'شحن من صفحة العملات'
+          description: signedAmount < 0 ? 'خصم من صفحة العملات بواسطة المالك' : 'شحن من صفحة العملات بواسطة المالك'
         })
       });
       ownerAdjustmentRetries.delete(form.root);
-      // Keep the owner's local user list in step with the committed server balance.
-      // The API remains authoritative; this only refreshes the presentation cache.
       if (data && Number.isSafeInteger(Number(data.uid)) && Number.isFinite(Number(data.coins))) {
         const targetKey = Object.keys(DB.users || {}).find(key =>
           Number(DB.users[key] && DB.users[key].uid) === Number(data.uid));
@@ -253,15 +258,16 @@
         }
       }
       if (typeof toast === 'function') {
-        toast('تم الشحن بنجاح' +
+        toast((signedAmount < 0 ? 'تم الخصم بنجاح' : 'تم الشحن بنجاح') +
           ' · الرصيد الحالي: ' + Number(data.coins).toLocaleString('ar-EG') + ' عملة');
       }
       if (typeof me !== 'undefined' && me && DB?.users?.[me] &&
           Number(DB.users[me].uid) === Number(data.uid)) refreshWallet().catch(() => {});
+      window.dispatchEvent(new Event('migo:wallet-updated'));
     } catch (error) {
       if (typeof toast === 'function') {
         toast('لم يتم تأكيد العملية: ' + error.message +
-          ' · أعد المحاولة بنفس البيانات دون تغييرها لتجنب تكرار الشحن');
+          ' · أعد المحاولة بنفس البيانات دون تغييرها لتجنب تكرار الحركة');
       }
     } finally {
       if (button) button.disabled = false;
