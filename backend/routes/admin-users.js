@@ -1,5 +1,6 @@
 const express = require("express");
 const User = require("../models/User");
+const UserPolicy = require("../models/UserPolicy");
 const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const requireAuth = require("../middleware/requireAuth");
@@ -43,17 +44,47 @@ function memberView(user) {
   };
 }
 
+// Owner-only global registration switch. Existing accounts remain manageable either way.
+router.get("/policy", async (_req, res, next) => {
+  try {
+    const policy = await UserPolicy.findById("global").lean();
+    return res.json({ ok: true, registrationEnabled: !policy || policy.registrationEnabled !== false });
+  } catch (error) { return next(error); }
+});
+
+router.put("/policy", async (req, res, next) => {
+  try {
+    if (typeof (req.body || {}).registrationEnabled !== "boolean") {
+      return res.status(400).json({ ok: false, message: "قيمة إعداد التسجيل غير صحيحة" });
+    }
+    const registrationEnabled = req.body.registrationEnabled;
+    const policy = await UserPolicy.findOneAndUpdate(
+      { _id: "global" },
+      { $set: { registrationEnabled, updatedBy: req.auth.sub, updatedAt: new Date() } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    ).lean();
+    await audit(req, "user.registration_policy", { uid: "global" }, registrationEnabled ? "فتح التسجيل للأعضاء الجدد" : "إغلاق التسجيل للأعضاء الجدد", { registrationEnabled });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:registration-policy-updated", { registrationEnabled, updatedAt: policy.updatedAt });
+    return res.json({ ok: true, registrationEnabled: policy.registrationEnabled !== false, updatedAt: policy.updatedAt });
+  } catch (error) { return next(error); }
+});
+
 // GET /api/admin/users/summary — global totals from the shared MongoDB user collection.
 router.get("/summary", async (req, res, next) => {
   try {
-    const [totalUsers, totals] = await Promise.all([
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [totalUsers, activeUsers, bannedUsers, newUsers24h, totals] = await Promise.all([
       User.countDocuments({}),
+      User.countDocuments({ status: "active" }),
+      User.countDocuments({ status: "banned" }),
+      User.countDocuments({ createdAt: { $gte: since } }),
       User.aggregate([
         { $group: { _id: null, totalCoins: { $sum: { $ifNull: ["$coins", 0] } } } }
       ])
     ]);
     const totalCoins = Number(totals[0] && totals[0].totalCoins) || 0;
-    return res.json({ ok: true, totalUsers, totalCoins });
+    return res.json({ ok: true, totalUsers, activeUsers, bannedUsers, newUsers24h, totalCoins });
   } catch (error) { return next(error); }
 });
 
@@ -64,6 +95,8 @@ router.get("/", async (req, res, next) => {
     const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 30));
     const status = ["active", "banned"].includes(String(req.query.status || ""))
       ? String(req.query.status) : "";
+    const role = ["user", "admin"].includes(String(req.query.role || ""))
+      ? String(req.query.role) : "";
     // Accept Arabic-Indic and Persian numerals as well as Western digits.
     // Owner searches often come from phones configured with an Arabic keyboard.
     const rawQuery = String(req.query.q || "").normalize("NFKC").trim().slice(0, 80);
@@ -72,8 +105,9 @@ router.get("/", async (req, res, next) => {
       .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
       .replace(/^[#＃\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\s]*/i, "")
       .trim();
-    const filter = {};
+    const filter = { role: { $ne: "owner" } };
     if (status) filter.status = status;
+    if (role) filter.role = role;
     if (q) {
       const numericUid = /^\d{1,10}$/.test(q) ? Number(q) : null;
       const regex = new RegExp(escapeRegex(q), "i");
