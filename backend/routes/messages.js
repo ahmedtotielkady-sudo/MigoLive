@@ -54,10 +54,21 @@ router.post("/:uid", async (req, res, next) => {
     if (!peer) return res.status(404).json({ ok: false, message: "المستخدم غير موجود أو موقوف" });
     if (String(peer._id) === req.auth.sub) return res.status(400).json({ ok: false, message: "لا يمكن إرسال رسالة لنفسك" });
     const message = await Message.create({ from: req.auth.sub, to: peer._id, text: body });
-    return res.status(201).json({ ok: true, message: {
+    const payload = {
       id: String(message._id), text: message.text, from: req.auth.uid,
       to: uid, createdAt: message.createdAt, readAt: message.readAt
-    } });
+    };
+    // Publish only after MongoDB confirms the message write. Each recipient's
+    // authenticated sockets join user:<MongoDB id> during connection.
+    const io = req.app.get("io");
+    if (io) {
+      const sender = await User.findById(req.auth.sub).select("uid displayName").lean();
+      io.to("user:" + String(peer._id)).emit("message:received", {
+        ...payload,
+        fromUser: { uid: sender && sender.uid, displayName: sender && sender.displayName }
+      });
+    }
+    return res.status(201).json({ ok: true, message: payload });
   } catch (error) { return next(error); }
 });
 
