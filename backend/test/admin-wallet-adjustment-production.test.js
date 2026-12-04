@@ -29,3 +29,13 @@ test("admin adjustment requires idempotency key and validates signed integer amo
   assert.match(wallet, /Number\.isSafeInteger\(signedAmount\)/);
   assert.match(wallet, /idempotencyKey: key/);
 });
+
+
+test("owner coin adjustment UI accepts signed amounts and calls the atomic server debit or credit endpoint", () => {
+  const bridge = fs.readFileSync(path.join(__dirname, "..", "..", "api-bridge.js"), "utf8");
+  assert.match(bridge, /signedAmount === 0/);
+  assert.match(bridge, /const action = signedAmount < 0 \? 'debit' : 'credit'/);
+  assert.match(bridge, /api\('\/wallet\/admin\/' \+ action/);
+  assert.match(bridge, /amount,\s*description: signedAmount < 0/);
+  assert.doesNotMatch(bridge, /amount < 1 \|\| amount > 1000000000/);
+});
