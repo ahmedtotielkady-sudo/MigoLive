@@ -1801,28 +1801,7 @@ function rHostPerformance(m){
   <div class="card"><b>آخر الهدايا</b>${monthGifts.slice().sort((a,b)=>b.t-a.t).slice(0,20).map(g=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(g.fromName||DB.users[g.from]?.name||'مستخدم')}</span><b>🎁 ${fmt(g.net||0)}</b><span class="mu">${new Date(g.t).toLocaleDateString('ar-EG')}</span></div>`).join('')||'<p class="mu">لا توجد هدايا مسجلة هذا الشهر</p>'}</div>`;
   $('#bk').onclick=()=>goBack('me');
 }
-function rAgent(m){
-  const u=U();if((u.role!=='agent'&&u.role!=='owner')||DB.agencies.some(a=>a.head===me)){tab='me';return render()}
-  const st=agentStats(me),rate=agentRate(u),mine=DB.tx.filter(x=>x.k==='tr'&&x.from===me),myReq=DB.sreq.filter(x=>x.user===me).slice(0,5);
-  const mon={};mine.forEach(x=>{const d=new Date(x.t),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');const o=mon[key]=mon[key]||{ops:0,amt:0,fee:0};o.ops++;o.amt+=x.amt;o.fee+=x.fee||0});
-  const months=Object.entries(mon).sort((p,q)=>q[0].localeCompare(p[0])).slice(0,6);
-  const tbl=(h,rows)=>rows.length?`<div class="tbw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
-  m.innerHTML=`<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🛡️ لوحة الوكيل</h3>
-  <div class="card"><div class="row"><div class="grow"><div class="mu">رصيد الوكيل</div><b style="font-size:26px;color:var(--gd)">🪙 ${u.coins}</b></div><div class="grow"><div class="mu">نسبة عمولتي</div><b style="font-size:22px">${rate}%</b></div></div>
-  <div class="sp"></div><div class="row"><div class="grow"><div class="mu">عمولات مكتسبة</div><b>🪙 ${u.earn||0}</b></div><div class="grow"><div class="mu">تحويلات اليوم</div><b>${st.day}${u.limit>0?' / '+u.limit:''}</b></div><div class="grow"><div class="mu">إجمالي التحويلات</div><b>${st.total} (${st.ops})</b></div></div></div>
-  ${u.locked?'<div class="card"><b>⛔ حسابك مقفل من المالك</b></div>':''}
-  <div class="card"><b>شحن لمستخدم</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم أو رقم ID"><input class="in" id="am" type="number" min="1" inputmode="numeric" placeholder="عدد العملات"><div class="err" id="er" role="alert"></div><button class="btn w" id="go">تحويل</button></div>
-  <div class="card"><b>طلب رصيد من المالك</b><div class="sp"></div><input class="in" id="sr" type="number" min="1" inputmode="numeric" placeholder="عدد العملات المطلوبة"><div class="err" id="sre" role="alert"></div><button class="btn o w" id="srg">إرسال الطلب</button>${myReq.length?'<div class="sp"></div>'+myReq.map(x=>`<div class="mu">${x.t} · ${x.amt} عملة · ${{pending:'قيد المراجعة',ok:'تم الشحن',no:'مرفوض'}[x.status]}</div>`).join(''):''}</div>
-  <b>التقرير الشهري</b><div class="sp"></div>${tbl(['الشهر','العمليات','المحوّل','العمولة'],months.map(([k,o])=>[k,o.ops,o.amt,o.fee]))}
-  <div class="sp"></div><b>سجل تحويلاتي</b><div class="sp"></div>${tbl(['الوقت','المستلم','المبلغ','العمولة'],mine.slice(0,30).map(x=>[new Date(x.t).toLocaleString('ar-EG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),esc(DB.users[x.to]?DB.users[x.to].name:x.to),x.amt,x.fee||0]))}`;
-  $('#bk').onclick=()=>goBack('me');
-  $('#go').onclick=()=>{const e=$('#er');e.textContent='';if(u.locked)return e.textContent='حساب الوكيل مقفل';const k=findUser($('#tu').value),amt=Math.floor(+$('#am').value);
-    if(!k)return e.textContent='المستخدم غير موجود (اكتب الاسم أو رقم ID)';if(!(amt>0))return e.textContent='اكتب عدد عملات صحيح';
-    const t=DB.users[k],fee=Math.floor(amt*rate/100);
-    dlg('تأكيد التحويل',`<p>تحويل <b>🪙 ${amt}</b> إلى <b>${esc(t.name)}</b> (ID ${t.uid})</p><p class="mu">عمولتك: 🪙 ${fee}</p>`,d=>{const r=transfer(me,k,amt);if(r){d.querySelector('#dle').textContent=r;return false}toast('تم التحويل');render()},'تحويل')};
-  $('#srg').onclick=()=>{const amt=Math.floor(+$('#sr').value),e=$('#sre');if(!(amt>0))return e.textContent='اكتب عدد عملات صحيح';if(DB.sreq.some(x=>x.user===me&&x.status==='pending'))return e.textContent='لديك طلب قيد المراجعة بالفعل';
-    DB.sreq.unshift({id:Date.now(),user:me,amt,status:'pending',t:now()});logIt('وكيل',`${u.name} طلب رصيد ${amt} عملة`);notifyOwner(`طلب رصيد جديد من الوكيل ${u.name} (ID ${u.uid}) بقيمة ${fmt(amt)} عملة`,'request');notifyUserResult(me,`تم استلام طلب الرصيد بقيمة ${fmt(amt)} عملة وهو قيد مراجعة المالك`);save();toast('تم إرسال الطلب');render()};
-}
+function rAgent(m){ return rAgency(m); }
 function agentsOwnerHTML(agents){
   const pend=DB.sreq.map((x,i)=>({x,i})).filter(({x})=>x.status==='pending'&&DB.users[x.user]);
   return `<div class="card"><b>نسبة العمولة الافتراضية للوكلاء</b><div class="mu">تُضاف لرصيد الوكيل عن كل تحويل ينفّذه</div><div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" id="adr" type="number" min="0" max="100" inputmode="numeric" value="${DB.settings.agentRate!=null?DB.settings.agentRate:5}" style="margin:0" aria-label="النسبة %"><button class="btn s" id="adrs">حفظ</button></div></div>
@@ -2017,7 +1996,7 @@ function rOwner(m){
   if(ot==='finance')body=ownerFinancialHTML();
   if(ot==='coins')body=`<div class="card"><b>منح عملات</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم"><input class="in" id="am" type="number" placeholder="العدد (سالب للخصم)"><div class="err" id="er"></div><button class="btn g w" id="go">تنفيذ</button></div>
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
-  if(ot==='agents')body=agentsOwnerHTML(agents);
+  if(ot==='agents')body=agencyOwnerHTML();
    if(ot==='users')body=ownerUsersHTML();
   if(ot==='hosts')body=DB.hosts.length?`<div class="tbw"><table><tr><th>المضيف</th><th>الغرفة</th><th>البدء</th><th>الانتهاء</th></tr>${DB.hosts.map(h=>`<tr><td>${esc(h.user)}</td><td>${esc(h.room)}</td><td>${h.t}</td><td>${h.end||'نشط'}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
   if(ot==='alog')body=logTable(DB.log.filter(l=>l.type!=='حساب'));
@@ -2046,7 +2025,7 @@ function rOwner(m){
   if(ot==='broadcast')broadcastOwnerBind(m);
   if(ot==='events')eventsOwnerBind(m);
   if(ot==='vip')vipOwnerBind(m);
-  if(ot==='agents')agentsOwnerBind(m);
+  if(ot==='agents')agencyOwnerBind(m);
   if(ot==='ag')agencyOwnerBind(m);
   if(ot==='gifts')giftsOwnerBind(m);
   if(ot==='staff')staffOwnerBind(m);
