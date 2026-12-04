@@ -498,6 +498,8 @@ body.auth-screen #auth #reg-phone{display:block!important;position:relative!impo
 body.auth-screen #auth #reg-phone.hide{display:none!important}
 body.auth-screen #auth input:disabled,body.auth-screen #auth input[readonly]{opacity:1!important;pointer-events:auto!important}
 </style>
+
+<style id="migo-room-compose-larger-v1">body.inroom .room-compose #mi{height:54px!important;min-height:54px!important;font-size:16px!important;padding:10px 14px!important;border-radius:15px!important}body.inroom .room-compose .row{gap:7px!important}body.inroom .room-compose{padding-top:10px!important}</style>
 </head>
 <body class="auth-screen">
 
@@ -1155,7 +1157,7 @@ function rsMain(el,r){const q=s=>el.querySelector(s),own=isOwnerLvl(r,me);
   ${rsRow('👤',`أعضاء الغرفة (${r.members.length}/650)`,'',CH,'r-members')}
   ${rsRow('🚪','المستخدمين الذين تم طردهم'+(r.kicked.length?` (${r.kicked.length})`:''),'',CH,'r-kicked')}
   <h3 class="rst">أدوات الغرفة</h3>
-  ${rsRow('🎙️',`المايكات (${r.seats.length})`,'عدد المايكات والتحكم في كل مايك',CH,'r-mics')}
+  ${rsRow('🔢',`عدد المايكات (${r.seats.length})`,'تحديد عدد المقاعد الصوتية من إعدادات الغرفة',CH,'r-mics')}
   ${rsRow('🪑','مقعد المدير','حجز المقعد الأول للمالك والأدمن والمضيف فقط',swt('t-mgr',r.mgr),'t-mgr',1)}
   ${rsRow('🎨','الخلفية','',CH,'r-bg')}
   ${rsRow('🎲','رقم الحظ','السماح للمستخدمين بإرسال رقم الحظ في الشات',swt('t-lucky',r.lucky),'t-lucky',1)}
@@ -1199,7 +1201,7 @@ function rsMics(el,r){const n=r.seats.length;
   <div class="card"><b>تحكم جماعي</b><div class="sp"></div><div class="sec"><button class="btn o s" data-b="lockall">🔒 قفل الفارغة</button><button class="btn o s" data-b="unlockall">🔓 فتح الكل</button><button class="btn o s" data-b="muteall">🔇 كتم الكل</button><button class="btn o s" data-b="unmuteall">🎙️ فك كتم الكل</button><button class="btn r s" data-b="clear">⛔ إخلاء الكل</button></div></div>
   ${r.seats.map((s,i)=>`<div class="card mrow"><b>No.${i+1}</b><div class="grow mu">${s&&DB.users[s]?esc(DB.users[s].name):(r.lock.includes(i)?'🔒 مقفل':'فارغ')}${i===0&&r.mgr?' · مدير':''}</div><button class="btn o s" data-l="${i}" aria-label="قفل">${r.lock.includes(i)?'🔓':'🔒'}</button><button class="btn o s" data-m="${i}" aria-label="كتم">${r.smute.includes(i)?'🎙️':'🔇'}</button>${s?`<button class="btn r s" data-k="${i}" aria-label="إخراج">⛔</button>`:''}</div>`).join('')}`;
   const done=()=>{save();rsRender(true)};
-  const resize=c=>{c=Math.max(1,Math.min(24,Number(c)||n));if(c===r.seats.length)return;if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;if(gone&&!confirm(`تقليل العدد إلى ${c} سيؤدي إلى إنزال ${gone} مستخدم من المايكات الأخيرة. هل تريد المتابعة؟`))return;r.seats=r.seats.slice(0,c);if(!r.seats.includes(me)){talk=false;closeHost()}if(gone)toast(`تم إنزال ${gone} مستخدم من المايكات المحذوفة`)}else{while(r.seats.length<c)r.seats.push(null)}r.lock=r.lock.filter(i=>i<c);r.smute=r.smute.filter(i=>i<c);sel=null;done()};
+  const resize=async c=>{c=Math.max(1,Math.min(24,Number(c)||n));if(c===r.seats.length)return;if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;if(gone&&!confirm(`تقليل العدد إلى ${c} سيؤدي إلى إنزال ${gone} مستخدم من المايكات الأخيرة. هل تريد المتابعة؟`))return}const oldSeats=r.seats.slice(),oldLock=r.lock.slice(),oldMute=r.smute.slice();if(c<r.seats.length){const removed=r.seats.slice(c),gone=removed.filter(Boolean).length;r.seats=r.seats.slice(0,c);if(!r.seats.includes(me)){talk=false;closeHost()}if(gone)toast(`تم إنزال ${gone} مستخدم من المايكات المحذوفة`)}else{while(r.seats.length<c)r.seats.push(null)}r.lock=r.lock.filter(i=>i<c);r.smute=r.smute.filter(i=>i<c);sel=null;if(r.serverBacked&&window.migoApi){try{await window.migoApi('/rooms/'+encodeURIComponent(r.serverId||r.id)+'/mic-capacity',{method:'PATCH',body:JSON.stringify({micCapacity:c})})}catch(e){r.seats=oldSeats;r.lock=oldLock;r.smute=oldMute;toast(e.message||'تعذر حفظ عدد المايكات على الخادم');rsRender(true);return}}done();if(r.serverBacked)toast('تم تحديث عدد المايكات على الخادم')};
   el.querySelector('#seat-minus').onclick=()=>resize(r.seats.length-1);el.querySelector('#seat-plus').onclick=()=>resize(r.seats.length+1);
   el.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>resize(+b.dataset.n));
   el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const i=+b.dataset.l,k=r.lock.indexOf(i);k>-1?r.lock.splice(k,1):r.lock.push(i);done()});
