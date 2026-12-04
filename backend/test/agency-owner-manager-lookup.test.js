@@ -52,7 +52,7 @@ test("assigned manager receives a targeted live agency event and all clients rec
 test("owner agency controls verify account and create agency through server APIs, not local DB cache", () => {
   const html = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
   const start = html.indexOf("function agencyOwnerHTML()");
-  const end = html.indexOf("\\nconst logTable=", start);
+  const end = html.indexOf("\nconst logTable=", start);
   const ownerAgencyUi = html.slice(start, end);
   assert.ok(ownerAgencyUi.includes("window.migoApi('/admin/users?q='"));
   assert.ok(ownerAgencyUi.includes("window.migoApi('/agencies/owner'"));
