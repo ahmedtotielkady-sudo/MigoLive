@@ -435,6 +435,7 @@ router.post("/owner/:agencyId/credit", async (req, res) => {
       result = { agency: safeAgency(agency), transactionId: String(entry._id), repeated: false };
     });
     if (result && result.agency) emitAgencyChange(req, result.repeated ? "credit-replayed" : "credited", result.agency, { balanceCoins: result.agency.balanceCoins });
+    emitAgencyUpdate(req, { action: "balance-updated", agency: result.agency, transactionId: result.transactionId });
     return res.json({ ok: true, ...result });
   } catch (error) {
     if (error && error.code === 11000) {
@@ -516,6 +517,7 @@ router.post("/owner/:agencyId/manager", async (req, res) => {
       if (io && result.previousManagerId) io.to("user:" + result.previousManagerId).emit("agency:membership-updated", { action: "manager-removed", agencyId: result.agency.id });
       if (io && result.nextManagerId) io.to("user:" + result.nextManagerId).emit("agency:membership-updated", { action: "manager-assigned", agency: result.agency });
     }
+    emitAgencyUpdate(req, { action: "manager-updated", agency: result.agency });
     return res.json({ ok: true, ...result });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تغيير مدير الوكالة" });
@@ -699,6 +701,10 @@ router.post("/:agencyId/request", async (req, res) => {
         if (agency && agency.managerUserId) io.to("user:" + String(agency.managerUserId)).emit("agency:membership-updated", payload);
       }
     }
+    if (!result.repeated) {
+      const agency = await Agency.findById(req.params.agencyId).select("managerUserId").lean();
+      emitAgencyUpdate(req, { action: "join-requested", agencyId: req.params.agencyId }, [agency && agency.managerUserId, req.auth.sub]);
+    }
     return res.status(result.status === "pending" && !result.repeated ? 201 : 200).json({ ok: true, ...result, message: result.status === "active" ? "أنت عضو بالفعل" : "تم إرسال طلب الانضمام للمدير" });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "لديك طلب أو عضوية قائمة بالفعل" });
@@ -764,6 +770,9 @@ router.patch("/:agencyId/requests/:uid", async (req, res) => {
       io.emit("owner:agency-members-updated", payload);
       if (target) io.to("user:" + String(target._id)).emit("agency:membership-updated", payload);
     }
+    const agency = await Agency.findById(req.params.agencyId).select("managerUserId").lean();
+    const member = await User.findOne({ $or: [{ uid: Number(req.params.uid) }, { legacyUid: String(req.params.uid) }] }).select("_id").lean();
+    emitAgencyUpdate(req, { action: "join-request-" + decision, agencyId: req.params.agencyId, uid: Number(req.params.uid) }, [agency && agency.managerUserId, member && member._id]);
     return res.json({ ok: true, decision });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "المستخدم مرتبط بالفعل بوكالة مضيفين نشطة" });
@@ -912,6 +921,9 @@ router.post("/:agencyId/members/:uid/remove", async (req, res) => {
       await audit(session, actor, "agency.member.removed", "agency", agency._id, member.removalReason || "إزالة عضو", { uid, memberType: member.memberType });
     });
     emitAgencyChange(req, "member-removed", { id: req.params.agencyId }, { uid: Number(req.params.uid) });
+    const agency = await Agency.findById(req.params.agencyId).select("managerUserId").lean();
+    const member = await User.findOne({ $or: [{ uid: Number(req.params.uid) }, { legacyUid: String(req.params.uid) }] }).select("_id").lean();
+    emitAgencyUpdate(req, { action: "member-removed", agencyId: req.params.agencyId, uid: Number(req.params.uid) }, [agency && agency.managerUserId, member && member._id]);
     return res.json({ ok: true });
   } catch (error) { return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إزالة العضو" }); }
   finally { await session.endSession(); }
