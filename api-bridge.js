@@ -868,13 +868,14 @@
           window.dispatchEvent(new CustomEvent('migo:'+eventName.replace(/:/g,'-'),{detail:payload||{}}));
         }));
         let activeRoomCode=null;
+        let joinedUid=null;
         const roomRequest=(eventName,payload={})=>new Promise(resolve=>{
           if(!socket||!socket.connected)return resolve({ok:false,error:'NOT_CONNECTED'});
           socket.emit(eventName,payload,result=>resolve(result||{ok:false,error:'NO_ACK'}));
         });
         window.MigoRealtime=Object.freeze({
-          join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok)activeRoomCode=code;return result;},
-          leaveRoom:async()=>{if(activeRoomCode===null)return {ok:true};if(!socket||!socket.connected){activeRoomCode=null;return {ok:true,deferred:true};}const result=await roomRequest('room:leave');if(result.ok)activeRoomCode=null;return result;},
+          join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok){activeRoomCode=code;joinedUid=Number(result.uid);window.migoRoomIsHost=!!(result.isHost||result.isOwner);window.migoRoomMicEnabled=false;}return result;},
+          leaveRoom:async()=>{if(activeRoomCode===null)return {ok:true};if(!socket||!socket.connected){activeRoomCode=null;joinedUid=null;window.migoRoomIsHost=false;window.migoRoomMicEnabled=false;return {ok:true,deferred:true};}const result=await roomRequest('room:leave');if(result.ok){activeRoomCode=null;joinedUid=null;window.migoRoomIsHost=false;window.migoRoomMicEnabled=false;}return result;},
           setHostAccount:uid=>roomRequest('host:set-account',{uid:Number(uid)}),
           muteMember:(uid,muted)=>roomRequest('host:mute',{uid:Number(uid),muted:muted===true}),
           kickMember:uid=>roomRequest('host:kick',{uid:Number(uid)}),
@@ -899,6 +900,28 @@
               window.MigoRealtime.leaveRoom().catch(()=>{});
             }
             return result;
+          };
+        }
+        socket.on('mic:state',payload=>{if(joinedUid!==null&&Number(payload&&payload.uid)===joinedUid)window.migoRoomMicEnabled=payload.enabled===true;});
+        // The room UI historically required a speaker seat before enabling the
+        // microphone. The appointed host and room owner are authorized by the
+        // server without a normal seat, so override only their mic button.
+        if(typeof window.renderRoom==='function'&&!window.__migoHostMicRenderWrapped){
+          window.__migoHostMicRenderWrapped=true;
+          const renderRoomWithHostMic=window.renderRoom;
+          window.renderRoom=function(mount){
+            const rendered=renderRoomWithHostMic.apply(this,arguments);
+            const mic=mount&&mount.querySelector&&mount.querySelector('#mic');
+            if(mic&&window.migoRoomIsHost){
+              mic.onclick=async()=>{
+                const rt=window.MigoRealtime;
+                if(!rt||!rt.connected){if(typeof toast==='function')toast('الاتصال غير جاهز');return;}
+                const result=await rt.setMic(!window.migoRoomMicEnabled);
+                if(!result.ok){if(typeof toast==='function')toast(typeof fail==='function'?fail(result.error):'تعذر تغيير حالة المايك');return;}
+                window.migoRoomMicEnabled=!!result.enabled;
+              };
+            }
+            return rendered;
           };
         }
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
