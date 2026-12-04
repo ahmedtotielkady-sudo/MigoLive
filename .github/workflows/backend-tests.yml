@@ -1,0 +1,44 @@
+name: MigoLive backend tests
+
+on:
+  push:
+    branches:
+      - feature/permanent-dark-server-wallet
+    paths:
+      - "backend/**"
+      - "api-bridge.js"
+      - "index.html"
+      - "games/**"
+      - ".github/workflows/backend-tests.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "api-bridge.js"
+      - "index.html"
+      - "games/**"
+      - ".github/workflows/backend-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+      - name: Validate backend and bridge syntax
+        run: |
+          node --check api-bridge.js
+          find backend -path "backend/node_modules" -prune -o -name "*.js" -type f -print0 | xargs -0 -n1 node --check
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
