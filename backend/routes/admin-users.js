@@ -122,7 +122,7 @@ router.get("/", async (req, res, next) => {
       filter.$or = [
         { username: regex },
         { displayName: regex },
-        ...(numericUid !== null ? [{ uid: numericUid }] : [])
+        ...(numericUid !== null ? [{ uid: numericUid }, { $expr: { $eq: [{ $toString: "$uid" }, q] } }] : [])
       ];
     }
     const [total, users] = await Promise.all([
