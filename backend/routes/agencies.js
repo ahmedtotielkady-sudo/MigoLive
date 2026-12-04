@@ -29,7 +29,8 @@ async function activeActor(userId, session) {
   let query = User.findById(userId).select("_id uid role status");
   if (session) query = query.session(session);
   const actor = await query.lean();
-  if (!actor || actor.status !== "active") throw httpError(401, "الحساب غير نشط");
+  // Legacy accounts created before the status field existed remain active unless explicitly banned.
+  if (!actor || actor.status === "banned") throw httpError(401, "الحساب غير نشط");
   return actor;
 }
 async function requireOwner(userId, session) {
@@ -189,7 +190,7 @@ router.get("/owner", async (req, res, next) => {
     const agencies = await Agency.find(filter).sort({ createdAt: -1 }).limit(500).lean();
     const ids = agencies.map(a => a._id);
     const managerIds = [...new Set(agencies.map(a => String(a.managerUserId)))];
-    const managers = await User.find({ _id: { $in: managerIds } }).select("_id uid displayName username status").lean();
+    const managers = await User.find({ _id: { $in: managerIds } }).select("_id uid legacyUid displayName username status").lean();
     const managerById = new Map(managers.map(user => [String(user._id), user]));
     const counts = await AgencyMembership.aggregate([
       { $match: { agencyId: { $in: ids }, status: "active" } },
@@ -200,7 +201,7 @@ router.get("/owner", async (req, res, next) => {
       const manager = managerById.get(String(a.managerUserId));
       return {
         ...safeAgency(a),
-        manager: manager ? { uid: manager.uid, displayName: manager.displayName, username: manager.username, status: manager.status } : null,
+        manager: manager ? { uid: manager.uid || Number(manager.legacyUid), displayName: manager.displayName, username: manager.username, status: manager.status } : null,
         counts: byId.get(String(a._id)) || { members: 0, hosts: 0, distributors: 0 }
       };
     }) });

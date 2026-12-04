@@ -58,3 +58,17 @@ test("agency member and host lookup accept legacy records unless explicitly bann
   assert.ok(usersRoute.includes('legacyUid: String(uid)'));
   assert.ok(usersRoute.includes('Number(user.legacyUid)'));
 });
+
+test("owner search resolves legacyUid accounts and returns a usable numeric ID", () => {
+  const admin = fs.readFileSync(path.join(root, "routes", "admin-users.js"), "utf8");
+  assert.ok(admin.includes("{ legacyUid: String(numericUid) }"));
+  assert.ok(admin.includes("uid: user.uid || Number(user.legacyUid)"));
+  assert.ok(admin.includes('select("uid legacyUid username displayName'));
+});
+test("legacy accounts without status can read their server agency memberships", () => {
+  assert.ok(agencies.includes('actor.status === "banned"'));
+});
+test("owner agency list returns the legacy ID for a manager account", () => {
+  assert.ok(agencies.includes('select("_id uid legacyUid displayName username status")'));
+  assert.ok(agencies.includes("uid: manager.uid || Number(manager.legacyUid)"));
+});
