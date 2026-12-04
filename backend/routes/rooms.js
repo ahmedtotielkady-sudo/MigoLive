@@ -50,7 +50,7 @@ router.get("/", async (req, res, next) => {
     if (!user || user.status !== "active") return res.status(401).json({ ok: false, message: "الحساب غير متاح" });
     await ensurePersonalRoom(user);
     const rooms = await Room.find({ status: "open", systemVersion: 2 })
-      .select("roomCode name description owner members capacity isPrivate status createdAt")
+      .select("roomCode name description owner members capacity micCapacity settings isPrivate status createdAt")
       .populate("owner", "uid displayName")
       .sort({ updatedAt: -1 }).limit(500).lean();
     return res.json({ ok: true, rooms: rooms.map(r => view(r, req.auth.sub)) });
