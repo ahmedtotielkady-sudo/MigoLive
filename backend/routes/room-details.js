@@ -13,7 +13,7 @@ router.get("/:roomCode", async (req, res, next) => {
     if (!Number.isSafeInteger(roomCode)) {
       return res.status(400).json({ ok: false, message: "رقم الغرفة غير صحيح" });
     }
-    const room = await Room.findOne({ roomCode, status: "open" })
+    const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2 })
       .populate("owner", "uid displayName avatar")
       .populate("hostUser", "uid displayName avatar")
       .populate("members", "uid displayName avatar role")
@@ -52,7 +52,7 @@ router.get("/:roomCode/presence", async (req, res, next) => {
     if (!Number.isSafeInteger(roomCode)) {
       return res.status(400).json({ ok: false, message: "رقم الغرفة غير صحيح" });
     }
-    const room = await Room.findOne({ roomCode, status: "open" })
+    const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2 })
       .select("members owner hostUser").lean();
     if (!room || !room.members.some(id => String(id) === req.auth.sub)) {
       return res.status(403).json({ ok: false, message: "انضم إلى الغرفة أولاً" });

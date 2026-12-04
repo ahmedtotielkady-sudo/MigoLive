@@ -145,7 +145,7 @@ function attachRealtime(httpServer, allowedOrigins) {
   if (typeof micLeaseRenewal.unref === "function") micLeaseRenewal.unref();
 
   async function memberContext(socket, roomCode) {
-    const room = await Room.findOne({ roomCode: Number(roomCode), status: "open" })
+    const room = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
       .select("roomCode owner hostUser members speakerSeats").lean();
     if (!room || !room.members.some(id => String(id) === socket.auth.sub)) return null;
     const user = await User.findById(socket.auth.sub).select("uid displayName role").lean();
@@ -207,13 +207,13 @@ async function seatSnapshot(room) {
         // Public rooms can be joined directly from a deep link or a stale room card.
         // Persist membership before registering presence so every device sees the same roster.
         if (!ctx) {
-          const roomBeforeJoin = await Room.findOne({ roomCode, status: "open" })
+          const roomBeforeJoin = await Room.findOne({ roomCode, status: "open", systemVersion: 2 })
             .select("_id isPrivate capacity members").lean();
           if (!roomBeforeJoin) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
           if (roomBeforeJoin.isPrivate) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
           const joinedRoom = await Room.findOneAndUpdate(
             {
-              _id: roomBeforeJoin._id, status: "open", isPrivate: false,
+              _id: roomBeforeJoin._id, status: "open", systemVersion: 2, isPrivate: false,
               members: { $ne: socket.auth.sub },
               $expr: { $lt: [{ $size: { $ifNull: ["$members", []] } }, "$capacity"] }
             },
@@ -245,7 +245,7 @@ async function seatSnapshot(room) {
             if (!sameUserStillPresent) {
               await livekitRemove(previous, socket.auth.sub);
               const previousRoom = await Room.findOneAndUpdate(
-                { roomCode: Number(previous), status: "open" },
+                { roomCode: Number(previous), status: "open", systemVersion: 2 },
                 { $pull: { speakerSeats: { userId: ctx.user._id } } },
                 { new: true }
               ).select("speakerSeats").lean();
@@ -379,7 +379,7 @@ async function seatSnapshot(room) {
           return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
         }
         const updated = await Room.findOneAndUpdate(
-          { _id: ctx.room._id, status: "open",
+          { _id: ctx.room._id, status: "open", systemVersion: 2,
             speakerSeats: { $not: { $elemMatch: { seat, userId: { $ne: target._id } } } } },
           [{ $set: { speakerSeats: { $concatArrays: [
             { $filter: { input: { $ifNull: ["$speakerSeats", []] }, as: "speaker",
@@ -429,7 +429,7 @@ async function seatSnapshot(room) {
         const userId = ctx.user._id;
         const room = await Room.findOneAndUpdate(
           {
-            roomCode, status: "open",
+            roomCode, status: "open", systemVersion: 2,
             speakerSeats: { $not: { $elemMatch: { seat, userId: { $ne: userId } } } },
             $or: [
               { speakerSeats: { $elemMatch: { userId } } },
@@ -456,7 +456,7 @@ async function seatSnapshot(room) {
           { new: true }
         );
         if (!room) {
-          const current = await Room.findOne({ roomCode, status: "open" }).select("speakerSeats").lean();
+          const current = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("speakerSeats").lean();
           if (!current) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
           if ((current.speakerSeats || []).some(s => s.seat === seat && String(s.userId) !== String(userId))) {
             return ack({ ok: false, error: "SEAT_OCCUPIED" });
@@ -478,7 +478,7 @@ async function seatSnapshot(room) {
         // release only their own seat, never another member's seat.
         const room = await Room.findOneAndUpdate(
           {
-            roomCode, status: "open",
+            roomCode, status: "open", systemVersion: 2,
             ...(ctx.isController ? {} : { speakerSeats: { $elemMatch: { userId: ctx.user._id } } })
           },
           { $pull: { speakerSeats: { userId: ctx.user._id } } },
@@ -500,7 +500,7 @@ async function seatSnapshot(room) {
         if (!roomCode) return ack({ ok: false, error: "NOT_IN_ROOM" });
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER" });
-        const room = await Room.findOne({ roomCode, status: "open" }).select("owner hostUser speakerSeats").lean();
+        const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2 }).select("owner hostUser speakerSeats").lean();
         if (!room) return ack({ ok: false, error: "ROOM_NOT_FOUND" });
         const isOwner = String(room.owner) === String(ctx.user._id);
         const isHost = String(room.hostUser || "") === String(ctx.user._id);
@@ -549,7 +549,7 @@ async function seatSnapshot(room) {
         if (!Number.isSafeInteger(targetUid) || targetUid < 1) return ack({ ok: false, error: "INVALID_USER" });
         const target = await User.findOne({ uid: targetUid }).select("_id uid").lean();
         if (!target) return ack({ ok: false, error: "USER_NOT_FOUND" });
-        const room = await Room.findOne({ roomCode, status: "open", members: target._id }).select("_id owner").lean();
+        const room = await Room.findOne({ roomCode, status: "open", systemVersion: 2, members: target._id }).select("_id owner").lean();
         if (!room) return ack({ ok: false, error: "USER_NOT_IN_ROOM" });
         if (String(room.owner) === String(target._id) || String(ctx.room.hostUser || "") === String(target._id)) return ack({ ok: false, error: "CANNOT_MUTE_OWNER" });
         const mute = payload.muted === true;
@@ -602,7 +602,7 @@ async function seatSnapshot(room) {
         await releaseMic(roomCode, socket.auth.sub, socket.id);
         await RoomPresence.deleteOne({ roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id });
         try {
-          const currentRoom = await Room.findOne({ roomCode: Number(roomCode), status: "open" })
+          const currentRoom = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
             .select("members owner hostUser").lean();
           if (currentRoom) {
             const activeRows = await RoomPresence.find({
@@ -635,7 +635,7 @@ async function seatSnapshot(room) {
             const user = await User.findById(socket.auth.sub).select("_id").lean();
             if (user) {
               const room = await Room.findOneAndUpdate(
-                { roomCode, status: "open" },
+                { roomCode, status: "open", systemVersion: 2 },
                 { $pull: { speakerSeats: { userId: user._id } } },
                 { new: true }
               ).select("speakerSeats").lean();

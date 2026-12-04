@@ -112,6 +112,7 @@ async function start() {
     throw new Error("JWT_SECRET must be configured with at least 32 characters");
   }
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10_000 });
+  const Room = require("./models/Room");
   const MicLease = require("./models/MicLease");
   const RoomPresence = require("./models/RoomPresence");
   const Agency = require("./models/Agency");
@@ -122,7 +123,11 @@ async function start() {
   const Announcement = require("./models/Announcement");
   const GameRound = require("./models/GameRound");
   const GameState = require("./models/GameState");
-  await Promise.all([MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
+  // Permanently remove old room documents; personal v2 rooms are preserved.
+  const { deleteLegacyRooms } = require("./utils/archive-legacy-rooms");
+  const deletionResult = await deleteLegacyRooms(Room);
+  console.log(`Legacy rooms deleted: ${deletionResult.deleted}`);
+  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
   httpServer.listen(port, "0.0.0.0", () => console.log(`MigoLive API + realtime listening on port ${port}`));
