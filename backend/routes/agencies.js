@@ -699,6 +699,8 @@ router.patch("/:agencyId/requests/:uid", async (req, res) => {
       await request.save({ session });
       await audit(session, actor, "agency.join_request." + decision, "agency", agency._id, decision === "approved" ? "قبول طلب انضمام" : "رفض طلب انضمام", { uid, memberType: request.memberType });
     });
+    const io = req.app.get("io");
+    if (io) io.emit("agency:members-updated", { agencyId: req.params.agencyId, uid: Number(req.params.uid), action: decision });
     return res.json({ ok: true, decision });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "المستخدم مرتبط بالفعل بوكالة مضيفين نشطة" });
@@ -845,6 +847,8 @@ router.post("/:agencyId/members/:uid/remove", async (req, res) => {
       await member.save({ session });
       await audit(session, actor, "agency.member.removed", "agency", agency._id, member.removalReason || "إزالة عضو", { uid, memberType: member.memberType });
     });
+    const io = req.app.get("io");
+    if (io) io.emit("agency:members-updated", { agencyId: req.params.agencyId, uid: Number(req.params.uid), action: "removed" });
     return res.json({ ok: true });
   } catch (error) { return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إزالة العضو" }); }
   finally { await session.endSession(); }
