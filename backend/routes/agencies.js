@@ -654,7 +654,7 @@ router.patch("/:agencyId/requests/:uid", async (req, res) => {
       }
       const uid = Number(req.params.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
-      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id");
+      const target = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id");
       if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
       const request = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id, status: "pending" }).session(session);
       if (!request) throw httpError(404, "طلب الانضمام غير موجود");
@@ -744,7 +744,7 @@ router.post("/:agencyId/members", async (req, res) => {
       const uid = Number(req.body.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
       const target = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id uid role");
-      if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
+      if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
       if (String(target._id) === String(agency.managerUserId)) throw httpError(409, "مدير الوكالة مسجل بالفعل");
       const memberType = agency.type === "host" ? "host" : "distributor";
       const rate = Number(req.body.commissionRateBps || 0);
