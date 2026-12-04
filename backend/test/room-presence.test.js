@@ -103,3 +103,36 @@ test("concert room keeps the 24 speaker seats in a consistent six-column grid at
   assert.ok(!bridge.includes("grid-template-columns:repeat(5,minmax(0,1fr))"));
   assert.ok(bridge.includes("for(let n=1;n<=24;n++)"));
 });
+
+
+test("realtime room leave releases the final host identity and server microphone state", () => {
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "api-bridge.js"), "utf8");
+  const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const start = realtime.indexOf('socket.on("room:leave"');
+  assert.notEqual(start, -1, "room:leave handler exists");
+  const handler = realtime.slice(start, start + 4200);
+  assert.match(handler, /RoomPresence\.deleteOne/);
+  assert.match(handler, /releaseMic\(roomCode, socket\.auth\.sub, socket\.id\)/);
+  assert.match(handler, /sameUserStillPresent/);
+  assert.match(handler, /leavingWasHost/);
+  assert.match(handler, /room:host-account/);
+  assert.match(handler, /seats:state/);
+  assert.match(bridge, /leaveRoom:async\(\)=>/);
+  assert.match(index, /m\.querySelector\('#hostMic'\)/);
+  assert.match(index, /rt\.setMic\(!window\.migoRoomMicEnabled\)/);
+  assert.match(index, /on\('migo:room-host-account'/);
+});
+
+test("room host mic is authorized by server role, not a local-only toggle", () => {
+  const bridge = fs.readFileSync(path.join(root, "api-bridge.js"), "utf8");
+  const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
+  assert.match(bridge, /window\.migoRoomIsOwner=!!result\.isOwner/);
+  assert.match(index, /rt\.setHostAccount\(uid\)/);
+  assert.match(index, /اطلب من مالك الغرفة تعيينك مضيفاً/);
+  const start = realtime.indexOf('socket.on("mic:state"');
+  const handler = realtime.slice(start, start + 1600);
+  assert.match(handler, /const isHost = String\(room\.hostUser \|\| ""\) === String\(ctx\.user\._id\)/);
+  assert.match(handler, /!isOwner && !hasSeat/);
+});
