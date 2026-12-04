@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 
 const roomSchema = new mongoose.Schema({
   roomCode: { type: Number, required: true, unique: true, index: true },
-  systemVersion: { type: Number, default: 2, index: true },
+  systemVersion: { type: Number, enum: [1, 2], default: 2, index: true },
+  legacyRoomCode: { type: Number, default: null },
   name: { type: String, required: true, trim: true, minlength: 2, maxlength: 50 },
   owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   hostUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
