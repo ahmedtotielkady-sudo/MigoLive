@@ -10,8 +10,8 @@ const wallet = fs.readFileSync(path.join(__dirname, "..", "routes", "wallet.js")
 const frontend = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 test("owner can centrally open or close new account registration", () => {
-  assert.match(adminUsers, /router\\.get\\("\\/policy"/);
-  assert.match(adminUsers, /router\\.put\\("\\/policy"/);
+  assert.ok(adminUsers.includes('router.get("/policy"'));
+  assert.ok(adminUsers.includes('router.put("/policy"'));
   assert.ok(adminUsers.includes('role !== "owner"'));
   assert.ok(adminUsers.includes("registrationEnabled"));
   assert.ok(auth.includes("registrationPolicy.registrationEnabled === false"));
