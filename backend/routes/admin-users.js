@@ -1,5 +1,6 @@
 const express = require("express");
 const User = require("../models/User");
+const UserPolicy = require("../models/UserPolicy");
 const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const requireAuth = require("../middleware/requireAuth");
@@ -43,17 +44,45 @@ function memberView(user) {
   };
 }
 
+// Owner-controlled signup policy. Existing accounts and their balances are unaffected.
+router.get("/policy", async (_req, res, next) => {
+  try {
+    const policy = await UserPolicy.findById("global").lean();
+    return res.json({ ok: true, registrationEnabled: !policy || policy.registrationEnabled !== false });
+  } catch (error) { return next(error); }
+});
+
+router.put("/policy", async (req, res, next) => {
+  try {
+    if (typeof (req.body || {}).registrationEnabled !== "boolean") {
+      return res.status(400).json({ ok: false, message: "قيمة إعداد التسجيل غير صحيحة" });
+    }
+    const registrationEnabled = req.body.registrationEnabled;
+    const policy = await UserPolicy.findOneAndUpdate(
+      { _id: "global" },
+      { $set: { registrationEnabled, updatedBy: req.auth.sub, updatedAt: new Date() } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    ).lean();
+    await audit(req, "user.registration_policy", { uid: "global" }, registrationEnabled ? "فتح التسجيل للأعضاء الجدد" : "إغلاق التسجيل للأعضاء الجدد", { registrationEnabled });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:registration-policy-updated", { registrationEnabled, updatedAt: policy.updatedAt });
+    return res.json({ ok: true, registrationEnabled: policy.registrationEnabled !== false, updatedAt: policy.updatedAt });
+  } catch (error) { return next(error); }
+});
+
 // GET /api/admin/users/summary — global totals from the shared MongoDB user collection.
 router.get("/summary", async (req, res, next) => {
   try {
-    const [totalUsers, totals, statusTotals] = await Promise.all([
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [totalUsers, totals, statusTotals, newUsers24h] = await Promise.all([
       User.countDocuments({}),
       User.aggregate([
         { $group: { _id: null, totalCoins: { $sum: { $ifNull: ["$coins", 0] } } } }
       ]),
       User.aggregate([
         { $group: { _id: "$status", count: { $sum: 1 } } }
-      ])
+      ]),
+      User.countDocuments({ createdAt: { $gte: since } })
     ]);
     const totalCoins = Number(totals[0] && totals[0].totalCoins) || 0;
     const counts = Object.fromEntries(statusTotals.map(row => [row._id, row.count]));
@@ -62,6 +91,7 @@ router.get("/summary", async (req, res, next) => {
       totalUsers,
       activeUsers: Number(counts.active) || 0,
       bannedUsers: Number(counts.banned) || 0,
+      newUsers24h,
       totalCoins
     });
   } catch (error) { return next(error); }
@@ -84,6 +114,8 @@ router.get("/", async (req, res, next) => {
       .trim();
     const filter = {};
     if (status) filter.status = status;
+    const role = ["user", "admin"].includes(String(req.query.role || "")) ? String(req.query.role) : "";
+    if (role) filter.role = role;
     if (q) {
       const numericUid = /^\d{1,10}$/.test(q) ? Number(q) : null;
       const regex = new RegExp(escapeRegex(q), "i");
