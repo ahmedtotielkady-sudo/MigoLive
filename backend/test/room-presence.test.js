@@ -63,7 +63,10 @@ test("only room owner and appointed host can control exactly 24 speaker seats", 
   const realtime = fs.readFileSync(path.join(root, "backend/realtime.js"), "utf8");
   assert.match(model, /hostUser: \{ type: mongoose\.Schema\.Types\.ObjectId, ref: "User", default: null/);
   assert.match(model, /speakerSeats:\s*\[\{[\s\S]*?max: 24/);
-  assert.match(realtime, /isController:\s*String\(room\.owner\)[\s\S]*?String\(room\.hostUser/);
+  assert.match(realtime, /const isOwner = String\(room\.owner\) === socket\.auth\.sub/);
+  assert.match(realtime, /const isHost = String\(room\.hostUser \|\| ""\) === socket\.auth\.sub \|\| appointedHost/);
+  assert.match(realtime, /const isRoomAdmin = appointedAdmin \|\| user\.role === "admin" \|\| user\.role === "owner"/);
+  assert.match(realtime, /isController:\s*isOwner \|\| isHost \|\| isRoomAdmin/);
   for (const event of ["seat:assign", "seat:remove", "host:mute", "host:kick"]) {
     const start = realtime.indexOf('socket.on("' + event + '"');
     assert.notEqual(start, -1, event + " handler exists");
