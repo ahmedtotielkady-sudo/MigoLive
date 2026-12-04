@@ -56,7 +56,7 @@ router.get("/phone-countries", (_req, res) => {
 function publicUser(user) {
   return {
     id: String(user._id),
-    uid: user.uid,
+    uid: user.uid || Number(user.legacyUid),
     username: user.username,
     displayName: user.displayName,
     phone: user.phone || "",
@@ -196,7 +196,7 @@ router.post("/login", async (req, res, next) => {
     const byUid = /^\d{5,10}$/.test(identifier) ? Number(identifier) : -1;
     const user = await User.findOne({
       $or: [
-        ...(byUid > 0 ? [{ uid: byUid }] : []),
+        ...(byUid > 0 ? [{ uid: byUid }, { legacyUid: String(byUid) }] : []),
         { username: identifier.toLowerCase() },
         { phone: normalizedPhone },
         ...(normalizedEmail ? [{ email: normalizedEmail }] : [])
