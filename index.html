@@ -1485,17 +1485,45 @@ function agencyOwnerBind(m){
 const logTable=a=>a.length?`<div class="tbw"><table><tr><th>الوقت</th><th>التفاصيل</th></tr>${a.map(l=>`<tr><td>${l.t}</td><td>${esc(l.txt)}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
 let ot='tp';
 function ownerGamesHTML(){
- return '<div class="card"><b>🎮 إدارة إتاحة الألعاب</b><p class="mu" style="margin-top:6px">تشغيل أو إيقاف اللعبة من الخادم، وينعكس التغيير على قسم الألعاب والغرف.</p><div id="owner-games-list" class="mu" style="padding:12px">جارٍ تحميل حالة الألعاب…</div></div>';
+ return `<section class="card owner-control-hero"><div class="owner-control-icon">🎮</div><div class="owner-control-title"><div class="owner-eyebrow">MIGO LIVE · GAME OPERATIONS</div><h4>مركز مراقبة وتحكم الألعاب</h4><p>متابعة أداء الألعاب والبلاغات، وإيقاف أو إعادة تشغيل أي لعبة من الخادم على جميع إصدارات التطبيق المتصلة.</p></div></section>
+ <div class="owner-control-stats"><div class="owner-control-stat"><span>جولات آخر 24 ساعة</span><b id="og-rounds">—</b></div><div class="owner-control-stat"><span>بلاغات مفتوحة</span><b id="og-issues">—</b></div><div class="owner-control-stat"><span>بلاغات حرجة</span><b id="og-critical">—</b></div></div>
+ <section class="card owner-control-card"><div class="owner-card-heading"><div><b>📈 صحة الألعاب ونتائجها</b><p class="mu">بيانات فعلية من جولات الخادم خلال آخر 24 ساعة</p></div><button class="btn o s" id="og-refresh">تحديث</button></div><div id="owner-games-list" class="mu">جارٍ تحميل حالة الألعاب…</div></section>
+ <section class="card owner-control-card"><div class="owner-card-heading"><div><b>🚨 بلاغات ومشاكل المستخدمين</b><p class="mu">أعطال، نتائج غير صحيحة، مشاكل العملات وبطء التشغيل</p></div><select class="in" id="og-filter" style="width:auto;margin:0"><option value="">الكل</option><option value="open">مفتوح</option><option value="investigating">قيد الفحص</option><option value="resolved">تم الحل</option><option value="ignored">تم التجاهل</option></select></div><div id="og-reports" class="mu">جارٍ تحميل البلاغات…</div></section>
+ <div class="owner-info-note"><b>⚖️ نزاهة نتائج الألعاب</b><p>يعرض المركز عدد مرات الفوز والخسارة وإجمالي الرهانات والمكافآت ومعدل العائد الفعلي. لا توجد أداة لفرض خسارة على مستخدم بعينه أو تغيير نتيجة جولة بعد بدئها. أي تعديل مستقبلي لاحتمالات اللعبة يجب أن يكون معلنًا ومحددًا مسبقًا ويُسجل في سجل المالك.</p></div>`;
 }
 async function ownerGamesBind(m){
- const host=m.querySelector('#owner-games-list'); if(!host)return;
- const labels={'wheel-animals':'عجلة الحيوانات','fruit-luck':'فواكه الحظ','rocket-crash':'الصاروخ','big-warrior':'المحارب الكبير','pizza':'بيتزا','pizza-yam':'بيتزا يم'};
- const load=async()=>{try{
-  const data=await window.migoApi('/game-control/policy');
-  const games=Array.isArray(data.games)?data.games:[];
-  host.innerHTML=games.map(g=>'<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>'+esc(labels[g.id]||g.name||g.id)+'</b><div class="mu">'+(g.enabled?'متاحة للمستخدمين':'متوقفة')+'</div></div><button class="btn '+(g.enabled?'r':'g')+' s" data-game-toggle="'+esc(g.id)+'">'+(g.enabled?'إيقاف':'تشغيل')+'</button></div>').join('')||'<span class="mu">لا توجد ألعاب مسجلة</span>';
-  host.querySelectorAll('[data-game-toggle]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{await window.migoApi('/game-control/'+encodeURIComponent(btn.dataset.gameToggle),{method:'PUT',body:JSON.stringify({enabled:games.find(x=>x.id===btn.dataset.gameToggle)?.enabled===false})});toast('تم تحديث حالة اللعبة على الخادم');await load();window.dispatchEvent(new Event('migo:games-updated'))}catch(e){toast(e.message||'تعذر تحديث حالة اللعبة');btn.disabled=false}});
- }catch(e){host.textContent=e.message||'تعذر تحميل حالة الألعاب من الخادم'}};
+ if(!U()||U().role!=='owner')return toast('هذا القسم متاح لمالك التطبيق فقط');
+ const host=m.querySelector('#owner-games-list'),reports=m.querySelector('#og-reports');
+ const labels={'wheel-animals':'عجلة الحيوانات','fruit-luck':'فواكه الحظ','rocket-crash':'الصاروخ','big-warrior':'المحارب الكبير','pizza':'بيتزا'};
+ const fmtGame=n=>Number(n||0).toLocaleString('ar-EG');
+ const statusName={open:'مفتوح',investigating:'قيد الفحص',resolved:'تم الحل',ignored:'تم التجاهل'};
+ const load=async()=>{
+  host.textContent='جارٍ تحميل بيانات الألعاب من الخادم…';reports.textContent='جارٍ تحميل البلاغات…';
+  try{
+   const [health,issueData]=await Promise.all([
+    window.migoApi('/game-control/health'),
+    window.migoApi('/game-control/reports'+(m.querySelector('#og-filter').value?'?status='+encodeURIComponent(m.querySelector('#og-filter').value):''))
+   ]);
+   const games=Array.isArray(health.games)?health.games:[];
+   m.querySelector('#og-rounds').textContent=fmtGame(games.reduce((a,g)=>a+g.rounds,0));
+   m.querySelector('#og-issues').textContent=fmtGame(games.reduce((a,g)=>a+g.openIssues,0));
+   m.querySelector('#og-critical').textContent=fmtGame(games.reduce((a,g)=>a+g.criticalIssues,0));
+   host.innerHTML=games.map(g=>'<article class="owner-version-row"><div class="owner-version-main"><b>'+esc(labels[g.id]||g.name||g.id)+'</b><span class="owner-version-meta">'+(g.enabled?'🟢 متاحة':'🔴 متوقفة')+' · '+fmtGame(g.rounds)+' جولة · فوز '+fmtGame(g.wins)+' · خسارة '+fmtGame(g.losses)+'</span><span class="owner-version-meta">رهانات '+fmtGame(g.bets)+' · مكافآت '+fmtGame(g.payouts)+' · صافي '+fmtGame(g.net)+'</span><span class="owner-version-meta">معدل العائد الفعلي: '+(g.payoutRate===null?'لا توجد بيانات':g.payoutRate+'%')+' · بلاغات مفتوحة '+fmtGame(g.openIssues)+' · معلقة '+fmtGame(g.pending)+'</span></div><button class="btn '+(g.enabled?'r':'g')+' s" data-game-toggle="'+esc(g.id)+'">'+(g.enabled?'إيقاف اللعبة':'تشغيل اللعبة')+'</button></article>').join('')||'<div class="owner-empty-state">لا توجد ألعاب مسجلة</div>';
+   host.querySelectorAll('[data-game-toggle]').forEach(btn=>btn.onclick=async()=>{
+    const game=games.find(x=>x.id===btn.dataset.gameToggle);if(!game)return;
+    const action=game.enabled?'إيقاف':'تشغيل';
+    if(!confirm('هل تريد '+action+' لعبة '+(labels[game.id]||game.name)+' لجميع المستخدمين؟'))return;
+    btn.disabled=true;
+    try{await window.migoApi('/game-control/'+encodeURIComponent(game.id),{method:'PUT',body:JSON.stringify({enabled:!game.enabled})});toast('تم '+action+' اللعبة على الخادم');await load();window.dispatchEvent(new Event('migo:games-updated'))}
+    catch(e){toast(e.message||'تعذر تحديث حالة اللعبة');btn.disabled=false}
+   });
+   const items=Array.isArray(issueData.reports)?issueData.reports:[];
+   reports.innerHTML=items.map(r=>'<article class="card"><div class="row"><b class="grow">'+esc(labels[r.gameId]||r.gameId)+'</b><span class="badge">'+esc(statusName[r.status]||r.status)+'</span><span class="badge">'+esc(r.severity)+'</span></div><div class="mu" style="margin-top:6px">'+esc(r.user?.displayName||r.user?.username||'مستخدم')+' · ID '+esc(r.user?.uid||'—')+' · '+new Date(r.createdAt).toLocaleString('ar-EG')+'</div><p>'+esc(r.message)+'</p><div class="mu">التصنيف: '+esc(r.category)+' · إصدار التطبيق: '+esc(r.appVersion||'غير محدد')+' · الجولة: '+esc(r.roundId||'—')+'</div><textarea class="in" data-note="'+esc(r._id)+'" rows="2" placeholder="ملاحظة المالك">'+esc(r.ownerNote||'')+'</textarea><div class="row" style="margin-top:8px"><select class="in grow" data-status="'+esc(r._id)+'"><option value="open" '+(r.status==='open'?'selected':'')+'>مفتوح</option><option value="investigating" '+(r.status==='investigating'?'selected':'')+'>قيد الفحص</option><option value="resolved" '+(r.status==='resolved'?'selected':'')+'>تم الحل</option><option value="ignored" '+(r.status==='ignored'?'selected':'')+'>تجاهل</option></select><button class="btn o s" data-save-report="'+esc(r._id)+'">حفظ</button></div></article>').join('')||'<div class="owner-empty-state">لا توجد بلاغات بهذه الحالة</div>';
+   reports.querySelectorAll('[data-save-report]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.saveReport;btn.disabled=true;try{await window.migoApi('/game-control/reports/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({status:reports.querySelector('[data-status="'+id+'"]').value,note:reports.querySelector('[data-note="'+id+'"]').value})});toast('تم تحديث البلاغ');await load()}catch(e){toast(e.message||'تعذر حفظ البلاغ');btn.disabled=false}});
+  }catch(e){host.textContent=e.message||'تعذر تحميل صحة الألعاب';reports.textContent=e.message||'تعذر تحميل البلاغات'}
+ };
+ m.querySelector('#og-refresh').onclick=load;
+ m.querySelector('#og-filter').onchange=load;
  await load();
 }
 
@@ -1558,7 +1586,7 @@ function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
