@@ -10,6 +10,7 @@ on:
       - fix/global-owner-search-recharge-sync
       - fix/owner-dashboard-global-user-totals
       - feature/owner-financial-ledger
+      - feature/owner-live-monitoring-dashboard
   pull_request:
     paths:
       - "backend/**"
@@ -46,6 +47,7 @@ jobs:
           node --check backend/routes/wallet.js
           node --check backend/models/WalletTransaction.js
           node --check backend/test/owner-financial-ledger.test.js
+          node --check backend/test/owner-live-monitoring.test.js
           node --check backend/routes/announcements.js
           node --check backend/models/Announcement.js
       - name: Run backend tests
