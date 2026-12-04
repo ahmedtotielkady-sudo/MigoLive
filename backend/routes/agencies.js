@@ -220,7 +220,7 @@ router.post("/owner", async (req, res, next) => {
       const rawManagerUid = String(req.body.managerUid || "").normalize("NFKC").trim()
         .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
         .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-        .replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\\s]*/i, "");
+        .replace(/^[#＃\s]*(?:id|uid|آي ?دي|ايدي)[:：#＃\s]*/i, "");
       const managerUid = Number(rawManagerUid);
       if (!["host", "recharge"].includes(type)) throw httpError(400, "نوع الوكالة غير صحيح");
       if (name.length < 2 || name.length > 80) throw httpError(400, "اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا");
@@ -292,6 +292,8 @@ router.delete("/owner/:agencyId", async (req, res) => {
       await audit(session, actor, "agency.permanently_deleted", "agency", agencyId, req.body && req.body.reason || "حذف نهائي للوكالة", snapshot);
       deleted = snapshot;
     });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:agencies-updated", { action: "deleted", agencyCode: deleted.agencyCode, agencyId: req.params.agencyId });
     return res.json({ ok: true, deleted: true, agency: deleted, message: "تم حذف الوكالة نهائيًا" });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حذف الوكالة نهائيًا" });
