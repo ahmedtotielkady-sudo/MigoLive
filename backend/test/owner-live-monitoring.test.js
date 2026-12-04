@@ -39,3 +39,22 @@ test("admin credit writes the same ledger type used by idempotent retries", () =
   assert.match(creditRoute, /type: "admin_adjustment"/);
   assert.match(creditRoute, /existing\.type !== "admin_adjustment"/);
 });
+
+test("owner member management reads all existing and new accounts from the server", () => {
+  const adminUsers = fs.readFileSync(path.join(__dirname, "..", "routes", "admin-users.js"), "utf8");
+  assert.match(adminUsers, /router\.get\("\/"/);
+  assert.match(adminUsers, /User\.find\(filter\)/);
+  assert.match(adminUsers, /router\.post\("\/:uid\/ban"/);
+  assert.match(adminUsers, /router\.post\("\/:uid\/unban"/);
+  assert.match(adminUsers, /router\.patch\("\/:uid"/);
+  assert.match(adminUsers, /router\.post\("\/:uid\/logout"/);
+  assert.match(adminUsers, /router\.post\("\/:uid\/reset-password"/);
+  assert.match(adminUsers, /activeUsers:/);
+  assert.match(adminUsers, /bannedUsers:/);
+  assert.match(adminUsers, /actor\.role !== "owner"/);
+  assert.match(frontend, /function ownerUsersHTML\(\)/);
+  assert.match(frontend, /function ownerUsersBind\(m\)/);
+  assert.match(frontend, /window\.migoApi\('\/admin\/users\?/);
+  assert.match(frontend, /data-ou-action="password"/);
+  assert.match(frontend, /data-ou-action="logout"/);
+});
