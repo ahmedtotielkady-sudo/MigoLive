@@ -358,13 +358,17 @@ async function seatSnapshot(room) {
           await livekitRemove(roomCode, socket.auth.sub);
           const user = ctx && ctx.user || await User.findById(socket.auth.sub).select("_id uid").lean();
           if (user) {
+            const leavingWasHost = String((ctx && ctx.room && ctx.room.hostUser) || "") === String(user._id);
+            const update = { $pull: { speakerSeats: { userId: user._id } } };
+            if (leavingWasHost) update.$set = { hostUser: null };
             const updatedRoom = await Room.findOneAndUpdate(
               { roomCode, status: "open", systemVersion: 2 },
-              { $pull: { speakerSeats: { userId: user._id } } },
+              update,
               { new: true }
-            ).select("speakerSeats").lean();
+            ).select("speakerSeats hostUser").lean();
             if (updatedRoom) {
               emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updatedRoom) });
+              if (leavingWasHost) emitRoom(roomCode, "room:host-account", { uid: null });
             }
             emitRoom(roomCode, "mic:state", { uid: user.uid, enabled: false });
             emitRoom(roomCode, "hand:state", { uid: user.uid, raised: false });
