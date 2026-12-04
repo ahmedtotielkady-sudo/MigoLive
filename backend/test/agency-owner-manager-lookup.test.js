@@ -72,3 +72,10 @@ test("owner agency list returns the legacy ID for a manager account", () => {
   assert.ok(agencies.includes('select("_id uid legacyUid displayName username status")'));
   assert.ok(agencies.includes("uid: manager.uid || Number(manager.legacyUid)"));
 });
+
+
+test("legacy UID login uses the historical ID and returns a normalized session UID", () => {
+  const auth = fs.readFileSync(path.join(root, "routes", "auth.js"), "utf8");
+  assert.ok(auth.includes("{ legacyUid: String(byUid) }"));
+  assert.ok(auth.includes("uid: user.uid || Number(user.legacyUid)"));
+});
