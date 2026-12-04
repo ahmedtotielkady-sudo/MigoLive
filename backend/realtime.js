@@ -2,6 +2,7 @@ const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const Room = require("./models/Room");
+const MaintenancePolicy = require("./models/MaintenancePolicy");
 const User = require("./models/User");
 const MicLease = require("./models/MicLease");
 const RoomPresence = require("./models/RoomPresence");
@@ -41,7 +42,14 @@ function attachRealtime(httpServer, allowedOrigins) {
       socket.auth = claims;
       // Only trusted owner/admin sessions join the private owner notification room.
       const account = await User.findById(claims.sub).select("role").lean();
+      socket.data.isOwner = !!(account && account.role === "owner");
       if (account && (account.role === "owner" || account.role === "admin")) socket.data.isPrivileged = true;
+      const maintenance = await MaintenancePolicy.findById("global").lean();
+      const now = new Date();
+      const maintenanceActive = !!(maintenance && maintenance.enabled === true &&
+        (!maintenance.startsAt || now >= new Date(maintenance.startsAt)) &&
+        (!maintenance.endsAt || now < new Date(maintenance.endsAt)));
+      if (maintenanceActive && !socket.data.isOwner) return next(new Error("MAINTENANCE_MODE"));
       next();
     } catch (_error) { next(new Error("INVALID_TOKEN")); }
   });
@@ -188,6 +196,20 @@ async function seatSnapshot(room) {
   }
 
   io.on("connection", socket => {
+    // Re-check on every incoming event so already-connected clients cannot
+    // continue room, mic, or game realtime actions during maintenance.
+    socket.use(async (_packet, next) => {
+      try {
+        if (socket.data.isOwner) return next();
+        const maintenance = await MaintenancePolicy.findById("global").lean();
+        const now = new Date();
+        const active = !!(maintenance && maintenance.enabled === true &&
+          (!maintenance.startsAt || now >= new Date(maintenance.startsAt)) &&
+          (!maintenance.endsAt || now < new Date(maintenance.endsAt)));
+        if (active) return next(new Error("MAINTENANCE_MODE"));
+        return next();
+      } catch (error) { return next(error); }
+    });
     socket.join("user:" + String(socket.auth.sub));
     if (socket.data.isPrivileged) socket.join("owners");
     socket.join("game:veggie");
