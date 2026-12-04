@@ -158,11 +158,17 @@ function attachRealtime(httpServer, allowedOrigins) {
 
   async function memberContext(socket, roomCode) {
     const room = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
-      .select("roomCode owner hostUser members speakerSeats").lean();
+      .select("roomCode owner hostUser members speakerSeats settings").lean();
     if (!room || !room.members.some(id => String(id) === socket.auth.sub)) return null;
     const user = await User.findById(socket.auth.sub).select("uid displayName role").lean();
     if (!user) return null;
-    return { room, user, isOwner: String(room.owner) === socket.auth.sub, isHost: String(room.hostUser || "") === socket.auth.sub, isController: String(room.owner) === socket.auth.sub || String(room.hostUser || "") === socket.auth.sub, isAdmin: user.role === "admin" || user.role === "owner" };
+    const settings = room.settings || {};
+    const appointedHost = Array.isArray(settings.hostUids) && settings.hostUids.map(Number).includes(Number(user.uid));
+    const appointedAdmin = Array.isArray(settings.adminUids) && settings.adminUids.map(Number).includes(Number(user.uid));
+    const isOwner = String(room.owner) === socket.auth.sub;
+    const isHost = String(room.hostUser || "") === socket.auth.sub || appointedHost;
+    const isRoomAdmin = appointedAdmin || user.role === "admin" || user.role === "owner";
+    return { room, user, isOwner, isHost, isRoomAdmin, isController: isOwner || isHost || isRoomAdmin, isAdmin: isRoomAdmin };
   }
 
 async function seatSnapshot(room) {
