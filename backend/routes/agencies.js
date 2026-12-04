@@ -395,20 +395,6 @@ router.post("/owner/:agencyId/credit", async (req, res) => {
       await audit(session, actor, "agency.balance.credit", "agency", agency._id, reason, { amountCoins, before, after: agency.balanceCoins, ledgerId: String(entry._id) });
       result = { agency: safeAgency(agency), transactionId: String(entry._id), repeated: false };
     });
-    if (result && !result.repeated && hostUserId) {
-      const io = req.app.get("io");
-      if (io) {
-        const update = {
-          action: "host-transferred", uid: hostUid, userId: hostUserId,
-          fromAgencyId: result.fromAgencyId, toAgency: targetAgencySnapshot,
-          membershipId: result.membershipId, updatedAt: new Date().toISOString()
-        };
-        io.to("user:" + hostUserId).emit("agency:membership-updated", update);
-        io.emit("owner:agency-members-updated", update);
-        io.emit("agency:members-updated", update);
-        io.emit("owner:agencies-updated", update);
-      }
-    }
     return res.json({ ok: true, ...result });
   } catch (error) {
     if (error && error.code === 11000) {
@@ -589,6 +575,20 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
         toAgencyId: String(targetAgency._id), membershipId: String(nextMembership._id)
       };
     });
+    if (result && !result.repeated && hostUserId) {
+      const io = req.app.get("io");
+      if (io) {
+        const update = {
+          action: "host-transferred", uid: hostUid, userId: hostUserId,
+          fromAgencyId: result.fromAgencyId, toAgency: targetAgencySnapshot,
+          membershipId: result.membershipId, updatedAt: new Date().toISOString()
+        };
+        io.to("user:" + hostUserId).emit("agency:membership-updated", update);
+        io.emit("owner:agency-members-updated", update);
+        io.emit("agency:members-updated", update);
+        io.emit("owner:agencies-updated", update);
+      }
+    }
     return res.json({ ok: true, ...result });
   } catch (error) {
     if (error && error.code === 11000) {
