@@ -203,7 +203,7 @@ router.patch("/:uid", async (req, res, next) => {
     if (!Number.isSafeInteger(uid) || uid < 1) {
       return res.status(400).json({ ok: false, message: "رقم العضو غير صحيح" });
     }
-    const target = await User.findOne({ uid });
+    const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] });
     if (!target) return res.status(404).json({ ok: false, message: "العضو غير موجود" });
     if (target.role === "owner") {
       return res.status(403).json({ ok: false, message: "لا يمكن تعديل صلاحيات مالك التطبيق" });
