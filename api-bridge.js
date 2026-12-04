@@ -874,7 +874,6 @@
         });
         window.MigoRealtime=Object.freeze({
           join:async roomCode=>{const code=Number(roomCode);if(!Number.isSafeInteger(code))return {ok:false,error:'INVALID_ROOM'};const result=await roomRequest('room:join',{roomCode:code});if(result.ok)activeRoomCode=code;return result;},
-          leave:async()=>{const result=await roomRequest('room:leave');if(result.ok)activeRoomCode=null;return result;},
           sendChat:text=>roomRequest('room:chat:send',{text:String(text||'')}),
           takeSeat:seat=>roomRequest('seat:take',{seat:Number(seat)}),
           leaveSeat:()=>roomRequest('seat:leave'),
