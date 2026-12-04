@@ -1498,11 +1498,67 @@ async function ownerGamesBind(m){
  }catch(e){host.textContent=e.message||'تعذر تحميل حالة الألعاب من الخادم'}};
  await load();
 }
+
+function ownerFinancialHTML(){
+ if(!U()||U().role!=='owner')return '<div class="card">السجل المالي متاح لمالك التطبيق فقط.</div>';
+ return `<div class="card"><div class="row"><div class="grow"><b>📊 الإحصائيات المالية</b><div class="mu">أرقام مباشرة من قاعدة بيانات الخادم</div></div><span class="badge">المالك</span></div>
+ <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
+ <div class="card"><div class="mu">عدد المستخدمين</div><b id="of-users">—</b></div><div class="card"><div class="mu">إجمالي العملات</div><b id="of-coins">—</b></div>
+ <div class="card"><div class="mu">المستخدمون الذين سجلوا دخول آخر 5 دقائق</div><b id="of-online">—</b></div><div class="card"><div class="mu">المستخدمون الجدد آخر 24 ساعة</div><b id="of-newusers">—</b></div><div class="card"><div class="mu">الغرف المفتوحة الآن</div><b id="of-rooms">—</b></div><div class="card"><div class="mu">الجولات قيد التسوية</div><b id="of-rounds">—</b></div><div class="card"><div class="mu">إجمالي الحركات</div><b id="of-count">—</b></div><div class="card"><div class="mu">إجمالي الحركات الدائنة (تشمل التحويلات والهدايا)</div><b id="of-credit">—</b></div>
+ <div class="card"><div class="mu">إجمالي الحركات المدينة (تشمل الرهانات)</div><b id="of-debit">—</b></div><div class="card"><div class="mu">حالة الخادم وقاعدة البيانات</div><b id="of-server">جارٍ الفحص…</b></div></div>
+ <div id="of-breakdown" class="mu" style="margin-top:10px"></div><button class="btn o s w" id="of-refresh" style="margin-top:10px">تحديث الإحصائيات</button></div>
+ <div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">الشحن والخصم والتحويلات والهدايا والألعاب ورسوم الوكالات</div></div><span class="badge">سجل الخادم</span></div>
+ <div class="row" style="gap:8px;margin-top:10px"><input class="in grow" id="of-uid" inputmode="numeric" placeholder="بحث برقم ID المستخدم" style="margin:0"><button class="btn o s" id="of-search">بحث</button><button class="btn o s" id="of-reset">الكل</button></div>
+ <div id="of-summary" class="mu" style="margin:10px 0">جارٍ تحميل الحركات المالية…</div><div id="of-list"></div><div class="row" style="margin-top:10px"><button class="btn o s grow" id="of-prev">السابق</button><span class="mu" id="of-page">1</span><button class="btn o s grow" id="of-next">التالي</button></div><div class="err" id="of-error" role="alert"></div></div>
+ <div class="card"><b>ملاحظة تدقيق</b><p class="mu">الرصيد قبل وبعد يظهر عندما يكون مسجلًا مع العملية. الحركات القديمة التي لم تتضمن هذه البيانات ستظهر بعلامة —؛ لن يتم تخمين أرصدتها.</p></div>`;
+}
+async function ownerFinancialBind(m){
+ if(!U()||U().role!=='owner')return toast('السجل المالي للمالك فقط');
+ const $f=id=>m.querySelector('#'+id);let page=1,total=0,uid='';
+ const labels={admin_adjustment:'شحن من الإدارة',admin_deduction:'خصم من الإدارة',transfer:'تحويل',gift:'هدية',game_bet:'رهان لعبة',game_reward:'مكسب لعبة',agency_charge:'شحن عبر وكالة'};
+ const loadOverview=async()=>{
+  const refresh=$f('of-refresh');if(refresh)refresh.disabled=true;
+  try{
+   const d=await window.migoApi('/wallet/admin/overview'),types=d.byType||{};
+   $f('of-users').textContent=fmt(d.users||0);$f('of-coins').textContent=fmt(d.totalCoins||0);$f('of-online').textContent=fmt(d.activeUsers5m||0);$f('of-newusers').textContent=fmt(d.newUsers24h||0);$f('of-rooms').textContent=fmt(d.openRooms||0);$f('of-rounds').textContent=fmt(d.activeRounds||0);
+   const count=Object.values(types).reduce((n,x)=>n+(Number(x.count)||0),0);
+   const credits=['admin_adjustment','game_reward','gift','agency_charge','transfer'].reduce((n,k)=>n+(Number(types[k]?.amount)||0),0);
+   const debits=['admin_deduction','game_bet'].reduce((n,k)=>n+(Number(types[k]?.amount)||0),0);
+   $f('of-count').textContent=fmt(count);$f('of-credit').textContent=fmt(credits);$f('of-debit').textContent=fmt(debits);
+   $f('of-server').textContent=d.server?.database==='connected'?'متصل · قاعدة البيانات متصلة · تشغيل '+fmt(d.server.uptimeSeconds||0)+' ثانية':'الخادم متاح · قاعدة البيانات غير متصلة';
+   $f('of-breakdown').textContent=Object.entries(types).map(([k,v])=>(labels[k]||k)+': '+fmt(v.count)+' عملية / '+fmt(v.amount)+' عملة').join(' · ')||'لا توجد حركات مسجلة';
+  }catch(e){$f('of-server').textContent='تعذر الاتصال بالخادم';}
+  finally{if(refresh)refresh.disabled=false}
+ };
+ const load=async()=>{
+  const list=$f('of-list'),err=$f('of-error');err.textContent='';list.innerHTML='<div class="mu">جارٍ تحميل السجل…</div>';
+  try{
+   const qs=new URLSearchParams({page:String(page),limit:'30'});if(uid)qs.set('uid',uid);
+   const data=await window.migoApi('/wallet/admin/transactions?'+qs.toString());
+   total=Number(data.total)||0;$f('of-summary').textContent='إجمالي العمليات المطابقة: '+fmt(total);$f('of-page').textContent='صفحة '+page;
+   list.innerHTML=(data.transactions||[]).map(x=>{
+    const actor=x.actor?(x.actor.displayName||x.actor.username||('ID '+(x.actor.uid||''))):'غير مسجل';
+    const target=x.target?(x.target.displayName||x.target.username||('ID '+(x.target.uid||''))):'غير معروف';
+    const before=Number.isSafeInteger(x.beforeBalance)?fmt(x.beforeBalance):'—',after=Number.isSafeInteger(x.afterBalance)?fmt(x.afterBalance):'—';
+    const when=x.createdAt?new Date(x.createdAt).toLocaleString('ar-EG'):'—';
+    const amount=(x.type==='admin_deduction'||x.type==='game_bet'?'−':'+')+fmt(x.amount);
+    return '<div class="card" style="margin:8px 0"><div class="row"><b>'+esc(labels[x.type]||x.type)+'</b><b dir="ltr">'+amount+' 🪙</b></div><div class="mu">المنفذ: '+esc(actor)+' · المستخدم: '+esc(target)+'</div><div class="row mu"><span>قبل: '+before+'</span><span>بعد: '+after+'</span></div><div class="mu">'+esc(x.description||'')+' · '+esc(when)+'</div></div>';
+   }).join('')||'<div class="mu">لا توجد عمليات مطابقة.</div>';
+   $f('of-prev').disabled=page<=1;$f('of-next').disabled=page*30>=total;
+  }catch(e){list.innerHTML='';err.textContent=e.message||'تعذر تحميل السجل المالي'}
+ };
+ $f('of-refresh').onclick=loadOverview;
+ $f('of-search').onclick=()=>{uid=$f('of-uid').value.trim();page=1;load()};
+ $f('of-reset').onclick=()=>{$f('of-uid').value='';uid='';page=1;load()};
+ $f('of-prev').onclick=()=>{if(page>1){page--;load()}};
+ $f('of-next').onclick=()=>{if(page*30<total){page++;load()}};
+ await Promise.all([loadOverview(),load()]);
+}
 function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
@@ -1512,6 +1568,7 @@ function rOwner(m){
   if(ot==='tp')body=DB.topups.length?DB.topups.map((t,i)=>`<div class="card"><div class="row"><div class="grow"><b>${esc(DB.users[t.user]?DB.users[t.user].name:t.user)}</b> — ${t.amount} عملة<div class="mu">من: <span dir="ltr">${esc(t.from)}</span> · ${t.t}${t.pack?` · باقة ${fmt(t.pack.price)} ${esc(DB.settings.cur)}`:''}</div></div><span class="badge">${{pending:'جديد',ok:'مقبول',no:'مرفوض'}[t.status]}</span></div><img class="thumb" src="${esc(t.img)}" alt="إيصال">${t.status==='pending'?`<div class="row" style="margin-top:8px"><button class="btn s grow" data-tok="${i}">قبول وشحن</button><button class="btn r s grow" data-tno="${i}">رفض</button></div>`:''}</div>`).join(''):'<p class="mu">لا توجد طلبات شحن</p>';
   if(ot==='set')body=`<div class="card"><b>رقم محفظة الشحن</b><div class="sp"></div><input class="in" id="sw" dir="ltr" inputmode="tel" value="${esc(DB.settings.wallet||'')}" placeholder="رقم المحفظة"><button class="btn g w" id="ssw">حفظ</button></div>
   <div class="card"><b>أيقونات الألعاب</b>${Object.entries(GM).map(([k,g])=>`<div class="row" style="margin-top:8px"><div class="gi">${gicon(k)}</div><b class="grow">${g.n}</b><label class="btn o s" for="gi-${k}">رفع</label><input type="file" accept="image/*" class="hide" id="gi-${k}" data-gi="${k}"></div>`).join('')}</div>`;
+  if(ot==='finance')body=ownerFinancialHTML();
   if(ot==='coins')body=`<div class="card"><b>منح عملات</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم"><input class="in" id="am" type="number" placeholder="العدد (سالب للخصم)"><div class="err" id="er"></div><button class="btn g w" id="go">تنفيذ</button></div>
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
   if(ot==='agents')body=agentsOwnerHTML(agents);
@@ -1560,6 +1617,7 @@ function rOwner(m){
   if(ot==='vipplans')localVipPlansBind(m);
   if(ot==='localsec')localSecurityBind(m);
   if(ot==='coins')packsOwnerBind(m);
+  if(ot==='finance')ownerFinancialBind(m);
   m.querySelectorAll('[data-lk]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.lk];a.locked=!a.locked;logIt('مالك',`${a.locked?'قفل':'فتح'} الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const a=DB.users[b.dataset.rm];a.role='user';a.locked=false;logIt('مالك',`إزالة الوكيل ${a.name}`);render()});
   m.querySelectorAll('[data-bn]').forEach(b=>b.onclick=()=>{banFor=banFor===b.dataset.bn?null:b.dataset.bn;render()});
@@ -1773,7 +1831,7 @@ function ownerDashboardHTML(tabsO=[]){
  const securityCards=tabsO.filter(([k])=>['versions','devices'].includes(k)).map(x=>renderOwnerCard(x,true)).join('');
  return `<section class="owner-summary card"><b>📊 ملخص التطبيق</b><div class="owner-stats">
  <div><span>الحسابات</span><b id="owner-global-user-count">جارٍ التحميل…</b></div><div><span>إجمالي عملات المستخدمين</span><b id="owner-global-coin-total">جارٍ التحميل…</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
- <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
+ <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>دخلوا آخر 5 دقائق</span><b id="owner-recent-login">جارٍ التحميل…</b></div><div><span>غرف مفتوحة بالخادم</span><b id="owner-open-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب معلقة</span><b id="owner-active-rounds">جارٍ التحميل…</b></div><div><span>حالة قاعدة البيانات</span><b id="owner-db-status">جارٍ الفحص…</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
  </div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
 }
@@ -1794,6 +1852,17 @@ function ownerDashboardBind(m){
     }
   };
   load();
+  const recent=m.querySelector('#owner-recent-login'),rooms=m.querySelector('#owner-open-rooms'),rounds=m.querySelector('#owner-active-rounds'),db=m.querySelector('#owner-db-status');
+  if(recent&&rooms&&rounds&&db){
+    window.migoApi('/wallet/admin/overview').then(data=>{
+      recent.textContent=fmt(data.activeUsers5m||0);
+      rooms.textContent=fmt(data.openRooms||0);
+      rounds.textContent=fmt(data.activeRounds||0);
+      db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
+    }).catch(()=>{
+      recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
+    });
+  }
 }
 window.__migoOwnerSectionBack=function(){
  if(tab==='owner'&&ot!=='dash'){ot='dash';banFor=null;render();return true}

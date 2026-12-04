@@ -4,6 +4,8 @@ const mongoose = require("mongoose");
 const crypto = require("crypto");
 function requestFingerprint(value) { return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 const User = require("../models/User");
+const Room = require("../models/Room");
+const GameRound = require("../models/GameRound");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const requireAuth = require("../middleware/requireAuth");
@@ -112,20 +114,20 @@ router.post("/transfer", async (req, res, next) => {
         result = { coins: sender.coins, transactionId: String(existing._id), repeated: true };
         return;
       }
-      const recipient = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid");
+      const recipient = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid username displayName");
       if (!recipient) throw Object.assign(new Error("المستلم غير موجود أو موقوف"), { status: 404 });
       if (String(recipient._id) === req.auth.sub) throw Object.assign(new Error("لا يمكنك التحويل إلى نفسك"), { status: 400 });
       const sender = await User.findOneAndUpdate(
         { _id: req.auth.sub, status: "active", coins: { $gte: amount } },
         { $inc: { coins: -amount } },
-        { new: true, session, projection: { coins: 1, uid: 1 } }
+        { new: true, session, projection: { coins: 1, uid: 1, username: 1, displayName: 1 } }
       );
       if (!sender) throw Object.assign(new Error("رصيدك غير كافٍ أو الحساب غير نشط"), { status: 409 });
-      const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: amount } }, { new: true, session, projection: { coins: 1 } });
+      const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: amount } }, { new: true, session, projection: { coins: 1, username: 1, displayName: 1 } });
       await Wallet.updateOne({ userId: sender._id }, { $set: { balance: sender.coins } }, { upsert: true, session });
       await Wallet.updateOne({ userId: recipient._id }, { $set: { balance: recipientAfter.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
-        from: sender._id, to: recipient._id, amount, type, description, idempotencyKey: key, requestHash
+        from: sender._id, to: recipient._id, actorUserId: sender._id, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - amount, afterBalance: Number(recipientAfter.coins), amount, type, description, idempotencyKey: key, requestHash
       }], { session });
       result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
     });
@@ -176,11 +178,11 @@ router.post("/admin/credit", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
-      const admin = await User.findById(req.auth.sub).session(session).select("role status");
+      const admin = await User.findById(req.auth.sub).session(session).select("role status username displayName");
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) {
         throw Object.assign(new Error("صلاحية الشحن للإدارة فقط"), { status: 403 });
       }
-      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins");
+      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
@@ -197,7 +199,7 @@ router.post("/admin/credit", async (req, res) => {
       const updated = await User.findOneAndUpdate(
         { _id: target._id, status: "active" },
         { $inc: { coins: amount } },
-        { new: true, session, projection: { uid: 1, coins: 1 } }
+        { new: true, session, projection: { uid: 1, username: 1, displayName: 1, coins: 1 } }
       );
       if (!updated) throw Object.assign(new Error("تعذر تحديث رصيد المستخدم"), { status: 409 });
       await Wallet.updateOne(
@@ -206,10 +208,8 @@ router.post("/admin/credit", async (req, res) => {
         { upsert: true, session }
       );
       const [tx] = await WalletTransaction.create([{
-        from: admin._id,
-        to: updated._id,
-        amount,
-        type: "admin_adjustment",
+        from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
+        type: "admin_deduction",
         description,
         idempotencyKey: key,
         requestHash
@@ -266,19 +266,19 @@ router.post("/admin/debit", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
-      const admin = await User.findById(req.auth.sub).session(session).select("role status");
+      const admin = await User.findById(req.auth.sub).session(session).select("role status username displayName");
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) {
         throw Object.assign(new Error("صلاحية الخصم للإدارة فقط"), { status: 403 });
       }
       const target = await User.findOne({ uid: targetUid, status: "active" })
-        .session(session).select("_id uid coins");
+        .session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
-        if (String(existing.from || "") !== String(target._id) ||
-            String(existing.to || "") !== String(admin._id) ||
-            existing.amount !== amount || existing.type !== "admin_adjustment" ||
+        if (String(existing.from || "") !== String(admin._id) ||
+            String(existing.to || "") !== String(target._id) ||
+            existing.amount !== amount || existing.type !== "admin_deduction" ||
             existing.description !== description || (existing.requestHash && existing.requestHash !== requestHash)) {
           throw Object.assign(new Error("معرّف العملية مستخدم لخصم مختلف"), { status: 409 });
         }
@@ -299,9 +299,7 @@ router.post("/admin/debit", async (req, res) => {
         { upsert: true, session }
       );
       const [tx] = await WalletTransaction.create([{
-        from: updated._id,
-        to: admin._id,
-        amount,
+        from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
         type: "admin_adjustment",
         description,
         idempotencyKey: key,
@@ -335,6 +333,82 @@ router.post("/admin/debit", async (req, res) => {
 
 
 // Owner/admin credit or debit by immutable numeric user ID only.
+// Owner-only immutable financial ledger for all wallet transactions.
+// Owner dashboard financial aggregates are computed from server-side records.
+router.get("/admin/overview", async (req, res) => {
+  try {
+    const owner = await User.findById(req.auth.sub).select("role status").lean();
+    if (!owner || owner.status !== "active" || owner.role !== "owner") {
+      return res.status(403).json({ ok: false, message: "إحصائيات المالك متاحة لمالك التطبيق فقط" });
+    }
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [users, newUsers24h, activeUsers5m, openRooms, activeRounds, roundStats, coins, grouped, recent, health] = await Promise.all([
+      User.countDocuments({}),
+      User.countDocuments({ createdAt: { $gte: since } }),
+      User.countDocuments({ lastLoginAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) }, status: "active" }),
+      Room.countDocuments({ status: "open" }),
+      GameRound.countDocuments({ status: "accepted" }),
+      GameRound.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: "$status", count: { $sum: 1 }, bet: { $sum: "$bet" }, payout: { $sum: "$payout" } } }]),
+      User.aggregate([{ $group: { _id: null, total: { $sum: { $ifNull: ["$coins", 0] } } } }]),
+      WalletTransaction.aggregate([{ $group: { _id: "$type", count: { $sum: 1 }, amount: { $sum: "$amount" } } }]),
+      WalletTransaction.find().sort({ createdAt: -1, _id: -1 }).limit(5).select("type amount createdAt").lean(),
+      Promise.resolve({ database: mongoose.connection.readyState === 1 ? "connected" : "disconnected", uptimeSeconds: Math.floor(process.uptime()) })
+    ]);
+    const byType = {};
+    for (const row of grouped) byType[row._id] = { count: row.count, amount: row.amount };
+    return res.json({ ok: true, users, newUsers24h, activeUsers5m, openRooms, activeRounds, rounds24h: roundStats, totalCoins: Number(coins[0] && coins[0].total) || 0, byType, recent, server: health });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "تعذر تحميل إحصائيات لوحة المالك" });
+  }
+});
+
+router.get("/admin/transactions", async (req, res) => {
+  try {
+    const owner = await User.findById(req.auth.sub).select("role status").lean();
+    if (!owner || owner.status !== "active" || owner.role !== "owner") {
+      return res.status(403).json({ ok: false, message: "سجل الحركات المالية متاح لمالك التطبيق فقط" });
+    }
+    const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+    const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 30));
+    const filter = {};
+    const type = String(req.query.type || "");
+    if (["admin_adjustment", "admin_deduction", "transfer", "gift", "game_bet", "game_reward", "agency_charge"].includes(type)) filter.type = type;
+    const uid = Number(req.query.uid);
+    if (req.query.uid && Number.isSafeInteger(uid) && uid > 0) {
+      const target = await User.findOne({ uid }).select("_id").lean();
+      filter.$or = target
+        ? [{ targetUserId: target._id }, { to: target._id }, { from: target._id }]
+        : [{ targetUserId: null, to: null, from: null, _id: null }];
+    }
+    const [total, rows] = await Promise.all([
+      WalletTransaction.countDocuments(filter),
+      WalletTransaction.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit)
+        .populate("actorUserId", "uid username displayName")
+        .populate("targetUserId", "uid username displayName")
+        .populate("from", "uid username displayName")
+        .populate("to", "uid username displayName")
+        .lean()
+    ]);
+    const person = value => value && typeof value === "object" ? {
+      uid: value.uid || null, username: value.username || "", displayName: value.displayName || ""
+    } : null;
+    return res.json({ ok: true, total, page, limit, transactions: rows.map(row => {
+      const actor = person(row.actorUserId) || (["admin_adjustment", "admin_deduction"].includes(row.type) ? person(row.from) : person(row.from));
+      const target = person(row.targetUserId) || person(row.to);
+      return {
+        id: String(row._id), type: row.type, amount: row.amount, description: row.description || "",
+        actor: actor || (row.actorName ? { displayName: row.actorName } : null),
+        target: target || (row.targetName ? { displayName: row.targetName } : null),
+        beforeBalance: Number.isSafeInteger(row.beforeBalance) ? row.beforeBalance : null,
+        afterBalance: Number.isSafeInteger(row.afterBalance) ? row.afterBalance : null,
+        createdAt: row.createdAt || null
+      };
+    }) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "تعذر تحميل السجل المالي" });
+  }
+});
+
 router.post("/admin/adjust", async (req, res) => {
   const targetUid = Number(req.body.targetUid);
   const signedAmount = Number(req.body.amount);
@@ -347,9 +421,9 @@ router.post("/admin/adjust", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
-      const admin = await User.findById(req.auth.sub).session(session).select("role status");
+      const admin = await User.findById(req.auth.sub).session(session).select("role status username displayName");
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) throw Object.assign(new Error("صلاحية التعديل للإدارة فقط"), { status: 403 });
-      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username");
+      const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("رقم ID غير موجود أو الحساب موقوف"), { status: 404 });
       const type = signedAmount < 0 ? "admin_deduction" : "admin_adjustment";
       const amount = Math.abs(signedAmount);
@@ -363,12 +437,12 @@ router.post("/admin/adjust", async (req, res) => {
       const updated = await User.findOneAndUpdate(
         { _id: target._id, status: "active", ...(signedAmount < 0 ? { coins: { $gte: amount } } : {}) },
         { $inc: { coins: signedAmount } },
-        { new: true, session, projection: { uid: 1, username: 1, coins: 1 } }
+        { new: true, session, projection: { uid: 1, username: 1, displayName: 1, coins: 1 } }
       );
       if (!updated) throw Object.assign(new Error("الرصيد غير كافٍ لإتمام الخصم"), { status: 409 });
       await Wallet.updateOne({ userId: updated._id }, { $set: { balance: updated.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
-        from: admin._id, to: updated._id, amount, type, description, idempotencyKey: key
+        from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount, type, description, idempotencyKey: key
       }], { session });
       result = { username: updated.username, uid: updated.uid, coins: updated.coins, transactionId: String(tx._id), repeated: false };
     });

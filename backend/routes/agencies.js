@@ -812,7 +812,7 @@ router.post("/:agencyId/charge", async (req, res) => {
       }
       const pkg = agency.packages.find(p => p.packageId === packageId && p.active);
       if (!pkg) throw httpError(404, "باقة الشحن غير متاحة");
-      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id uid coins");
+      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
       const existing = await AgencyLedger.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
@@ -837,7 +837,7 @@ router.post("/:agencyId/charge", async (req, res) => {
       if (!updatedUser) throw httpError(409, "تعذر تحديث محفظة المستخدم");
       await Wallet.updateOne({ userId: target._id }, { $set: { balance: updatedUser.coins } }, { upsert: true, session });
       const [walletTx] = await WalletTransaction.create([{
-        from: actor._id, to: target._id, amount: pkg.coins, type: "agency_charge",
+        from: actor._id, to: target._id, actorUserId: actor._id, targetUserId: target._id, actorName: actor.displayName || actor.username || "", targetName: updatedUser.displayName || updatedUser.username || "", beforeBalance: Number(updatedUser.coins) - pkg.coins, afterBalance: Number(updatedUser.coins), amount: pkg.coins, type: "agency_charge",
         description: "شحن عبر وكالة " + agency.agencyCode, idempotencyKey: key
       }], { session });
       const commissionMinor = Math.floor(pkg.priceMinor * pkg.commissionRateBps / 10000);
