@@ -1072,34 +1072,41 @@ function staffOwnerBind(m){
   const roleSelect=$('#sf-r'),submit=$('#sf-go'),input=$('#sf-u'),error=$('#sf-e');
   const updateActionLabel=()=>{submit.textContent=roleSelect.value==='user'?'إرجاع عضو عادي':'تعيين';};
   roleSelect.onchange=updateActionLabel;updateActionLabel();
-  submit.onclick=()=>{
-    const k=findUser(input.value);
-    if(!k)return error.textContent='المستخدم غير موجود';
-    const x=DB.users[k],role=roleSelect.value;
-    if(role==='user'){
-      if(x.role==='owner')return error.textContent='لا يمكن تغيير صلاحية مالك التطبيق';
-      if(x.role==='user')return error.textContent='هذا الحساب عضو عادي بالفعل';
-      if(!confirm('تأكيد إرجاع '+x.name+' إلى عضو عادي؟'))return;
-      const previousRole=x.role;x.role='user';
-      logIt('مالك',`إرجاع ${x.name} من ${ROLEL[previousRole]||previousRole} إلى عضو عادي`);
-      notify(k,'تم إرجاع حسابك إلى عضو عادي','sys');
-      notifyUserResult(k,'تم إلغاء صلاحيات الطاقم وإرجاع حسابك إلى عضو عادي');
-      save();toast('تم إرجاع العضو إلى عضو عادي');render();return;
-    }
-    if(x.role!=='user')return error.textContent='هذا المستخدم له دور بالفعل';
-    x.role=role;logIt('مالك',`تعيين ${x.name}: ${ROLEL[x.role]}`);
-    notify(k,`تم تعيينك: ${ROLEL[x.role]}`,'sys');
-    notifyUserResult(k,`تم تفعيل صلاحية ${ROLEL[x.role]} لحسابك`);
-    save();toast('تم التعيين');render();
+  const persistRole=async(user,role)=>{
+    const uid=Number(user&&user.uid);
+    if(!Number.isSafeInteger(uid)||uid<1)throw new Error('هذا الحساب غير مرتبط بمعرّف خادم صالح');
+    if(!window.migoApi)throw new Error('اتصال الخادم غير متاح؛ لم يتم تغيير الصلاحية');
+    return window.migoApi('/admin/users/'+encodeURIComponent(uid),{method:'PATCH',body:JSON.stringify({role})});
   };
-  m.querySelectorAll('[data-sfr]').forEach(b=>b.onclick=()=>{
-    const x=DB.users[b.dataset.sfr];if(!x||x.role==='owner')return;
-    const previousRole=x.role;x.role='user';
-    logIt('مالك',`إزالة ${x.name} من الطاقم وإرجاعه عضوًا عاديًا`);
-    notify(b.dataset.sfr,'تم إرجاع حسابك إلى عضو عادي','sys');
-    notifyUserResult(b.dataset.sfr,'تم إلغاء صلاحيات الطاقم وإرجاع حسابك إلى عضو عادي');
-    save();toast('تم إرجاع العضو إلى عضو عادي');render();
-  });
+  const setRole=async(key,role)=>{
+    const user=DB.users[key];
+    if(!user)return error.textContent='المستخدم غير موجود';
+    if(user.role==='owner')return error.textContent='لا يمكن تغيير صلاحية مالك التطبيق';
+    if(user.role===role)return error.textContent=role==='user'?'هذا الحساب عضو عادي بالفعل':'هذا المستخدم يحمل الصلاحية نفسها بالفعل';
+    if(role==='user'&&!confirm('تأكيد إرجاع '+user.name+' إلى عضو عادي؟'))return;
+    submit.disabled=true;error.textContent='جارٍ حفظ الصلاحية على الخادم…';
+    try{
+      await persistRole(user,role);
+      const previousRole=user.role;user.role=role;
+      logIt('مالك',role==='user'?'إرجاع '+user.name+' من '+(ROLEL[previousRole]||previousRole)+' إلى عضو عادي':'تعيين '+user.name+': '+(ROLEL[role]||role));
+      notify(key,role==='user'?'تم إرجاع حسابك إلى عضو عادي':'تم تعيينك: '+(ROLEL[role]||role),'sys');
+      notifyUserResult(key,role==='user'?'تم إلغاء صلاحيات الطاقم وإرجاع حسابك إلى عضو عادي':'تم تفعيل صلاحية '+(ROLEL[role]||role)+' لحسابك');
+      save();toast(role==='user'?'تم إرجاع العضو إلى عضو عادي':'تم تعيين الصلاحية وحفظها على الخادم');render();
+    }catch(e){error.textContent=e&&e.message?e.message:'تعذر حفظ الصلاحية على الخادم';}
+    finally{submit.disabled=false;}
+  };
+  submit.onclick=()=>{const key=findUser(input.value);if(!key)return error.textContent='المستخدم غير موجود';return setRole(key,roleSelect.value);};
+  m.querySelectorAll('[data-sfr]').forEach(b=>b.onclick=()=>setRole(b.dataset.sfr,'user'));
+  if(!window.__migoStaffRoleSyncBound){
+    window.__migoStaffRoleSyncBound=true;
+    window.addEventListener('migo:member-updated',event=>{
+      const serverUser=(event.detail||{}).user;
+      if(!serverUser||!Number.isSafeInteger(Number(serverUser.uid)))return;
+      const key=Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(serverUser.uid));
+      if(!key)return;
+      DB.users[key].role=serverUser.role;save();if(key===me)render();
+    });
+  }
 }
 function supportOwnerHTML(){return DB.tickets.length?DB.tickets.map((x,i)=>`<div class="card"><div class="row"><b class="grow">${esc(DB.users[x.user]?DB.users[x.user].name:x.user)}</b><span class="badge">${x.status==='open'?'مفتوحة':'مغلقة'}</span></div><div class="mu">${x.t}</div><div>${esc(x.txt)}</div>${x.reply?`<div class="mu">الرد: ${esc(x.reply)}</div>`:''}${x.status==='open'?`<div class="sp"></div><input class="in" data-rp="${i}" placeholder="اكتب الرد" maxlength="300"><button class="btn s w" data-rs="${i}">رد وإغلاق</button>`:''}</div>`).join(''):'<p class="mu">لا توجد شكاوى</p>'}
 function supportOwnerBind(m){m.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{const t=DB.tickets[b.dataset.rs],v=m.querySelector(`[data-rp="${b.dataset.rs}"]`).value.trim();if(!t||!v)return toast('اكتب الرد');t.reply=v;t.status='closed';notifyUserResult(t.user,'تم الرد على شكواك وإغلاق الطلب');logIt('دعم',`رد على شكوى ${DB.users[t.user]?DB.users[t.user].name:''}`);save();render()})}
