@@ -221,7 +221,7 @@ router.post("/owner", async (req, res, next) => {
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
       // Resolve against the canonical MongoDB users collection, not a device-local
       // cache. Legacy accounts may predate the status field; only an explicit ban blocks them.
-      const manager = await User.findOne({ uid: managerUid }).session(session).select("_id uid status");
+      const manager = await User.findOne({ $or: [{ uid: managerUid }, { legacyUid: String(managerUid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid status");
       if (!manager) throw httpError(404, "لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم");
       if (manager.status === "banned") throw httpError(403, "هذا الحساب موقوف ولا يمكن تعيينه مديرًا لوكالة");
       const numericCodes = await Agency.find({ agencyCode: /^\d+$/ }).select("agencyCode").session(session).lean();
@@ -420,7 +420,7 @@ router.post("/owner/:agencyId/manager", async (req, res) => {
       if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
       const agency = await Agency.findById(req.params.agencyId).session(session);
       if (!agency) throw httpError(404, "الوكالة غير موجودة");
-      const nextManager = await User.findOne({ uid: managerUid, status: "active" }).session(session).select("_id uid");
+      const nextManager = await User.findOne({ $or: [{ uid: managerUid }, { legacyUid: String(managerUid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid");
       if (!nextManager) throw httpError(404, "المدير الجديد غير موجود أو موقوف");
       const previousManagerId = String(agency.managerUserId);
       if (previousManagerId === String(nextManager._id)) {
@@ -474,7 +474,7 @@ router.get("/owner/hosts/:uid/transfers", async (req, res) => {
     await requireOwner(req.auth.sub);
     const uid = Number(req.params.uid);
     if (!Number.isSafeInteger(uid) || uid < 1) return res.status(400).json({ ok: false, message: "رقم المضيف غير صحيح" });
-    const host = await User.findOne({ uid }).select("_id uid").lean();
+    const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).select("_id uid legacyUid").lean();
     if (!host) return res.status(404).json({ ok: false, message: "المضيف غير موجود" });
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 30));
     const transfers = await HostAgencyTransfer.find({ hostUserId: host._id })
@@ -512,7 +512,7 @@ router.post("/owner/hosts/:uid/transfer", async (req, res) => {
         result = { repeated: true, transferId: String(prior._id), fromAgencyId: prior.fromAgencyId ? String(prior.fromAgencyId) : null, toAgencyId: String(prior.toAgencyId) };
         return;
       }
-      const host = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id uid");
+      const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid");
       if (!host) throw httpError(404, "المضيف غير موجود أو موقوف");
       const targetAgency = await Agency.findById(targetAgencyId).session(session);
       if (!targetAgency || targetAgency.type !== "host") throw httpError(404, "وكالة المضيفين المستهدفة غير موجودة");
@@ -654,7 +654,7 @@ router.patch("/:agencyId/requests/:uid", async (req, res) => {
       }
       const uid = Number(req.params.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
-      const target = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id");
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid");
       if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
       const request = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id, status: "pending" }).session(session);
       if (!request) throw httpError(404, "طلب الانضمام غير موجود");
@@ -743,7 +743,7 @@ router.post("/:agencyId/members", async (req, res) => {
       }
       const uid = Number(req.body.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
-      const target = await User.findOne({ uid, status: { $ne: "banned" } }).session(session).select("_id uid role");
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid role");
       if (!target) throw httpError(404, "لم يتم العثور على الحساب بهذا الـ ID في قاعدة بيانات الخادم أو أن الحساب موقوف");
       if (String(target._id) === String(agency.managerUserId)) throw httpError(409, "مدير الوكالة مسجل بالفعل");
       const memberType = agency.type === "host" ? "host" : "distributor";
@@ -790,7 +790,7 @@ router.post("/:agencyId/members/:uid/remove", async (req, res) => {
         if (!manager) throw httpError(403, "ليس لديك صلاحية إزالة الأعضاء");
       }
       const uid = Number(req.params.uid);
-      const target = await User.findOne({ uid }).session(session).select("_id");
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).session(session).select("_id uid legacyUid");
       if (!target) throw httpError(404, "المستخدم غير موجود");
       if (String(target._id) === String(agency.managerUserId)) throw httpError(403, "تغيير مدير الوكالة يتم من لوحة المالك");
       const member = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id }).session(session);
@@ -831,7 +831,7 @@ router.post("/:agencyId/charge", async (req, res) => {
       }
       const pkg = agency.packages.find(p => p.packageId === packageId && p.active);
       if (!pkg) throw httpError(404, "باقة الشحن غير متاحة");
-      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id uid coins username displayName");
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid coins username displayName");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
       const existing = await AgencyLedger.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
@@ -873,7 +873,7 @@ router.post("/:agencyId/charge", async (req, res) => {
     });
     const io = req.app.get("io");
     if (io && result) {
-      const target = await User.findOne({ uid }).select("_id").lean();
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).select("_id uid legacyUid").lean();
       if (target) io.to("user:" + String(target._id)).emit("wallet:updated", { uid, coins: result.coins });
     }
     return res.json({ ok: true, ...result });
@@ -882,7 +882,7 @@ router.post("/:agencyId/charge", async (req, res) => {
       try {
         const [existing, target, agency] = await Promise.all([
           AgencyLedger.findOne({ idempotencyKey: key }).lean(),
-          User.findOne({ uid }).select("_id coins").lean(),
+          User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).select("_id uid legacyUid coins").lean(),
           Agency.findById(req.params.agencyId).select("balanceCoins packages type").lean()
         ]);
         const pkg = agency && agency.packages.find(p => p.packageId === packageId && p.active);
