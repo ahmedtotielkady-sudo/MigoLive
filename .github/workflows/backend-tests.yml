@@ -47,7 +47,6 @@ jobs:
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
           node --check backend/routes/admin-users.js
-          node --check backend/routes/admin-users.js
           node --check backend/models/User.js
           node --check backend/test/agency-owner-manager-lookup.test.js
           node --check backend/routes/games.js
