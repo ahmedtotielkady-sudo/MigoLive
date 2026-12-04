@@ -1881,11 +1881,12 @@ function rAgency(m){
         const hostAgency=a.type==='host',role=manager?'مدير الوكالة':membership.type==='host'?'مضيف':'عضو';
         const status={active:'نشطة',pending:'قيد المراجعة',suspended:'موقوفة',closed:'مغلقة'}[a.status]||a.status||'—';
         const actions=manager?(hostAgency?
-          '<div class="sec" style="margin-top:12px"><button class="btn o s" data-host-add>إضافة / دعوة مضيف</button><button class="btn o s" data-host-list>المضيفون وسجلات الهدايا</button></div>':
+          '<div class="sec" style="margin-top:12px"><button class="btn o s" data-host-add>إرسال دعوة لمضيف</button><button class="btn o s" data-host-list>المضيفون وسجلات الهدايا</button></div>':
           '<div class="sec" style="margin-top:12px"><button class="btn o s" data-recharge>شحن عملات للمستخدمين</button></div>'):'';
         return '<article class="card" data-my-agency="'+safe(a.id)+'" data-agency-type="'+(hostAgency?'host':'recharge')+'" data-agency-packages="'+safe(JSON.stringify(a.packages||[]))+'"><b>🏢 '+safe(a.name)+'</b><div class="mu">كود الوكالة: <b>'+safe(a.agencyCode)+'</b> · '+(hostAgency?'وكالة مضيفين':'وكالة شحن')+'</div><div class="mu">صفتك: '+role+' · الحالة: '+safe(status)+'</div>'+actions+'<div class="sp"></div><div data-agency-details></div></article>';
       }).join(''):'<p class="mu">لا توجد وكالة مرتبطة بحسابك حاليًا.</p>';
-      box.innerHTML=out;
+      box.innerHTML=out+invitations.map(item=>{const a=item.agency||{};return '<article class="card"><b>📩 دعوة معلقة: '+safe(a.name)+'</b><div class="mu">'+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · كود '+safe(a.agencyCode)+'</div><div class="sec"><button class="btn g s" data-invite-accept="'+safe(a.id)+'">قبول الدعوة</button><button class="btn r s" data-invite-reject="'+safe(a.id)+'">رفض</button></div></article>'}).join('');
+      box.querySelectorAll('[data-invite-accept],[data-invite-reject]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{const accept=button.hasAttribute('data-invite-accept');await api('/agencies/'+encodeURIComponent(button.dataset.inviteAccept||button.dataset.inviteReject)+'/invitation',{method:'PATCH',body:JSON.stringify({action:accept?'accept':'reject'})});toast(accept?'تم قبول الدعوة وربط حسابك بالوكالة':'تم رفض الدعوة');await load()}catch(e){toast(e.message||'تعذر تحديث الدعوة');button.disabled=false}});
       box.querySelectorAll('[data-my-agency]').forEach(card=>{
         const id=card.dataset.myAgency,details=card.querySelector('[data-agency-details]'),type=card.dataset.agencyType;
         const showError=e=>{details.innerHTML='<p class="err">'+safe(e.message||'تعذر تحميل البيانات')+'</p>';};
