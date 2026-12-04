@@ -15,6 +15,7 @@ function view(room, userId) {
     ownerUid: room.owner && room.owner.uid,
     hostUid: null,
     membersCount: Array.isArray(room.members) ? room.members.length : 0,
+    memberUsers: (room.members || []).filter(member => member && member.uid).map(member => ({ uid: member.uid, displayName: member.displayName || "", username: member.username || "", avatar: member.avatar || "" })),
     capacity: room.capacity || 25,
     micCapacity: room.micCapacity || 24,
     settings: room.settings || {},
@@ -52,6 +53,7 @@ router.get("/", async (req, res, next) => {
     const rooms = await Room.find({ status: "open", systemVersion: 2 })
       .select("roomCode name description owner members capacity micCapacity settings isPrivate status createdAt")
       .populate("owner", "uid displayName")
+      .populate("members", "uid displayName username avatar")
       .sort({ updatedAt: -1 }).limit(500).lean();
     return res.json({ ok: true, rooms: rooms.map(r => view(r, req.auth.sub)) });
   } catch (error) { return next(error); }
