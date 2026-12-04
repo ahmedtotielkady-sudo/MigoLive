@@ -1425,8 +1425,15 @@
     bindEntry();
     new MutationObserver(()=>bindEntry()).observe(document.documentElement,{childList:true,subtree:true});
     setInterval(()=>{agencyCache=null;},10000);
-    window.addEventListener('migo:member-updated',()=>{agencyCache=null;myAgencyCache=null;myCheckedAt=0;bindEntry()});
-    window.addEventListener('migo:agency-membership-updated',()=>{agencyCache=null;myAgencyCache=null;myCheckedAt=0;bindEntry()});
+    const refreshAgencyViews=async()=>{
+      agencyCache=null;myAgencyCache=null;myCheckedAt=0;
+      await bindEntry();
+      const root=document.getElementById('migo-agency-directory');
+      if(root){try{await showAgencyDirectory(await getAgencies(true))}catch(_){}}
+    };
+    window.addEventListener('migo:member-updated',refreshAgencyViews);
+    window.addEventListener('migo:agency-membership-updated',refreshAgencyViews);
+    window.addEventListener('migo:agencies-updated',refreshAgencyViews);
     window.addEventListener('migo:agencies-updated',async()=>{
       agencyCache=null;myAgencyCache=null;myCheckedAt=0;await bindEntry();
       const root=document.getElementById('migo-agency-directory');
