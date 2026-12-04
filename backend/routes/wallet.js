@@ -432,6 +432,7 @@ router.post("/admin/adjust", async (req, res) => {
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) throw Object.assign(new Error("صلاحية التعديل للإدارة فقط"), { status: 403 });
       const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("رقم ID غير موجود أو الحساب موقوف"), { status: 404 });
+      if (target.role === "owner") throw Object.assign(new Error("لا يمكن تعديل رصيد مالك التطبيق"), { status: 403 });
       const type = signedAmount < 0 ? "admin_deduction" : "admin_adjustment";
       const amount = Math.abs(signedAmount);
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
