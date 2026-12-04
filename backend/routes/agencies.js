@@ -582,6 +582,7 @@ router.post("/:agencyId/request", async (req, res) => {
       const agency = await Agency.findById(req.params.agencyId).session(session);
       if (!agency || agency.status !== "active") throw httpError(404, "الوكالة غير متاحة");
       if (String(agency.managerUserId) === String(actor._id)) throw httpError(409, "أنت مدير هذه الوكالة بالفعل");
+      targetUserId = String(target._id); agencySnapshot = { id: String(agency._id), name: agency.name, agencyCode: agency.agencyCode, type: agency.type };
       const memberType = agency.type === "host" ? "host" : "distributor";
       const current = await AgencyMembership.findOne({
         userId: actor._id, memberType: "host", status: "active"
@@ -725,7 +726,7 @@ router.get("/:agencyId/members", async (req, res, next) => {
 router.post("/:agencyId/members", async (req, res) => {
   const session = await mongoose.startSession();
   try {
-    let result; let repeated = false;
+    let result; let repeated = false; let targetUserId = null; let agencySnapshot = null;
     await session.withTransaction(async () => {
       if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
       const agency = await Agency.findById(req.params.agencyId).session(session);
@@ -739,7 +740,7 @@ router.post("/:agencyId/members", async (req, res) => {
       }
       const uid = Number(req.body.uid);
       if (!Number.isSafeInteger(uid) || uid < 1) throw httpError(400, "رقم المستخدم غير صحيح");
-      const target = await User.findOne({ uid, status: "active" }).session(session).select("_id uid role");
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid role");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
       if (String(target._id) === String(agency.managerUserId)) throw httpError(409, "مدير الوكالة مسجل بالفعل");
       const memberType = agency.type === "host" ? "host" : "distributor";
@@ -765,6 +766,7 @@ router.post("/:agencyId/members", async (req, res) => {
       }
       await audit(session, actor, "agency.member.added", "agency", agency._id, req.body.reason || "إضافة عضو", { uid, memberType });
     });
+    const io = req.app.get("io"); if (io && targetUserId) { const payload = { action: "member-added", agency: agencySnapshot, uid: Number(req.body.uid) }; io.to("user:" + targetUserId).emit("agency:membership-updated", payload); io.emit("owner:agencies-updated", payload); }
     return res.status(201).json({ ok: true, membershipId: String(result._id), repeated });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "المستخدم مرتبط بالفعل بوكالة مضيفين نشطة" });
