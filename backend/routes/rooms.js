@@ -16,6 +16,7 @@ function view(room, userId) {
     hostUid: null,
     membersCount: Array.isArray(room.members) ? room.members.length : 0,
     capacity: room.capacity || 25,
+    micCapacity: room.micCapacity || 24,
     isPrivate: false,
     isMember: (room.members || []).some(id => String(id._id || id) === String(userId)),
     status: room.status,
@@ -71,6 +72,30 @@ router.post("/", async (req, res, next) => {
       { new: true, upsert: true, setDefaultsOnInsert: true }
     ).populate("owner", "uid displayName");
     return res.status(200).json({ ok: true, room: view(room, req.auth.sub) });
+  } catch (error) { return next(error); }
+});
+
+// Room owner controls the visible microphone-seat count (1..24).
+router.patch("/:roomCode/mic-capacity", async (req, res, next) => {
+  try {
+    const roomCode = Number(req.params.roomCode);
+    const micCapacity = Number(req.body.micCapacity);
+    if (!Number.isSafeInteger(roomCode) || !Number.isInteger(micCapacity) || micCapacity < 1 || micCapacity > 24) {
+      return res.status(400).json({ ok: false, message: "عدد المايكات يجب أن يكون من 1 إلى 24" });
+    }
+    const room = await Room.findOne({ roomCode, systemVersion: 2, status: "open" });
+    if (!room) return res.status(404).json({ ok: false, message: "الغرفة غير موجودة" });
+    if (String(room.owner) !== String(req.auth.sub)) {
+      return res.status(403).json({ ok: false, message: "مالك الغرفة فقط يمكنه تغيير عدد المايكات" });
+    }
+    const current = room.micCapacity || 24;
+    if (micCapacity < current) room.speakerSeats = (room.speakerSeats || []).filter(seat => seat.seat <= micCapacity);
+    room.micCapacity = micCapacity;
+    await room.save();
+    const payload = { roomCode, micCapacity, updatedAt: room.updatedAt };
+    const io = req.app.get("io");
+    if (io) io.to("room:" + roomCode).emit("room:mic-capacity-updated", payload);
+    return res.json({ ok: true, ...payload });
   } catch (error) { return next(error); }
 });
 
