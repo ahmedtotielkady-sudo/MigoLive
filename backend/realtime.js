@@ -329,6 +329,72 @@ async function seatSnapshot(room) {
       } catch (_error) { ack({ ok: false, error: "SERVER_ERROR" }); }
     });
 
+    // Explicit leave is authoritative: clear this socket's presence and release
+    // its mic lease; retain shared seat/audio state if another device for the same
+    // account is still present in this room.
+    socket.on("room:leave", async (_payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = Number(socket.data.roomCode);
+        if (!Number.isSafeInteger(roomCode) || !socketRooms.has(socket.id)) {
+          return ack({ ok: false, error: "NOT_IN_ROOM" });
+        }
+        const ctx = await memberContext(socket, roomCode);
+        await RoomPresence.deleteOne({
+          roomCode, userId: socket.auth.sub, socketId: socket.id
+        });
+        await releaseMic(roomCode, socket.auth.sub, socket.id);
+        socket.leave("room:" + roomCode);
+        socketRooms.delete(socket.id);
+        socket.data.roomCode = null;
+
+        const remainingPresence = await RoomPresence.find({
+          roomCode, expiresAt: { $gt: new Date() }
+        }).select("userId uid displayName").sort({ createdAt: 1 }).lean();
+        const sameUserStillPresent = remainingPresence.some(
+          row => String(row.userId) === String(socket.auth.sub)
+        );
+
+        if (!sameUserStillPresent) {
+          await livekitRemove(roomCode, socket.auth.sub);
+          const user = ctx && ctx.user || await User.findById(socket.auth.sub).select("_id uid").lean();
+          if (user) {
+            const updatedRoom = await Room.findOneAndUpdate(
+              { roomCode, status: "open", systemVersion: 2 },
+              { $pull: { speakerSeats: { userId: user._id } } },
+              { new: true }
+            ).select("speakerSeats").lean();
+            if (updatedRoom) {
+              emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updatedRoom) });
+            }
+            emitRoom(roomCode, "mic:state", { uid: user.uid, enabled: false });
+            emitRoom(roomCode, "hand:state", { uid: user.uid, raised: false });
+            emitRoom(roomCode, "room:peer-left", { socketId: socket.id, uid: user.uid });
+          }
+        }
+
+        const room = ctx && ctx.room || await Room.findOne({
+          roomCode, status: "open", systemVersion: 2
+        }).select("members owner hostUser").lean();
+        if (room) {
+          const memberIds = room.members || [];
+          const byUser = new Map();
+          for (const row of remainingPresence) {
+            if (!memberIds.some(id => String(id) === String(row.userId))) continue;
+            byUser.set(String(row.userId), {
+              uid: row.uid,
+              displayName: String(row.displayName || ""),
+              isOwner: String(row.userId) === String(room.owner),
+              isHost: String(row.userId) === String(room.hostUser || "")
+            });
+          }
+          emitRoom(roomCode, "room:roster", { roomCode, online: [...byUser.values()] });
+        }
+        return ack({ ok: true, roomCode });
+      } catch (_error) {
+        return ack({ ok: false, error: "SERVER_ERROR" });
+      }
+    });
+
     socket.on("room:chat:send", async (payload = {}, ack = () => {}) => {
       try {
         const roomCode = Number(socket.data.roomCode);
