@@ -608,10 +608,15 @@
       api('/rooms').then((data) => {
         const serverRooms = (data.rooms || []).map((r) => {
           const localId = Number(r.id);
+          (r.memberUsers || []).forEach((member) => {
+            const memberKey = String(member.username || member.uid).trim().toLowerCase();
+            if (!memberKey) return;
+            DB.users[memberKey] = Object.assign(DB.users[memberKey] || {}, { uid: Number(member.uid), name: member.displayName || ('عضو ' + member.uid), username: member.username || '', avatar: member.avatar || '', serverBacked: true });
+          });
           const prior = DB.rooms.find((x) => Number(x.id) === localId);
           const ownerKey = Object.keys(DB.users).find((k) => Number(DB.users[k].uid) === Number(r.ownerUid)) || '';
           const room = prior || { id: localId, seats: Array(25).fill(null), chat: [], online: [] };
-          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, micCapacity: r.micCapacity || 24, serverMember: r.isMember === true, pass: r.isPrivate ? true : false, isPrivate: r.isPrivate, mgr: !!(r.settings && r.settings.mgr), lucky: !!(r.settings && r.settings.lucky), free: !!(r.settings && r.settings.free), vipMin: Number(r.settings && r.settings.vipMin || 0), bg: r.settings && r.settings.background || '', img: r.settings && r.settings.image || '', hosts: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.hostUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), admins: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.adminUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), kicked: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.kickedUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))) });
+          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, micCapacity: r.micCapacity || 24, serverMember: r.isMember === true, pass: r.isPrivate ? true : false, isPrivate: r.isPrivate, mgr: !!(r.settings && r.settings.mgr), lucky: !!(r.settings && r.settings.lucky), free: !!(r.settings && r.settings.free), vipMin: Number(r.settings && r.settings.vipMin || 0), bg: r.settings && r.settings.background || '', img: r.settings && r.settings.image || '', hosts: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.hostUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), admins: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.adminUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), kicked: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.kickedUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), members: (r.memberUsers || []).map(member => String(member.username || member.uid).trim().toLowerCase()).filter(Boolean) });
           if (!Array.isArray(room.seats)) room.seats = Array(25).fill(null);
           return room;
         });
