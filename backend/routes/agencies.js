@@ -822,6 +822,47 @@ router.get("/mine", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+router.get("/:agencyId/hosts/:uid/gifts", async (req, res) => {
+  try {
+    if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
+    const uid = normalizeUid(req.params.uid);
+    if (!uid) return res.status(400).json({ ok: false, message: "رقم المضيف غير صحيح" });
+    const agency = await Agency.findById(req.params.agencyId).lean();
+    if (!agency || agency.type !== "host") return res.status(404).json({ ok: false, message: "وكالة المضيفين غير موجودة" });
+    await agencyAccess(req.auth.sub, agency, ["manager"]);
+    const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] })
+      .select("_id uid legacyUid username displayName avatar status").lean();
+    if (!host) return res.status(404).json({ ok: false, message: "المضيف غير موجود" });
+    const membership = await AgencyMembership.findOne({
+      agencyId: agency._id, userId: host._id, memberType: "host", status: "active"
+    }).lean();
+    if (!membership) return res.status(403).json({ ok: false, message: "هذا الحساب ليس مضيفًا نشطًا في وكالتك" });
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const [gifts, totals] = await Promise.all([
+      WalletTransaction.find({ to: host._id, type: "gift" })
+        .populate("from", "uid username displayName").sort({ createdAt: -1 }).limit(limit).lean(),
+      WalletTransaction.aggregate([
+        { $match: { to: host._id, type: "gift" } },
+        { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ])
+    ]);
+    return res.json({
+      ok: true,
+      host: { uid: host.uid || Number(host.legacyUid) || uid, username: host.username, displayName: host.displayName, avatar: host.avatar, status: host.status },
+      totalGifts: Number(totals[0] && totals[0].total) || 0,
+      giftCount: Number(totals[0] && totals[0].count) || 0,
+      gifts: gifts.map(g => ({
+        amount: Number(g.amount) || 0,
+        fromName: g.from && (g.from.displayName || g.from.username) || g.actorName || "مستخدم",
+        fromUid: g.from && (g.from.uid || Number(g.from.legacyUid)) || null,
+        createdAt: g.createdAt
+      }))
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل سجل هدايا المضيف" });
+  }
+});
+
 router.get("/:agencyId/members", async (req, res, next) => {
   try {
     if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
