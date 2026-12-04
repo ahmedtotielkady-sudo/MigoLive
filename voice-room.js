@@ -1091,6 +1091,17 @@
     setHostAccount: async uid => {
       if (!voiceSession) throw new Error("اتصال الغرفة غير جاهز");
       return emitAck(voiceSession.socket, "host:set-account", { uid:Number(uid) });
+    },
+    // Shared helper for the room-settings screen: build the supported 24 mic-seat choices.
+    populateMicSeatOptions: select => {
+      if (!select) return;
+      select.replaceChildren();
+      for(let n=1;n<=24;n++) {
+        const option=document.createElement("option");
+        option.value=String(n);
+        option.textContent="مايك "+n;
+        select.appendChild(option);
+      }
     }
   };
 })();
