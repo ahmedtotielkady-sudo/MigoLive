@@ -45,6 +45,10 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+// Owner-managed maintenance is persisted centrally and enforced before protected API routes.
+app.use("/api/maintenance", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/maintenance"));
+app.use("/api", require("./middleware/maintenanceGate"));
+
 app.use("/api/gifts", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/gifts"));
 
 app.use("/api/wallet", require("./routes/wallet"));
