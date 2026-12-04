@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const roomSchema = new mongoose.Schema({
   roomCode: { type: Number, required: true, unique: true, index: true },
+  systemVersion: { type: Number, default: 2, index: true },
   name: { type: String, required: true, trim: true, minlength: 2, maxlength: 50 },
   owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   hostUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
@@ -17,5 +18,9 @@ const roomSchema = new mongoose.Schema({
   status: { type: String, enum: ["open", "closed"], default: "open", index: true }
 }, { timestamps: true, versionKey: false });
 
-roomSchema.index({ status: 1, updatedAt: -1 });
+roomSchema.index({ status: 1, systemVersion: 1, updatedAt: -1 });
+roomSchema.index({ owner: 1, systemVersion: 1 }, {
+  unique: true,
+  partialFilterExpression: { systemVersion: 2 }
+});
 module.exports = mongoose.models.Room || mongoose.model("Room", roomSchema);
