@@ -7,6 +7,8 @@ const AppGamePolicySchema = new mongoose.Schema({
     type: Map,
     of: new mongoose.Schema({
       enabled: { type: Boolean, default: true },
+      // Monitoring threshold only; never used to alter random outcomes or payouts.
+      targetPayoutRate: { type: Number, min: 0, max: 1000, default: null },
       updatedAt: { type: Date, default: Date.now },
       updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }
     }, { _id: false }),
