@@ -185,6 +185,7 @@ router.post("/admin/credit", async (req, res) => {
       }
       const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
+      if (target.role === "owner") throw Object.assign(new Error("لا يمكن خصم عملات من مالك التطبيق"), { status: 403 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
@@ -271,9 +272,11 @@ router.post("/admin/debit", async (req, res) => {
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) {
         throw Object.assign(new Error("صلاحية الخصم للإدارة فقط"), { status: 403 });
       }
-      const target = await User.findOne({ uid: targetUid, status: "active" })
-        .session(session).select("_id uid coins username displayName");
-      if (!target) throw Object.assign(new Error("المستخدم غير موجود أو موقوف"), { status: 404 });
+      // Owner can adjust any registered account, including legacy or currently
+      // suspended accounts; only the primary owner account is protected.
+      const target = await User.findOne({ uid: targetUid })
+        .session(session).select("_id uid coins username displayName role");
+      if (!target) throw Object.assign(new Error("المستخدم غير موجود"), { status: 404 });
 
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
@@ -289,7 +292,7 @@ router.post("/admin/debit", async (req, res) => {
       }
 
       const updated = await User.findOneAndUpdate(
-        { _id: target._id, status: "active", coins: { $gte: amount } },
+        { _id: target._id, coins: { $gte: amount } },
         { $inc: { coins: -amount } },
         { new: true, session, projection: { uid: 1, coins: 1 } }
       );
@@ -432,6 +435,7 @@ router.post("/admin/adjust", async (req, res) => {
       if (!admin || admin.status !== "active" || !["owner", "admin"].includes(admin.role)) throw Object.assign(new Error("صلاحية التعديل للإدارة فقط"), { status: 403 });
       const target = await User.findOne({ uid: targetUid, status: "active" }).session(session).select("_id uid coins username displayName");
       if (!target) throw Object.assign(new Error("رقم ID غير موجود أو الحساب موقوف"), { status: 404 });
+      if (target.role === "owner") throw Object.assign(new Error("لا يمكن تعديل رصيد مالك التطبيق"), { status: 403 });
       const type = signedAmount < 0 ? "admin_deduction" : "admin_adjustment";
       const amount = Math.abs(signedAmount);
       const existing = await WalletTransaction.findOne({ idempotencyKey: key }).session(session);
