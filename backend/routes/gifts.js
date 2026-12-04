@@ -68,7 +68,7 @@ router.post("/send", async (req, res) => {
       const sender = await User.findOneAndUpdate(
         { _id: req.auth.sub, status: "active", coins: { $gte: gift.coins } },
         { $inc: { coins: -gift.coins } },
-        { new: true, session, projection: { coins: 1, username: 1, displayName: 1 } }
+        { new: true, session, projection: { coins: 1, uid: 1, username: 1, displayName: 1 } }
       );
       if (!sender) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
       const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: gift.coins } }, { new: true, session, projection: { coins: 1 } });
