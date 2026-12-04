@@ -1450,7 +1450,7 @@ function rAgency(m){
     <b>🏆 ترتيب أعضاء ${esc(a.name)} (هذا الشهر)</b><div class="sp"></div>${st.rows.length?st.rows.map((r,i)=>`<div class="card row"><div class="av"${avS(r.x)}>${avL(r.x)}</div><div class="grow"><b>${['🥇','🥈','🥉'][i]||(i+1)+'.'} ${uName(r.x)}</b><div class="mu">ID ${r.x.uid} · ⏱ ${r.h.toFixed(1)} ساعة · 🎁 ${r.g}</div></div><button class="btn r s" data-rmem="${r.k}">إزالة</button></div>`).join(''):'<p class="mu">لا يوجد أعضاء بعد</p>'}`}).join('');
   const myApp=DB.agencyApplications.find(a=>a.user===me&&a.status==='pending');
   const applicationForm=!cur&&!mine.length&&!myApp?`<div class="card"><b>📝 طلب إنشاء وكالة</b><div class="mu">أرسل اسم الوكالة وشعارها وصورة بطاقتك. الموافقة النهائية للمالك فقط.</div><div class="sp"></div><input class="in" id="app-name" maxlength=40 placeholder="اسم الوكالة"><label class="mu">شعار الوكالة</label><input class="in" id="app-logo" type="file" accept="image/*"><label class="mu">صورة البطاقة الشخصية (يراها المالك فقط)</label><input class="in" id="app-card" type="file" accept="image/*"><div class="err" id="app-err"></div><button class="btn g w" id="app-send">إرسال طلب إنشاء وكالة</button></div>`:'';
-  m.innerHTML=`<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3>
+  m.innerHTML=`<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3><section class="card" id="server-my-agencies"><b>وكالاتك المسجلة على الخادم</b><p class="mu">جارٍ التحقق من عضويتك على قاعدة البيانات…</p></section>
   ${cur?`<div class="card"><b>وكالتك: ${esc(cur.name)}</b><div class="mu">الوكيل: ${esc(DB.users[cur.head]?DB.users[cur.head].name:'-')} · نسبة الوكالة ${agRate(cur)}%</div><div class="mu">ساعاتك هذا الشهر: ⏱ ${hostHours(me,true).toFixed(1)} · هداياك المستلمة: 🎁 ${u.gifts||0}</div><div class="sp"></div>${cur.head!==me?'<button class="btn r s" id="lvg">مغادرة الوكالة</button>':'<span class="badge">إدارة الوكالة</span>'}</div>`:myApp?'<div class="card"><b>⏳ طلب إنشاء الوكالة قيد مراجعة المالك</b><div class="mu">اسم الوكالة: '+esc(myApp.name)+' · لا يمكن إرسال طلب آخر حالياً.</div></div>':list+applicationForm}
   ${dash}
   ${mine.length?'<div class="sp"></div><b>طلبات الانضمام لوكالتك</b><div class="sp"></div>'+reqs(a=>a.head===me):''}`;
@@ -1460,6 +1460,24 @@ function rAgency(m){
   m.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const a=ag(+b.dataset.j);DB.joins.push({user:me,agency:+b.dataset.j,status:'pending',t:now()});if(a&&a.head)notify(a.head,`طلب ${u.name} (ID ${u.uid}) الانضمام إلى وكالتك ${a.name}`,'request');notify(me,`تم إرسال طلب الانضمام إلى ${a?a.name:'الوكالة'} وهو قيد المراجعة`,'result');save();toast('تم إرسال الطلب');render()});
   m.querySelectorAll('[data-rmem]').forEach(b=>b.onclick=()=>{const x=DB.users[b.dataset.rmem];if(!x)return;dlg('إزالة من الوكالة',`<p>إزالة ${esc(x.name)} من وكالتك؟</p>`,()=>{x.agency=null;logIt('وكالة',`${U().name} أزال ${x.name} من الوكالة`);save();render()},'إزالة')});
   bindReqs(m);
+  const loadMyServerAgencies=async()=>{
+    const box=m.querySelector('#server-my-agencies');if(!box||!window.migoApi)return;
+    try{
+      const data=await window.migoApi('/agencies/mine');
+      const rows=Array.isArray(data.agencies)?data.agencies:[];
+      box.innerHTML='<b>وكالاتك المسجلة على الخادم</b>'+(rows.length?rows.map(item=>{
+        const a=item.agency||{},membership=item.membership||{};
+        const role=membership.type==='manager'?'مدير الوكالة':membership.type==='host'?'مضيف':membership.type==='distributor'?'موزع':'عضو';
+        const state={active:'نشطة',pending:'قيد المراجعة',suspended:'موقوفة',closed:'مغلقة'}[a.status]||a.status||'غير محددة';
+        return '<article class="card"><b>'+esc(a.name||'وكالة')+'</b><div class="mu">كود الوكالة: '+esc(a.agencyCode||'—')+' · صفتك: '+role+'</div><div class="mu">النوع: '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · الحالة: '+esc(state)+'</div></article>';
+      }).join(''):'<p class="mu">لا توجد وكالة مرتبطة بحسابك على الخادم حاليًا.</p>');
+    }catch(e){box.innerHTML='<b>وكالاتك المسجلة على الخادم</b><p class="err">'+esc(e.message||'تعذر تحميل بيانات الوكالة')+'</p>';}
+  };
+  loadMyServerAgencies();
+  if(!window.__migoMyAgencyLiveBound){
+    window.__migoMyAgencyLiveBound=true;
+    window.addEventListener('migo:agencies-updated',()=>{const box=document.getElementById('server-my-agencies');if(box)loadMyServerAgencies();});
+  }
 }
 function rHostPerformance(m){
   const u=U(),agency=u&&u.agency?ag(u.agency):null;
