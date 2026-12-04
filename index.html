@@ -1859,6 +1859,17 @@ function rAgency(m){
   m.innerHTML='<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🏢 الوكالات</h3><section id="server-my-agencies"><p class="mu">جارٍ تحميل بيانات الوكالات…</p></section>';
   m.querySelector('#bk').onclick=()=>goBack('me');
   const box=m.querySelector('#server-my-agencies'),api=window.migoApi;
+  const agencySocket=window.migoLiveSocket;
+  if(agencySocket&&!agencySocket.__migoAgencyEventsBound){
+    agencySocket.__migoAgencyEventsBound=true;
+    agencySocket.on('agency:membership-updated',payload=>{
+      if(!payload||!payload.action)return;
+      if(payload.action==='join-requested')toast('📩 وصلك طلب انضمام جديد لوكالة المضيفين');
+      else if(payload.action==='join-request-approved')toast('تم قبول طلب انضمامك للوكالة');
+      else if(payload.action==='join-request-rejected')toast('تم رفض طلب انضمامك للوكالة');
+      window.dispatchEvent(new Event('migo:agencies-updated'));
+    });
+  }
   let busy=false;
   const safe=v=>esc(String(v==null?'':v));
   async function load(){
