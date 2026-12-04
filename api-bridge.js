@@ -1350,4 +1350,97 @@
     window.addEventListener('migo:member-updated',()=>{agencyCache=null;bindEntry()});
   })();
 
+
+  // Server-authoritative owner agency controls. The legacy page used DB.users
+  // (a device-local cache) to resolve manager IDs, which hid real MongoDB users.
+  (function installOwnerAgencyServerControls(){
+    if(window.__migoOwnerAgencyServerControls)return;
+    window.__migoOwnerAgencyServerControls=true;
+    const digits=value=>String(value||'').trim()
+      .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/[٬,\s]/g,'');
+    const escHtml=value=>String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let refreshTimer=null,refreshBusy=false;
+    function agencyForm(){
+      const name=document.getElementById('an'),uid=document.getElementById('tu'),button=document.getElementById('go');
+      if(!name||!uid||!button)return null;
+      const card=button.closest('.card');
+      if(!card||!(/إنشاء وكالة يدوياً/.test(card.textContent||'')))return null;
+      return {name,uid,button,card,error:document.getElementById('er')};
+    }
+    async function refreshAgencies(form){
+      if(refreshBusy||!form||!form.card.isConnected)return;
+      refreshBusy=true;
+      const panelId='migo-owner-server-agencies';
+      let panel=document.getElementById(panelId);
+      if(!panel){panel=document.createElement('section');panel.id=panelId;panel.className='card';form.card.insertAdjacentElement('afterend',panel);}
+      panel.textContent='جارٍ تحميل الوكالات من قاعدة البيانات…';
+      try{
+        const data=await api('/agencies/owner');
+        const agencies=Array.isArray(data.agencies)?data.agencies:[];
+        const statusLabel={pending:'قيد المراجعة',active:'نشطة',suspended:'موقوفة',closed:'مغلقة'};
+        panel.innerHTML='<b>الوكالات المسجلة على الخادم</b><p class="mu">تحديث مباشر من قاعدة البيانات · '+agencies.length+' وكالة</p>'+
+          (agencies.map(a=>'<article data-server-agency="'+escHtml(a.id)+'" style="padding:12px 0;border-top:1px solid var(--line)">'+
+            '<div class="row"><div class="grow"><b>'+escHtml(a.name)+'</b><div class="mu">كود '+escHtml(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</div>'+
+            '<div class="mu">المدير: '+escHtml(a.manager?.displayName||a.manager?.username||('حساب '+(a.manager?.uid||'مسجل')))+' · الأعضاء '+Number(a.counts?.members||0)+'</div></div>'+
+            '<span class="badge">'+escHtml(statusLabel[a.status]||a.status)+'</span></div>'+
+            '<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">'+
+            '<button type="button" class="btn o s" data-agency-status="active">تفعيل</button>'+
+            '<button type="button" class="btn o s" data-agency-status="suspended">إيقاف</button>'+
+            '<button type="button" class="btn r s" data-agency-delete="1">حذف</button></div></article>').join('')||'<p class="mu">لا توجد وكالات محفوظة على الخادم حتى الآن.</p>');
+        panel.querySelectorAll('[data-server-agency]').forEach(row=>{
+          row.querySelectorAll('[data-agency-status]').forEach(button=>button.onclick=async()=>{
+            button.disabled=true;
+            try{await api('/agencies/owner/'+encodeURIComponent(row.dataset.serverAgency),{method:'PATCH',body:JSON.stringify({status:button.dataset.agencyStatus})});if(typeof toast==='function')toast('تم تحديث حالة الوكالة على الخادم');await refreshAgencies(form);}
+            catch(error){if(typeof toast==='function')toast(error.message||'تعذر تحديث الوكالة');button.disabled=false;}
+          });
+          const remove=row.querySelector('[data-agency-delete]');
+          remove.onclick=async()=>{
+            if(!confirm('حذف الوكالة نهائيًا من قاعدة البيانات؟ سيتم حذف عضوياتها وسجل وكالتها.'))return;
+            remove.disabled=true;
+            try{await api('/agencies/owner/'+encodeURIComponent(row.dataset.serverAgency),{method:'DELETE',body:JSON.stringify({reason:'حذف من لوحة مالك التطبيق'})});if(typeof toast==='function')toast('تم حذف الوكالة من الخادم');await refreshAgencies(form);}
+            catch(error){if(typeof toast==='function')toast(error.message||'تعذر حذف الوكالة');remove.disabled=false;}
+          };
+        });
+      }catch(error){
+        panel.innerHTML='<b>الوكالات المسجلة على الخادم</b><p class="err">'+escHtml(error.message||'تعذر الاتصال بقاعدة البيانات')+'</p><button type="button" class="btn o s" data-agency-refresh>إعادة المحاولة</button>';
+        panel.querySelector('[data-agency-refresh]').onclick=()=>refreshAgencies(form);
+      }finally{refreshBusy=false;}
+    }
+    document.addEventListener('click',async event=>{
+      const button=event.target&&event.target.closest&&event.target.closest('#go');
+      if(!button)return;
+      const form=agencyForm();
+      if(!form)return;
+      event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
+      const name=String(form.name.value||'').trim().normalize('NFKC');
+      const rawUid=digits(form.uid.value);
+      const managerUid=Number(rawUid);
+      if(name.length<2||name.length>80){if(form.error)form.error.textContent='اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا';return;}
+      if(!/^\d{1,10}$/.test(rawUid)||!Number.isSafeInteger(managerUid)||managerUid<1){if(form.error)form.error.textContent='اكتب ID صحيحًا للمستخدم';return;}
+      if(form.error)form.error.textContent='جارٍ التحقق من الحساب في قاعدة بيانات الخادم…';
+      form.button.disabled=true;
+      try{
+        const result=await api('/agencies/owner',{method:'POST',body:JSON.stringify({type:'host',name,managerUid,reason:'إنشاء وكالة مضيفين من لوحة المالك'})});
+        if(form.error)form.error.textContent='تم إنشاء الوكالة وحفظها في قاعدة البيانات';
+        form.name.value='';form.uid.value='';
+        if(typeof toast==='function')toast('تم إنشاء الوكالة على الخادم · الكود '+String(result.agency?.agencyCode||''));
+        window.dispatchEvent(new CustomEvent('migo:agencies-updated',{detail:result.agency||{}}));
+        await refreshAgencies(form);
+      }catch(error){
+        if(form.error)form.error.textContent=error.message||'تعذر إنشاء الوكالة على الخادم';
+      }finally{form.button.disabled=false;}
+    },true);
+    function watch(){
+      const form=agencyForm();
+      if(form){refreshAgencies(form);if(!refreshTimer)refreshTimer=setInterval(()=>{const current=agencyForm();if(current&&document.visibilityState!=='hidden')refreshAgencies(current);},10000);}
+      else if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}
+    }
+    watch();
+    new MutationObserver(watch).observe(document.documentElement,{childList:true,subtree:true});
+    window.addEventListener('migo:live-sync',watch);
+    window.addEventListener('migo:agencies-updated',watch);
+  })();
+
 })();
