@@ -11,6 +11,7 @@ on:
       - fix/owner-dashboard-global-user-totals
       - feature/owner-financial-ledger
       - feature/owner-live-monitoring-dashboard
+      - fix/owner-agency-server-database-live
   pull_request:
     paths:
       - "backend/**"
@@ -43,6 +44,7 @@ jobs:
           node --check backend/server.js
           node --check backend/realtime.js
           node --check backend/routes/agencies.js
+          node --check backend/test/agency-owner-manager-lookup.test.js
           node --check backend/routes/games.js
           node --check backend/routes/gifts.js
           node --check backend/routes/wallet.js

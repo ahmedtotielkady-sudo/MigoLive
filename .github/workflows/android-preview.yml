@@ -21,6 +21,7 @@ on:
       - fix/global-owner-search-recharge-sync
       - fix/owner-dashboard-global-user-totals
       - feature/owner-live-monitoring-dashboard
+      - fix/owner-agency-server-database-live
   pull_request:
     paths:
       - "android/**"

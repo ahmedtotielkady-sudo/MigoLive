@@ -188,12 +188,22 @@ router.get("/owner", async (req, res, next) => {
     if (status) filter.status = status;
     const agencies = await Agency.find(filter).sort({ createdAt: -1 }).limit(500).lean();
     const ids = agencies.map(a => a._id);
+    const managerIds = [...new Set(agencies.map(a => String(a.managerUserId)))];
+    const managers = await User.find({ _id: { $in: managerIds } }).select("_id uid displayName username status").lean();
+    const managerById = new Map(managers.map(user => [String(user._id), user]));
     const counts = await AgencyMembership.aggregate([
       { $match: { agencyId: { $in: ids }, status: "active" } },
       { $group: { _id: "$agencyId", members: { $sum: 1 }, hosts: { $sum: { $cond: [{ $eq: ["$memberType", "host"] }, 1, 0] } }, distributors: { $sum: { $cond: [{ $eq: ["$memberType", "distributor"] }, 1, 0] } } } }
     ]);
     const byId = new Map(counts.map(row => [String(row._id), row]));
-    return res.json({ ok: true, agencies: agencies.map(a => ({ ...safeAgency(a), counts: byId.get(String(a._id)) || { members: 0, hosts: 0, distributors: 0 } })) });
+    return res.json({ ok: true, agencies: agencies.map(a => {
+      const manager = managerById.get(String(a.managerUserId));
+      return {
+        ...safeAgency(a),
+        manager: manager ? { uid: manager.uid, displayName: manager.displayName, username: manager.username, status: manager.status } : null,
+        counts: byId.get(String(a._id)) || { members: 0, hosts: 0, distributors: 0 }
+      };
+    }) });
   } catch (error) { return next(error); }
 });
 
@@ -209,8 +219,11 @@ router.post("/owner", async (req, res, next) => {
       if (!["host", "recharge"].includes(type)) throw httpError(400, "نوع الوكالة غير صحيح");
       if (name.length < 2 || name.length > 80) throw httpError(400, "اسم الوكالة يجب أن يكون من حرفين إلى 80 حرفًا");
       if (!Number.isSafeInteger(managerUid) || managerUid < 1) throw httpError(400, "رقم مدير الوكالة غير صحيح");
-      const manager = await User.findOne({ uid: managerUid, status: "active" }).session(session).select("_id uid");
-      if (!manager) throw httpError(404, "مدير الوكالة غير موجود أو موقوف");
+      // Resolve against the canonical MongoDB users collection, not a device-local
+      // cache. Legacy accounts may predate the status field; only an explicit ban blocks them.
+      const manager = await User.findOne({ uid: managerUid }).session(session).select("_id uid status");
+      if (!manager) throw httpError(404, "لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم");
+      if (manager.status === "banned") throw httpError(403, "هذا الحساب موقوف ولا يمكن تعيينه مديرًا لوكالة");
       const numericCodes = await Agency.find({ agencyCode: /^\d+$/ }).select("agencyCode").session(session).lean();
       const existingMax = numericCodes.reduce((max, item) => Math.max(max, Number(item.agencyCode) || 0), 999);
       await AgencyCounter.updateOne(
@@ -240,6 +253,8 @@ router.post("/owner", async (req, res, next) => {
       await audit(session, actor, "agency.created", "agency", agency._id, req.body.reason || "إنشاء وكالة", { type, agencyCode: code, managerUid });
       created = safeAgency(agency);
     });
+    const io = req.app.get("io");
+    if (io) io.emit("owner:agencies-updated", { action: "created", agencyId: created.id, agencyCode: created.agencyCode });
     return res.status(201).json({ ok: true, agency: created });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إنشاء الوكالة" });
