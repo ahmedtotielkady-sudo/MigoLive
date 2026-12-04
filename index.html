@@ -1432,6 +1432,17 @@ function roomRealtimeBind(r){
   if(socket.__migoRoomChatBound!==true){
     socket.__migoRoomChatBound=true;
     socket.on('disconnect',()=>{window.__migoJoinedRoomCode=null;window.__migoJoiningRoomCode=null});
+    socket.on('room:settings-updated',payload=>{
+      if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      const active=room&&normRoom(room);if(!active||Number(active.serverId||active.id)!==Number(payload.roomCode))return;
+      if(payload.name)active.name=payload.name;
+      const settings=payload.settings||{};
+      for(const key of ['mgr','lucky','free'])if(typeof settings[key]==='boolean')active[key]=settings[key];
+      if(Number.isInteger(Number(settings.vipMin)))active.vipMin=Number(settings.vipMin);
+      if(typeof settings.background==='string')active.bg=settings.background;
+      if(typeof settings.image==='string')active.img=settings.image;
+      render();
+    });
     socket.on('room:chat:message',payload=>{
       if(!payload||Number(payload.roomCode||socket.__migoJoinedRoomCode)!==Number(socket.__migoJoinedRoomCode))return;
       const active=room&&normRoom(room);
