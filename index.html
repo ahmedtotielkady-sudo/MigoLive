@@ -1847,6 +1847,9 @@ async function ownerUsersBind(m){
   try{const result=await window.migoApi(path,opts);toast(result.message||'تم تنفيذ الإجراء بنجاح');await load();}
   catch(e){toast(e.message||'تعذر تنفيذ الإجراء');btn.disabled=false;}
  };
+ // Refresh the server-backed directory immediately when a new account is registered.
+ const onRegistered=()=>{if(document.getElementById('ou-list')!==list)return;page=1;load();};
+ window.addEventListener('migo:user-registered',onRegistered);
  list.onclick=e=>{const btn=e.target.closest('[data-ou-action]');if(btn)act(btn);};
  $u('search').onclick=()=>{page=1;load()};$u('refresh').onclick=load;$u('status').onchange=()=>{page=1;load()};$u('role').onchange=()=>{page=1;load()};
  $u('q').onkeydown=e=>{if(e.key==='Enter'){page=1;load()}};
