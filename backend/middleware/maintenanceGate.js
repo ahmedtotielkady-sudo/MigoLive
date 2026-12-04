@@ -1,6 +1,9 @@
 "use strict";
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const User = require("../models/User");
+const Device = require("../models/Device");
+const { getDeviceIdentity } = require("../utils/device");
 const MaintenancePolicy = require("../models/MaintenancePolicy");
 
 module.exports = async function maintenanceGate(req, res, next) {
@@ -24,7 +27,21 @@ module.exports = async function maintenanceGate(req, res, next) {
         const claims = jwt.verify(token, process.env.JWT_SECRET, {
           issuer: "migolive-api", audience: "migolive-app"
         });
-        const owner = claims.sid ? await User.findOne({ _id: claims.sub, role: "owner", status: "active", activeSessionId: claims.sid, activeSessionExpiresAt: { $gt: now } }).select("_id").lean() : null;
+        let deviceMatches = true;
+        const device = getDeviceIdentity(req);
+        const rawDeviceId = String(req.headers["x-migo-device-id"] || "").trim().slice(0, 256);
+        const jwtSecret = String(process.env.JWT_SECRET || "");
+        const legacyDeviceKey = rawDeviceId && jwtSecret.length >= 32
+          ? crypto.createHmac("sha256", jwtSecret).update(rawDeviceId).digest("hex")
+          : null;
+        const acceptedDeviceKeys = new Set([device && device.deviceKey, legacyDeviceKey].filter(Boolean));
+        if (claims.did && !acceptedDeviceKeys.has(claims.did)) deviceMatches = false;
+        if (deviceMatches && acceptedDeviceKeys.size &&
+            await Device.exists({ deviceKey: { $in: [...acceptedDeviceKeys] }, blocked: true })) deviceMatches = false;
+        const owner = claims.sid && deviceMatches ? await User.findOne({
+          _id: claims.sub, role: "owner", status: "active",
+          activeSessionId: claims.sid, activeSessionExpiresAt: { $gt: now }
+        }).select("_id").lean() : null;
         if (owner) return next();
       } catch (_) {}
     }
