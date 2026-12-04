@@ -196,7 +196,7 @@ router.post("/:uid/unban", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
-// PATCH /api/admin/users/:uid — owner can correct a display name or change user/admin role.
+// PATCH /api/admin/users/:uid — owner can correct a display name or assign an application staff role.
 router.patch("/:uid", async (req, res, next) => {
   try {
     const uid = Number(req.params.uid);
@@ -219,7 +219,7 @@ router.patch("/:uid", async (req, res, next) => {
     }
     if (Object.prototype.hasOwnProperty.call(req.body || {}, "role")) {
       const role = String(req.body.role || "");
-      if (!["user", "admin"].includes(role)) {
+      if (!["user", "admin", "gm", "mod", "agm", "sup"].includes(role)) {
         return res.status(400).json({ ok: false, message: "الصلاحية المطلوبة غير مسموحة" });
       }
       updates.role = role;
@@ -231,7 +231,11 @@ router.patch("/:uid", async (req, res, next) => {
     await target.save();
     await audit(req,"user.update",target,"تعديل بيانات أو صلاحية",updates);
     const io = req.app.get("io");
-    if (io) io.to("user:" + String(target._id)).emit("owner:member-updated", { uid: target.uid, action: "profile-updated", user: memberView(target) });
+    if (io) {
+      const payload = { uid: target.uid, action: "profile-updated", user: memberView(target) };
+      io.emit("owner:member-updated", payload);
+      io.to("user:" + String(target._id)).emit("auth:role-updated", payload);
+    }
     return res.json({ ok: true, user: memberView(target) });
   } catch (error) { return next(error); }
 });
