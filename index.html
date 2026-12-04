@@ -499,7 +499,7 @@ body.auth-screen #auth #reg-phone.hide{display:none!important}
 body.auth-screen #auth input:disabled,body.auth-screen #auth input[readonly]{opacity:1!important;pointer-events:auto!important}
 </style>
 
-<style id="migo-room-compose-larger-v1">body.inroom .room-compose #mi{height:54px!important;min-height:54px!important;font-size:16px!important;padding:10px 14px!important;border-radius:15px!important}body.inroom .room-compose .row{gap:7px!important}body.inroom .room-compose{padding-top:10px!important}</style>
+<style id="migo-room-compose-larger-v2">body.inroom .room-compose #mi{box-sizing:border-box!important;display:block!important;flex:1 1 0!important;width:1%!important;min-width:0!important;min-height:54px!important;max-height:108px!important;height:54px!important;font-size:16px!important;line-height:1.45!important;padding:12px 15px!important;border-radius:17px!important;white-space:pre-wrap!important}body.inroom .room-compose .row{align-items:flex-end!important;gap:7px!important}body.inroom .room-compose #sd{align-self:flex-end!important;height:48px!important;min-height:48px!important}body.inroom .room-compose{padding-top:10px!important}body.inroom .room-compose #mi:focus{border-color:#ffd36a!important;box-shadow:0 0 12px #a855f766!important}</style>
 </head>
 <body class="auth-screen">
 
@@ -1227,7 +1227,7 @@ function renderRoom(m){
   <div class="rbg${bgCss(r)?' has':''}" style="${bgCss(r)}"><div class="seats${N>8?' many':''}"${N>8?' data-lenis-prevent':''}>${r.seats.map((s,i)=>`<button class="seat ${s?'on':''} ${s===me&&talk?'talk':''}" data-s="${i}"><div class="av"${s?avS(DB.users[s]):''}>${s?avL(DB.users[s]):'🎤'}${s?'<em class="mb">'+(mt(s,i)?'🔇':'🎙️')+'</em>':''}</div>${s?uName(DB.users[s]):r.lock.includes(i)?'🔒 مقفل':(i===0&&r.mgr)?'مقعد المدير':''}${mt(s,i)?' 🔇':''}${isOwnerLvl(r,s)?' 👑 مالك الغرفة':''}</button>`).join('')}</div></div>
   ${mg}
   <div class="chat" id="ch" data-lenis-prevent>${chat.length?chat.map(c=>c.system?`<div class="room-system-line">${esc(c.m)}</div>`:`<div class="msg"><span class="av s2"${avS(DB.users[c.u]||DB.users[String(c.n).toLowerCase()])}>${okAv(DB.users[c.u]||DB.users[String(c.n).toLowerCase()])?'':esc(String(c.n)[0])}</span><div class="bb"><b>${(()=>{const x=DB.users[c.u]||DB.users[String(c.n).toLowerCase()];return x?uName(x):esc(c.n)})()}</b><div>${esc(c.m)}</div></div></div>`).join(''):'<p class="mu">ابدأ المحادثة...</p>'}</div>
-  <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="emo" aria-label="إيموجي">😊</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<input class="in grow" id="mi" placeholder="اكتب رسالة..." style="margin:0" maxlength="200"><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button><button class="btn s rnd ${talk?'g':''}" id="mic" aria-label="ميكروفون">🎙️</button></div></div>`;
+  <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="emo" aria-label="إيموجي">😊</button><button class="btn o s rnd" id="gift" aria-label="هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
   m.dataset.rid=r.id;const ns=m.querySelector('.seats');if(ns&&sy)ns.scrollTop=sy;
   const ch=$('#ch');ch.scrollTop=ch.scrollHeight;
   $('#lv').onclick=showRoomCloseChoice;
@@ -1273,11 +1273,11 @@ function renderRoom(m){
       const j=r.seats.indexOf(me);if(j>-1)r.seats[j]=null;r.seats[i]=me;
     }
     save();render()});
-  const send=()=>{const v=$('#mi').value.trim();if(!v)return;r.chat.push({n:U().name,u:me,m:v});sfx('msg');r.chat=r.chat.slice(-60);save();render();$('#mi').focus()};
-  $('#sd').onclick=send;$('#mi').onkeydown=e=>{if(e.key==='Enter')send()};
-  $('#emo').onclick=()=>{const e=['😊','❤️','👍','🔥','😂'];$('#mi').value+=e[Math.random()*5|0];$('#mi').focus()};
+  const resizeComposer=()=>{const input=$('#mi');if(!input)return;input.style.height='54px';input.style.height=Math.min(108,Math.max(54,input.scrollHeight))+'px'};
+  const send=()=>{const input=$('#mi'),v=input.value.trim();if(!v)return;r.chat.push({n:U().name,u:me,m:v});sfx('msg');r.chat=r.chat.slice(-60);save();render();$('#mi').focus()};
+  $('#sd').onclick=send;$('#mi').oninput=resizeComposer;$('#mi').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};resizeComposer();
+  $('#emo').onclick=()=>{const input=$('#mi'),e=['😊','❤️','👍','🔥','😂'];input.value+=e[Math.random()*5|0];resizeComposer();input.focus()};
   if($('#dice'))$('#dice').onclick=()=>{r.chat.push({n:'🎲',u:me,m:`${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`});r.chat=r.chat.slice(-60);save();render()};
-  $('#mic').onclick=()=>{if(!r.seats.includes(me))return toast('اجلس على مقعد أولاً');if(r.muted.includes(me)||r.smute.includes(r.seats.indexOf(me)))return toast('تم كتمك من مالك الغرفة');talk=!talk;render()};
   $('#gift').onclick=()=>{const u=U();if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
     const memberIds=[...new Set([...(r.online||[]),...r.seats.filter(Boolean),me])].filter(k=>DB.users[k]);
     if(!memberIds.length)return toast('لا يوجد مستخدمون متاحون للاختيار');
