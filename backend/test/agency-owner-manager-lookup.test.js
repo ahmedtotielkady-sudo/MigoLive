@@ -9,15 +9,17 @@ const agencies = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8
 const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
 
 test("owner agency manager lookup uses canonical MongoDB uid and permits legacy status-less accounts", () => {
-  assert.ok(agencies.includes('User.findOne({ uid: managerUid })'));
+  assert.ok(agencies.includes('User.collection.findOne({'));
+  assert.ok(agencies.includes('uid: { $in: [managerUid, String(managerUid)] }'));
   assert.ok(agencies.includes('manager.status === "banned"'));
   assert.ok(agencies.includes("لم يتم العثور على هذا الـ ID في قاعدة بيانات الخادم"));
   const createStart = agencies.indexOf('router.post("/owner"');
   const createEnd = agencies.indexOf('router.delete("/owner/:agencyId"');
   assert.ok(createStart >= 0 && createEnd > createStart);
   const createRoute = agencies.slice(createStart, createEnd);
-  assert.ok(createRoute.includes('User.findOne({ uid: managerUid })'));
-  assert.ok(!createRoute.includes('User.findOne({ uid: managerUid, status: "active" })'));
+  assert.ok(createRoute.includes('User.collection.findOne({'));
+  assert.ok(createRoute.includes('String(managerUid)'));
+  assert.ok(!createRoute.includes('status: "active"'));
 });
 
 test("owner agency directory returns manager identity and member counts from MongoDB", () => {
