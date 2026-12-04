@@ -41,8 +41,8 @@ function attachRealtime(httpServer, allowedOrigins) {
       if (!active) return next(new Error("SESSION_REPLACED"));
       socket.auth = claims;
       // Only trusted owner/admin sessions join the private owner notification room.
-      const account = await User.findById(claims.sub).select("role").lean();
-      socket.data.isOwner = !!(account && account.role === "owner");
+      const account = await User.findById(claims.sub).select("role status").lean();
+      socket.data.isOwner = !!(account && account.role === "owner" && account.status === "active");
       if (account && (account.role === "owner" || account.role === "admin")) socket.data.isPrivileged = true;
       const maintenance = await MaintenancePolicy.findById("global").lean();
       const now = new Date();
