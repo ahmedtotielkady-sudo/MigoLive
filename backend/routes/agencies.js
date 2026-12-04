@@ -789,7 +789,7 @@ router.post("/:agencyId/members/:uid/remove", async (req, res) => {
         if (!manager) throw httpError(403, "ليس لديك صلاحية إزالة الأعضاء");
       }
       const uid = Number(req.params.uid);
-      const target = await User.findOne({ uid }).session(session).select("_id");
+      const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).session(session).select("_id uid legacyUid");
       if (!target) throw httpError(404, "المستخدم غير موجود");
       if (String(target._id) === String(agency.managerUserId)) throw httpError(403, "تغيير مدير الوكالة يتم من لوحة المالك");
       const member = await AgencyMembership.findOne({ agencyId: agency._id, userId: target._id }).session(session);
@@ -801,6 +801,7 @@ router.post("/:agencyId/members/:uid/remove", async (req, res) => {
       await member.save({ session });
       await audit(session, actor, "agency.member.removed", "agency", agency._id, member.removalReason || "إزالة عضو", { uid, memberType: member.memberType });
     });
+    const io = req.app.get("io"); if (io) { const target = await User.findOne({ $or: [{ uid: Number(req.params.uid) }, { legacyUid: String(req.params.uid) }] }).select("_id").lean(); const payload = { action: "member-removed", agencyId: req.params.agencyId, uid: Number(req.params.uid) }; if (target) io.to("user:" + String(target._id)).emit("agency:membership-updated", payload); io.emit("owner:agencies-updated", payload); }
     return res.json({ ok: true });
   } catch (error) { return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر إزالة العضو" }); }
   finally { await session.endSession(); }
