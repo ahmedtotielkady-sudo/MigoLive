@@ -781,11 +781,11 @@ addEventListener('message',e=>{const d=e.data;
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
 function rImg(f,mx,cb){if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};im.onerror=()=>toast('الملف ليس صورة');im.src=rd.result};rd.readAsDataURL(f)}
 const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security'];
-function nav(h){if(room){tab=h;render();return}if(location.hash.slice(1)!==h)location.hash=h}
+function nav(h){if(!TABS.includes(h)||h===tab)return;if(room){tab=h;render();return}tab=h;try{if(location.hash.slice(1)!==h)history.pushState(null,'','#'+h)}catch(e){}render()}
 function route(){if(!me)return;if(gameOn)return;const h=location.hash.slice(1),r=h.startsWith('room-')&&DB.rooms.find(x=>x.id==h.slice(5));
   if(r){roomMinimized=false;normRoom(r);const g=gate(r);if(g){toast(({kicked:'تم طردك من هذه الغرفة',vip:`غرفة VIP تتطلب مستوى ${r.vipMin} أو أعلى`,pass:'الغرفة مقفلة بكلمة مرور'})[g]);if(room)leaveRoom(true);tab='rooms';try{history.replaceState(null,'','#rooms')}catch(e){}return render()}
     if(room&&room!==r)leaveRoom(true);room=r;if(!r.members.includes(me)&&r.members.length<650){r.members.push(me);save()}roomEnter(r);vipEnter(r)}else{if(room&&!roomMinimized)leaveRoom(true);tab=TABS.includes(h)?h:'rooms'}render()}
-addEventListener('hashchange',route);
+addEventListener('hashchange',route);addEventListener('popstate',()=>{if(!gameOn)route()});
 const now=()=>new Date().toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
 const logIt=(type,txt)=>{DB.log.unshift({t:now(),type,txt});DB.log=DB.log.slice(0,200);save()};
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
@@ -852,7 +852,7 @@ function render(){
   const key=room&&!roomMinimized?'room-'+room.id:tab,an=key!==lastKey;lastKey=key;
   if(location.hash.slice(1)!==key){try{history.pushState(null,'','#'+key)}catch(e){}}
   if(an){window.lenis?lenis.scrollTo(0,{immediate:true}):scrollTo(0,0);
-    if(window.gsap&&!matchMedia('(prefers-reduced-motion:reduce)').matches){gsap.from(m,{opacity:0,y:16,duration:.35,ease:'power2.out',clearProps:'all'});gsap.from(m.querySelectorAll('.card'),{opacity:0,y:14,duration:.35,stagger:.04,delay:.05,clearProps:'all'})}}
+    if(window.gsap&&!matchMedia('(prefers-reduced-motion:reduce)').matches){gsap.killTweensOf(m);gsap.killTweensOf(m.querySelectorAll('.card'));gsap.fromTo(m,{opacity:.92},{opacity:1,duration:.12,ease:'power1.out',clearProps:'opacity'})}}
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>nav(b.dataset.t));
 // تفعيل نافذة كود المالك من صقر شاشة تسجيل الدخول فقط: خمس نقرات.
