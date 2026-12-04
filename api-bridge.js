@@ -749,6 +749,9 @@
   window.addEventListener('message', async event => {
     const request = event.data;
     if (!request || request.t !== 'migo:game:request' || !gameFrameFor(event.source)) return;
+    // Pizza has a dedicated parent-page RPC handler in index.html. Do not also
+    // process it here: two listeners would submit the same wager concurrently.
+    if (String(request.gameId || '') === 'pizza') return;
     const endpoint = GAME_ACTIONS[String(request.gameId || '') + ':' + String(request.action || '')];
     const requestId = String(request.requestId || '');
     const reply = payload => {
