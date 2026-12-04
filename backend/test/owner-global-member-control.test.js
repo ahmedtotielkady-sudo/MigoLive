@@ -30,10 +30,17 @@ test("owner member directory is server-backed and supports existing and new acco
   assert.match(frontend, /\/wallet\/admin\//);
 });
 
+test("admin credit records admin_adjustment and validates duplicate-key retries", () => {
+  const credit = wallet.split('router.post("/admin/credit"')[1]?.split('router.post("/admin/debit"')[0] || "";
+  assert.match(credit, /type: "admin_adjustment"/);
+  assert.match(credit, /existing\\.type === "admin_adjustment"/);
+});
+
 test("admin debit records admin_deduction and validates idempotent retry actor and target", () => {
   const debit = wallet.split('router.post("/admin/debit"')[1]?.split('router.get("/admin/overview"')[0] || "";
   assert.match(debit, /type: "admin_deduction"/);
-  assert.match(debit, /existing\.type !== "admin_deduction"/);
-  assert.match(debit, /String\(existing\.from\) === String\(admin\._id\)/);
-  assert.match(debit, /String\(existing\.to\) === String\(target\._id\)/);
+  assert.match(debit, /existing\\.type !== "admin_deduction"/);
+  assert.match(debit, /existing\\.type === "admin_deduction"/);
+  assert.match(debit, /String\\(existing\\.from\\) === String\\(admin\\._id\\)/);
+  assert.match(debit, /String\\(existing\\.to\\) === String\\(target\\._id\\)/);
 });
