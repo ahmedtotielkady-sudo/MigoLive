@@ -1690,10 +1690,7 @@ function rMe(m){
   <div class="card" style="padding:14px">
     <div class="row"><b class="grow">حسابك وخدماتك</b><span class="mu">⚙️</span></div>
     ${isStaff(u)?`<button class="btn o w" id="go" style="margin-top:10px">${u.role==='owner'?'👑 لوحة المالك':'🛠️ لوحة الإدارة'}${u.role==='owner'?ownerTotalBadge():''}</button>`:''}
-    ${u.role==='agent'&&!DB.agencies.some(a=>a.head===me)?'<button class="btn o w" id="ga" style="margin-top:10px">🛡️ لوحة الوكيل</button>':''}
-    ${u.shippingAgency?'<button class="btn o w" id="gship" style="margin-top:10px">🏦 لوحة وكالة الشحن</button>':''}
-    ${DB.agencies.some(a=>a.head===me)?'<button class="btn o w" id="gaDash" style="margin-top:10px">🏢 لوحة الوكالة</button>':''}
-    ${u.agency&&ag(u.agency)?'<button class="btn o w" id="gperf" style="margin-top:10px">📊 أداء المضيف</button>':(!DB.agencies.some(a=>a.head===me)&&!u.agency?'<button class="btn o w" id="ag" style="margin-top:10px">🏢 الانضمام لوكالة</button>':'')}
+    <div id="server-agency-shortcuts"><div class="mu" style="margin-top:10px">جارٍ التحقق من عضوية الوكالة على الخادم…</div></div>
     <button class="btn o w" id="lo" style="margin-top:10px">🚪 تسجيل الخروج</button>
   </div>`;
   $('#profile-edit-open').onclick=()=>$('#profile-edit-panel').classList.remove('hide');$('#profile-edit-close').onclick=()=>$('#profile-edit-panel').classList.add('hide');
@@ -1720,8 +1717,31 @@ function rMe(m){
   };
   if($('#go'))$('#go').onclick=()=>{tab='owner';render()};
   $('#gvip').onclick=()=>{tab='vip';render()};if($('#wallet-shortcut'))$('#wallet-shortcut').onclick=()=>{tab='wallet';render()};$('#gfr').onclick=()=>{tab='friends';render()};$('#ginv').onclick=()=>{tab='invite';render()};$('#gsec').onclick=()=>{tab='security';render()};
-  if($('#ga'))$('#ga').onclick=()=>{tab='agent';render()};if($('#gship'))$('#gship').onclick=()=>{tab='shipping';render()};
-  if($('#ag'))$('#ag').onclick=()=>{tab='agency';render()};if($('#gaDash'))$('#gaDash').onclick=()=>{tab='agency';render()};if($('#gperf'))$('#gperf').onclick=()=>{tab='hostperf';render()};
+  const agencyShortcuts=$('#server-agency-shortcuts');
+  if(agencyShortcuts){
+    const loadAgencyShortcuts=async()=>{
+      try{
+        const data=await window.migoApi('/agencies/mine');
+        const memberships=Array.isArray(data.agencies)?data.agencies:[];
+        if(!agencyShortcuts.isConnected)return;
+        if(memberships.length){
+          agencyShortcuts.innerHTML=memberships.map((item,index)=>{
+            const agency=item.agency||{},membership=item.membership||{},isManager=membership.type==='manager';
+            const label=isManager?(agency.type==='recharge'?'🏦 وكالة الشحن':'🏢 وكالة المضيفين'):(agency.type==='recharge'?'🏦 وكالة الشحن':'🏢 وكالتي');
+            return '<button class="btn o w" data-home-agency="'+esc(agency.id||'')+'" style="margin-top:10px">'+label+'</button>';
+          }).join('');
+          agencyShortcuts.querySelectorAll('[data-home-agency]').forEach(button=>button.onclick=()=>{tab='agency';render()});
+        }else{
+          agencyShortcuts.innerHTML='<button class="btn o w" id="ag" style="margin-top:10px">🏢 الانضمام إلى وكالة</button>';
+          $('#ag').onclick=()=>{tab='agency';render()};
+        }
+      }catch(error){
+        if(agencyShortcuts.isConnected)agencyShortcuts.innerHTML='<div class="mu" style="margin-top:10px">تعذر تحميل عضوية الوكالة من الخادم. حاول تحديث الصفحة.</div>';
+      }
+    };
+    loadAgencyShortcuts();
+    if(!window.__migoHomeAgencyLive){window.__migoHomeAgencyLive=true;window.addEventListener('migo:agencies-updated',loadAgencyShortcuts);}
+  }
   $('#lo').onclick=()=>{if(U())U().last=Date.now();forceOut('')};
 }
 const agentRate=f=>f.rate!=null?f.rate:(DB.settings.agentRate!=null?DB.settings.agentRate:5);
@@ -1770,8 +1790,10 @@ function rAgency(m){
           (manager?'<div class="sp"></div><div class="row"><button class="btn o s" data-load-members>الأعضاء</button><button class="btn o s" data-load-requests>طلبات الانضمام</button><button class="btn o s" data-load-ledger>كشف الحساب</button><button class="btn o s" data-load-report>التقرير</button></div><div class="sp"></div><div data-agency-details class="mu"></div>':'')+
           '</article>';
       }).join(''):'<p class="mu">لا توجد وكالة مرتبطة بحسابك حاليًا.</p>';
-      html+='<h3 style="margin:18px 0 8px">الوكالات المتاحة للانضمام</h3>';
-      html+=available.length?available.map(a=>'<article class="card" data-discover-agency="'+escText(a.id)+'"><b>'+escText(a.name)+'</b><div class="mu">الكود: '+escText(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</div><button class="btn o s" data-server-join>طلب انضمام</button><div class="mu" data-join-result></div></article>').join(''):'<p class="mu">لا توجد وكالات متاحة حاليًا.</p>';
+      if(!mine.length){
+        html+='<h3 style="margin:18px 0 8px">الوكالات المتاحة للانضمام</h3>';
+        html+=available.length?available.map(a=>'<article class="card" data-discover-agency="'+escText(a.id)+'"><b>'+escText(a.name)+'</b><div class="mu">الكود: '+escText(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</div><button class="btn o s" data-server-join>طلب انضمام</button><div class="mu" data-join-result></div></article>').join(''):'<p class="mu">لا توجد وكالات متاحة حاليًا.</p>';
+      }
       box.innerHTML=html;
       box.querySelectorAll('[data-server-join]').forEach(button=>button.onclick=async()=>{
         const card=button.closest('[data-discover-agency]');button.disabled=true;
