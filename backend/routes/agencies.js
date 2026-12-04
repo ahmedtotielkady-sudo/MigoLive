@@ -798,7 +798,7 @@ router.patch("/:agencyId/requests/:uid", async (req, res) => {
 router.get("/discover", async (req, res) => {
   try {
     await activeActor(req.auth.sub);
-    const agencies = await Agency.find({ status: "active", type: { $in: ["host", "recharge"] } })
+    const agencies = await Agency.find({ status: "active", type: "host" })
       .select("_id agencyCode name type status packages createdAt")
       .sort({ createdAt: -1 }).limit(500).lean();
     return res.json({ ok: true, agencies: agencies.map(a => ({
@@ -862,7 +862,6 @@ router.get("/:agencyId/hosts/:uid/gifts", async (req, res) => {
     if (!uid) return res.status(400).json({ ok: false, message: "رقم المضيف غير صحيح" });
     const agency = await Agency.findById(req.params.agencyId).lean();
     if (!agency || agency.type !== "host") return res.status(404).json({ ok: false, message: "وكالة المضيفين غير موجودة" });
-    await agencyAccess(req.auth.sub, agency, ["manager"]);
     const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] })
       .select("_id uid legacyUid username displayName avatar status").lean();
     if (!host) return res.status(404).json({ ok: false, message: "المضيف غير موجود" });
@@ -870,20 +869,35 @@ router.get("/:agencyId/hosts/:uid/gifts", async (req, res) => {
       agencyId: agency._id, userId: host._id, memberType: "host", status: "active"
     }).lean();
     if (!membership) return res.status(403).json({ ok: false, message: "هذا الحساب ليس مضيفًا نشطًا في وكالتك" });
+    const isSelf = String(host._id) === String(req.auth.sub);
+    if (!isSelf) await agencyAccess(req.auth.sub, agency, ["manager"]);
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
-    const [gifts, totals] = await Promise.all([
+    const [gifts, totals, daily] = await Promise.all([
       WalletTransaction.find({ to: host._id, type: "gift" })
         .populate("from", "uid username displayName").sort({ createdAt: -1 }).limit(limit).lean(),
       WalletTransaction.aggregate([
         { $match: { to: host._id, type: "gift" } },
         { $group: { _id: null, total: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ]),
+      WalletTransaction.aggregate([
+        { $match: { to: host._id, type: "gift", createdAt: { $gte: membership.joinedAt || agency.createdAt } } },
+        { $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } },
+          total: { $sum: "$amount" }, count: { $sum: 1 }
+        } },
+        { $sort: { _id: -1 } }, { $limit: 90 }
       ])
     ]);
+    const joinedAt = membership.joinedAt || agency.createdAt;
+    const daysActive = Math.max(1, Math.floor((Date.now() - new Date(joinedAt).getTime()) / 86400000) + 1);
     return res.json({
       ok: true,
       host: { uid: host.uid || Number(host.legacyUid) || uid, username: host.username, displayName: host.displayName, avatar: host.avatar, status: host.status },
+      agency: { id: String(agency._id), agencyCode: agency.agencyCode, name: agency.name },
+      joinedAt, daysActive,
       totalGifts: Number(totals[0] && totals[0].total) || 0,
       giftCount: Number(totals[0] && totals[0].count) || 0,
+      dailyGifts: daily.map(row => ({ date: row._id, total: Number(row.total) || 0, count: Number(row.count) || 0 })),
       gifts: gifts.map(g => ({
         amount: Number(g.amount) || 0,
         fromName: g.from && (g.from.displayName || g.from.username) || g.actorName || "مستخدم",
