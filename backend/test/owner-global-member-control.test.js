@@ -42,6 +42,6 @@ test("admin debit records admin_deduction and validates idempotent retry actor a
   assert.ok(debit.includes('type: "admin_deduction"'));
   assert.ok(debit.includes('existing.type !== "admin_deduction"'));
   assert.ok(debit.includes('existing.type === "admin_deduction"'));
-  assert.ok(debit.includes("String(existing.from) !== String(admin._id)"));
-  assert.ok(debit.includes("String(existing.to) !== String(target._id)"));
+  assert.ok(debit.includes("String(existing.from) === String(admin._id)"));
+  assert.ok(debit.includes("String(existing.to) === String(target._id)"));
 });
