@@ -273,9 +273,11 @@ router.post("/owner", async (req, res, next) => {
           { upsert: true, session }
         );
       } else {
+        // Initialize only when no counter exists. Never reset a sequence after
+        // agencies have been deleted, otherwise an old agency code could be reused.
         await AgencyCounter.updateOne(
           { _id: "agency-code" },
-          { $set: { seq: 99 } },
+          { $setOnInsert: { seq: 99 } },
           { upsert: true, session }
         );
       }
