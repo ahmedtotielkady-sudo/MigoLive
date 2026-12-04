@@ -1893,7 +1893,7 @@ function rAgency(m){
         const status={active:'نشطة',pending:'قيد المراجعة',suspended:'موقوفة',closed:'مغلقة'}[a.status]||a.status||'—';
         const actions=manager?(hostAgency?
           '<div class="sec" style="margin-top:12px"><button class="btn o s" data-host-add>إرسال دعوة لمضيف</button><button class="btn o s" data-host-requests>طلبات الانضمام</button><button class="btn o s" data-host-list>المضيفون وإحصائياتهم</button></div>':
-          '<div class="sec" style="margin-top:12px"><button class="btn o s" data-recharge>شحن عملات للمستخدمين</button></div>'):'';
+          '<div class="sec" style="margin-top:12px"><button class="btn o s" data-recharge>شحن عملات للمستخدمين</button></div>'):(hostAgency&&membership.type==='host'?'<div class="sec" style="margin-top:12px"><button class="btn o s" data-host-own-stats>إحصائياتي في الوكالة</button></div>':'');
         return '<article class="card" data-my-agency="'+safe(a.id)+'" data-agency-type="'+(hostAgency?'host':'recharge')+'" data-agency-packages="'+safe(JSON.stringify(a.packages||[]))+'"><b>🏢 '+safe(a.name)+'</b><div class="mu">كود الوكالة: <b>'+safe(a.agencyCode)+'</b> · '+(hostAgency?'وكالة مضيفين':'وكالة شحن')+'</div><div class="mu">صفتك: '+role+' · الحالة: '+safe(status)+'</div>'+actions+'<div class="sp"></div><div data-agency-details></div></article>';
       }).join(''):'<p class="mu">لا توجد وكالة مرتبطة بحسابك حاليًا.</p>';
       box.innerHTML=out+invitations.map(item=>{const a=item.agency||{};return '<article class="card"><b>📩 دعوة معلقة: '+safe(a.name)+'</b><div class="mu">'+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+' · كود '+safe(a.agencyCode)+'</div><div class="sec"><button class="btn g s" data-invite-accept="'+safe(a.id)+'">قبول الدعوة</button><button class="btn r s" data-invite-reject="'+safe(a.id)+'">رفض</button></div></article>'}).join('');
@@ -1901,6 +1901,15 @@ function rAgency(m){
       box.querySelectorAll('[data-my-agency]').forEach(card=>{
         const id=card.dataset.myAgency,details=card.querySelector('[data-agency-details]'),type=card.dataset.agencyType;
         const showError=e=>{details.innerHTML='<p class="err">'+safe(e.message||'تعذر تحميل البيانات')+'</p>';};
+        card.querySelector('[data-host-own-stats]')?.addEventListener('click',async()=>{
+          details.innerHTML='<p class="mu">جارٍ تحميل بياناتك وإحصائيات هداياك…</p>';
+          try{
+            const current=U()||{},uid=current.uid||current.id;
+            if(!uid)throw new Error('تعذر تحديد رقم حسابك');
+            const result=await api('/agencies/'+encodeURIComponent(id)+'/hosts/'+encodeURIComponent(uid)+'/gifts?limit=50'),host=result.host||{},gifts=result.gifts||[],daily=result.dailyGifts||[];
+            details.innerHTML='<div class="card"><b>بيانات عضويتك في الوكالة</b><div class="mu">المضيف: '+safe(host.displayName||host.username||current.name||'—')+' · ID '+safe(host.uid||uid)+'</div><div class="mu">تاريخ الانضمام: '+safe(result.joinedAt?new Date(result.joinedAt).toLocaleDateString('ar-EG'):'—')+' · أيام العضوية: '+safe(result.daysActive||0)+'</div><div class="row"><div class="grow"><div class="mu">إجمالي الهدايا</div><b>🎁 '+safe(result.totalGifts||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b>'+safe(result.giftCount||0)+'</b></div></div></div><div class="card"><b>الهدايا اليومية</b>'+(daily.map(day=>'<div class="row"><span class="grow">'+safe(day.date)+'</span><b>🎁 '+safe(day.total)+'</b></div>').join('')||'<p class="mu">لا توجد هدايا مسجلة.</p>')+'</div><div class="card"><b>آخر الهدايا المستلمة</b>'+(gifts.map(g=>'<div class="row"><span class="grow">'+safe(g.fromName||'مستخدم')+' · '+safe(g.createdAt?new Date(g.createdAt).toLocaleString('ar-EG'):'—')+'</span><b>🎁 '+safe(g.amount||0)+'</b></div>').join('')||'<p class="mu">لا توجد هدايا مستلمة.</p>')+'</div>';
+          }catch(e){showError(e)}
+        });
         if(type==='recharge'){
           card.querySelector('[data-recharge]')?.addEventListener('click',()=>{
             let packages=[];try{packages=JSON.parse(card.dataset.agencyPackages||'[]')}catch(_){}
@@ -1942,9 +1951,11 @@ function rAgency(m){
           card.querySelector('[data-host-list]')?.addEventListener('click',async()=>{
             details.innerHTML='<p class="mu">جارٍ تحميل المضيفين…</p>';
             try{
-              const [data,stats]=await Promise.all([api('/agencies/'+encodeURIComponent(id)+'/members'),api('/agencies/'+encodeURIComponent(id)+'/stats')]),hosts=(data.members||[]).filter(x=>x.memberType==='host');
-              const manager=stats.manager||{},daily=stats.dailyGifts||[];
-              const summary='<div class="card"><b>ملخص الوكالة</b><div class="mu">الوكيل: '+safe(manager.displayName||manager.username||'—')+' · ID '+safe(manager.uid||'—')+'</div><div class="row"><div class="grow"><div class="mu">عدد المضيفين</div><b>'+safe(stats.hostCount||0)+'</b></div><div class="grow"><div class="mu">إجمالي الهدايا</div><b>🎁 '+safe(stats.totalGifts||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b>'+safe(stats.giftCount||0)+'</b></div></div><div class="sp"></div><b>إجمالي الهدايا اليومية</b>'+(daily.map(day=>'<div class="row"><span class="grow">'+safe(day.date)+'</span><b>🎁 '+safe(day.total)+'</b></div>').join('')||'<p class="mu">لا توجد بيانات يومية.</p>')+'</div>';
+              const data=await api('/agencies/'+encodeURIComponent(id)+'/members');
+              let stats=null,statsError='';
+              try{stats=await api('/agencies/'+encodeURIComponent(id)+'/stats')}catch(e){statsError=e.message||'تعذر تحميل إجماليات الوكالة'}
+              const hosts=(data.members||[]).filter(x=>x.memberType==='host'),manager=stats&&stats.manager||{},daily=stats&&stats.dailyGifts||[];
+              const summary='<div class="card"><b>ملخص الوكالة</b><div class="mu">اسم الوكالة: '+safe(card.querySelector('b')?.textContent||'—')+' · كود '+safe((card.querySelector('.mu b')||{}).textContent||'—')+'</div><div class="row"><div class="grow"><div class="mu">عدد المضيفين</div><b>'+safe(stats?stats.hostCount:hosts.length)+'</b></div><div class="grow"><div class="mu">إجمالي الهدايا</div><b>🎁 '+safe(stats?stats.totalGifts:0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b>'+safe(stats?stats.giftCount:0)+'</b></div></div>'+(statsError?'<p class="mu">تعذر تحميل الإجمالي المالي حاليًا؛ بيانات المضيفين ما زالت متاحة.</p>':'')+'<div class="sp"></div><b>إجمالي الهدايا اليومية</b>'+(daily.map(day=>'<div class="row"><span class="grow">'+safe(day.date)+'</span><b>🎁 '+safe(day.total)+'</b></div>').join('')||'<p class="mu">لا توجد بيانات يومية.</p>')+'</div>';
               details.innerHTML=summary+(hosts.map(h=>'<div class="card"><b>'+safe(h.displayName||h.username)+' · ID '+safe(h.uid)+'</b><div class="mu">حالة الحساب: '+safe(h.accountStatus)+' · تاريخ الانضمام: '+safe(h.joinedAt?new Date(h.joinedAt).toLocaleDateString('ar-EG'):'—')+'</div><div class="sec"><button class="btn o s" data-host-gifts="'+safe(h.uid)+'">إحصائياته والهدايا</button><button class="btn r s" data-host-remove="'+safe(h.uid)+'">إزالة المضيف</button></div><div data-host-gift-details></div></div>').join('')||'<p class="mu">لا يوجد مضيفون مضافون حتى الآن.</p>');
               details.querySelectorAll('[data-host-remove]').forEach(button=>button.onclick=async()=>{if(!confirm('تأكيد إزالة هذا المضيف من الوكالة؟'))return;button.disabled=true;try{await api('/agencies/'+encodeURIComponent(id)+'/members/'+encodeURIComponent(button.dataset.hostRemove)+'/remove',{method:'POST',body:JSON.stringify({reason:'إزالة مضيف من لوحة الوكالة'})});toast('تمت إزالة المضيف');await load()}catch(e){button.disabled=false;toast(e.message||'تعذرت إزالة المضيف')}});
               details.querySelectorAll('[data-host-gifts]').forEach(button=>button.onclick=async()=>{
