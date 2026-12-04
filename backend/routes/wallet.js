@@ -210,7 +210,7 @@ router.post("/admin/credit", async (req, res) => {
       );
       const [tx] = await WalletTransaction.create([{
         from: admin._id, to: updated._id, actorUserId: admin._id, targetUserId: updated._id, actorName: admin.displayName || admin.username || "", targetName: updated.displayName || updated.username || "", beforeBalance: Number(target.coins), afterBalance: Number(updated.coins), amount,
-        type: "admin_deduction",
+        type: "admin_adjustment",
         description,
         idempotencyKey: key,
         requestHash
