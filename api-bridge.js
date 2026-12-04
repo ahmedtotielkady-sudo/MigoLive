@@ -576,6 +576,11 @@
           return room;
         });
         DB.rooms = serverRooms;
+        // The server is authoritative: hide creation once the signed-in user owns a personal room.
+        const currentUid = Number(DB.users[me] && DB.users[me].uid);
+        const hasPersonalRoom = Number.isSafeInteger(currentUid) && serverRooms.some((room) => Number(room.ownerUid) === currentUid);
+        const createControl = $id('room-create-control');
+        if (createControl && hasPersonalRoom) createControl.style.display = 'none';
         const list = $id('rl');
         if (list) { list.innerHTML = roomListHTML(DB.rooms); bindRooms(); }
       }).catch((e) => console.warn('Room list unavailable:', e.message));
@@ -589,6 +594,8 @@
           const r = data.room;
           const key = Object.keys(DB.users).find((k) => Number(DB.users[k].uid) === Number(r.ownerUid)) || me;
           DB.rooms.unshift({ id: Number(r.id), name: r.name, owner: key, serverBacked: true, serverManaged: true, serverId: r.id, seats: Array(25).fill(null), chat: [], online: [] });
+          const createControl = $id('room-create-control');
+          if (createControl) createControl.style.display = 'none';
           save();
           nav('room-' + r.id);
         } catch (e) { toast(e.message || 'تعذر إنشاء الغرفة'); }
