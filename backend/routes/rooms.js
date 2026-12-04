@@ -119,6 +119,66 @@ router.patch("/:roomCode/settings", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+// Persist room team and moderation actions; the server is authoritative for every client.
+router.patch("/:roomCode/roster", async (req, res, next) => {
+  try {
+    const roomCode = Number(req.params.roomCode);
+    const { action, uid } = req.body || {};
+    const targetUid = Number(uid);
+    if (!Number.isSafeInteger(roomCode) || !Number.isSafeInteger(targetUid) || targetUid < 1) {
+      return res.status(400).json({ ok: false, message: "بيانات العضو غير صحيحة" });
+    }
+    const room = await Room.findOne({ roomCode, systemVersion: 2, status: "open" });
+    if (!room) return res.status(404).json({ ok: false, message: "الغرفة غير موجودة" });
+    if (String(room.owner) !== String(req.auth.sub)) {
+      return res.status(403).json({ ok: false, message: "مالك الغرفة فقط يمكنه إدارة الفريق والأعضاء" });
+    }
+    const target = await User.findOne({ uid: targetUid, status: "active" }).select("_id uid").lean();
+    if (!target) return res.status(404).json({ ok: false, message: "الحساب غير موجود" });
+    const settings = Object.assign({}, room.settings || {});
+    for (const key of ["hostUids", "adminUids", "kickedUids"]) {
+      settings[key] = Array.isArray(settings[key]) ? [...new Set(settings[key].map(Number).filter(n => Number.isSafeInteger(n) && n > 0))] : [];
+    }
+    const key = action === "host:add" || action === "host:remove" ? "hostUids"
+      : action === "admin:add" || action === "admin:remove" ? "adminUids"
+      : action === "kick" || action === "unkick" ? "kickedUids" : "";
+    if (!key) return res.status(400).json({ ok: false, message: "الأمر غير مدعوم" });
+    const adding = action.endsWith(":add") || action === "kick";
+    if (adding && !settings[key].includes(targetUid)) {
+      if (settings[key].length >= 50) return res.status(409).json({ ok: false, message: "اكتمل الحد الأقصى للقائمة" });
+      settings[key].push(targetUid);
+    } else if (!adding) settings[key] = settings[key].filter(value => value !== targetUid);
+    if (action === "host:add" || action === "admin:add") {
+      room.members.addToSet(target._id);
+      settings.kickedUids = settings.kickedUids.filter(value => value !== targetUid);
+    }
+    if (action === "kick") {
+      if (String(target._id) === String(room.owner)) return res.status(409).json({ ok: false, message: "لا يمكن طرد مالك الغرفة" });
+      room.members.pull(target._id);
+      room.speakerSeats = (room.speakerSeats || []).filter(seat => String(seat.userId) !== String(target._id));
+      if (String(room.hostUser || "") === String(target._id)) room.hostUser = null;
+    }
+    room.settings = settings;
+    await room.save();
+    const io = req.app.get("io");
+    const payload = { roomCode, settings, members: room.members.map(String), kicked: settings.kickedUids };
+    if (io) {
+      io.to("room:" + roomCode).emit("room:roster-updated", payload);
+      if (action === "kick") {
+        const peers = await io.in("room:" + roomCode).fetchSockets();
+        for (const peer of peers) if (String(peer.auth?.sub) === String(target._id)) {
+          peer.leave("room:" + roomCode);
+          peer.data.roomCode = null;
+          peer.emit("room:kicked", { roomCode, uid: targetUid });
+        }
+        io.to("room:" + roomCode).emit("seats:state", { seats: [] });
+        io.to("room:" + roomCode).emit("mic:state", { uid: targetUid, enabled: false });
+      }
+    }
+    return res.json({ ok: true, settings, members: payload.members });
+  } catch (error) { return next(error); }
+});
+
 // Room owner controls the visible microphone-seat count (1..24).
 router.patch("/:roomCode/mic-capacity", async (req, res, next) => {
   try {
