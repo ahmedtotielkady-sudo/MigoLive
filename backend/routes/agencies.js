@@ -875,6 +875,14 @@ router.post("/:agencyId/charge", async (req, res) => {
       const pkg = agency.packages.find(p => p.packageId === packageId && p.active);
       if (!pkg) throw httpError(404, "باقة الشحن غير متاحة");
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid coins username displayName");
+      // Agency recharge is reserved for ordinary user accounts, never agency
+      // managers, hosts, or distributors. Check both manager ownership and
+      // active memberships inside the same MongoDB transaction.
+      const [managedAgency, activeAgencyMembership] = await Promise.all([
+        Agency.exists({ managerUserId: target._id, status: { $in: ["pending", "active", "suspended"] } }).session(session),
+        AgencyMembership.exists({ userId: target._id, status: "active" }).session(session)
+      ]);
+      if (managedAgency || activeAgencyMembership) throw httpError(409, "الشحن متاح للمستخدمين العاديين فقط");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
       const existing = await AgencyLedger.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
@@ -947,6 +955,29 @@ router.post("/:agencyId/charge", async (req, res) => {
     }
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تنفيذ شحن الوكالة" });
   } finally { await session.endSession(); }
+});
+
+router.get("/:agencyId/hosts/:uid/gifts", async (req, res) => {
+  try {
+    if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
+    const agency = await Agency.findById(req.params.agencyId).lean();
+    if (!agency || agency.type !== "host") return res.status(404).json({ ok: false, message: "وكالة المضيفين غير موجودة" });
+    await agencyAccess(req.auth.sub, agency, ["manager"]);
+    const uid = normalizeUid(req.params.uid);
+    if (!uid) return res.status(400).json({ ok: false, message: "رقم المضيف غير صحيح" });
+    const host = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).select("_id uid username displayName avatar coins").lean();
+    if (!host) return res.status(404).json({ ok: false, message: "المضيف غير موجود" });
+    const membership = await AgencyMembership.findOne({ agencyId: agency._id, userId: host._id, memberType: "host", status: "active" }).select("_id").lean();
+    if (!membership) return res.status(404).json({ ok: false, message: "المضيف ليس عضواً نشطاً في هذه الوكالة" });
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    const rows = await WalletTransaction.find({ to: host._id, type: "gift" })
+      .sort({ createdAt: -1 }).limit(limit)
+      .select("from amount description actorName createdAt").lean();
+    const total = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+    return res.json({ ok: true, host: { uid: host.uid || Number(host.legacyUid), displayName: host.displayName, username: host.username, avatar: host.avatar, coins: host.coins }, totalCoins: total, count: rows.length, gifts: rows.map(row => ({ fromName: row.actorName || "مستخدم", amount: row.amount, giftName: row.description, createdAt: row.createdAt })) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل سجل الهدايا" });
+  }
 });
 
 router.get("/:agencyId/ledger", async (req, res) => {
