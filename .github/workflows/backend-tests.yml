@@ -18,6 +18,8 @@ on:
     paths:
       - "backend/**"
       - "index.html"
+      - "api-bridge.js"
+      - "index.html"
       - "games/**"
       - "api-bridge.js"
       - ".github/workflows/backend-tests.yml"
