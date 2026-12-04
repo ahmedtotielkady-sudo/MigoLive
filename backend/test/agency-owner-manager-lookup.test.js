@@ -36,7 +36,7 @@ test("agency creation is server-backed in the owner screen and receives live upd
 test("agency manager IDs accept Arabic numerals and common ID prefixes", () => {
   assert.ok(agencies.includes('.replace(/[٠-٩]/g'));
   assert.ok(agencies.includes('.replace(/[۰-۹]/g'));
-  assert.ok(agencies.includes('replace(/^[#＃\\\\s]*(?:id|uid|آي ?دي|ايدي)'));
+  assert.ok(agencies.includes('replace(/^[#＃\\s]*(?:id|uid|آي ?دي|ايدي)'));
 });
 test("legacy accounts without status remain eligible unless explicitly banned", () => {
   assert.ok(agencies.includes('actor.status === "banned"'));
