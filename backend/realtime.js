@@ -53,7 +53,7 @@ function attachRealtime(httpServer, allowedOrigins) {
       )
     : null;
   async function livekitPublish(roomCode, userId, enabled) {
-    if (!livekit) return;
+    if (!livekit) throw new Error("LIVEKIT_NOT_CONFIGURED");
     await livekit.updateParticipant("migo-room-" + roomCode, "migo-user-" + String(userId), {
       canSubscribe: true, canPublish: Boolean(enabled), canPublishSources: [TrackSource.MICROPHONE], canPublishData: false
     });
@@ -510,6 +510,12 @@ async function seatSnapshot(room) {
           return ack({ ok: false, error: "SPEAKER_SEAT_REQUIRED" });
         }
         const enabled = payload.enabled === true && !muted;
+        // Never report a successful live microphone when the SFU is not configured.
+        // Without LiveKit credentials the app can show room presence, but cannot
+        // transport real audio between users.
+        if (enabled && payload.transport === "livekit" && !livekit) {
+          return ack({ ok: false, error: "LIVEKIT_NOT_CONFIGURED" });
+        }
         if (enabled) {
           const acquired = await acquireMic(roomCode, ctx.user._id, socket.id);
           if (!acquired) return ack({ ok: false, error: "MIC_ALREADY_ACTIVE" });
