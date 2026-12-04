@@ -1692,12 +1692,13 @@ function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','versions','devices','games'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
   if(ot==='ledger')body=shippingLedgerHTML();
   if(ot==='broadcast')body=broadcastOwnerHTML();
+  if(ot==='maintenance')body=maintenanceOwnerHTML();
   if(ot==='events')body=eventsOwnerHTML();
   if(ot==='tp')body=DB.topups.length?DB.topups.map((t,i)=>`<div class="card"><div class="row"><div class="grow"><b>${esc(DB.users[t.user]?DB.users[t.user].name:t.user)}</b> — ${t.amount} عملة<div class="mu">من: <span dir="ltr">${esc(t.from)}</span> · ${t.t}${t.pack?` · باقة ${fmt(t.pack.price)} ${esc(DB.settings.cur)}`:''}</div></div><span class="badge">${{pending:'جديد',ok:'مقبول',no:'مرفوض'}[t.status]}</span></div><img class="thumb" src="${esc(t.img)}" alt="إيصال">${t.status==='pending'?`<div class="row" style="margin-top:8px"><button class="btn s grow" data-tok="${i}">قبول وشحن</button><button class="btn r s grow" data-tno="${i}">رفض</button></div>`:''}</div>`).join(''):'<p class="mu">لا توجد طلبات شحن</p>';
   if(ot==='set')body=`<div class="card"><b>رقم محفظة الشحن</b><div class="sp"></div><input class="in" id="sw" dir="ltr" inputmode="tel" value="${esc(DB.settings.wallet||'')}" placeholder="رقم المحفظة"><button class="btn g w" id="ssw">حفظ</button></div>
@@ -1740,6 +1741,7 @@ function rOwner(m){
   if(ot==='staff')staffOwnerBind(m);
   if(ot==='support')supportOwnerBind(m);
   if(ot==='appupdate')appUpdateOwnerBind(m);
+  if(ot==='maintenance')maintenanceOwnerBind(m);
   if(ot==='versions')ownerVersionsBind(m);
   if(ot==='games')ownerGamesBind(m);
   if(ot==='devices')ownerDevicesBind(m);
@@ -1893,6 +1895,65 @@ async function appUpdateOwnerBind(m){
   }catch(e){error.textContent=e.message||'حدث خطأ أثناء الحفظ';}
   finally{button.disabled=false}
  };
+}
+
+
+/* ===== Server-backed maintenance control ===== */
+function maintenanceOwnerHTML(){
+ if(!U()||U().role!=='owner')return '<div class="card">هذا القسم متاح لمالك التطبيق فقط.</div>';
+ return `<section class="owner-control-hero"><span class="owner-control-icon">🛠️</span><div class="owner-control-title"><span class="owner-eyebrow">SERVICE CONTROL</span><h4>وضع الصيانة العام</h4><p>تحكم مركزي من الخادم. أثناء الصيانة يتم إيقاف استخدام التطبيق للمستخدمين، مع إبقاء دخول المالك متاحًا لإنهائها.</p></div></section>
+ <div class="card"><div id="mt-state" class="owner-inline-state">جارٍ تحميل حالة الصيانة…</div>
+ <label class="row" style="justify-content:space-between"><b>تفعيل وضع الصيانة</b><input id="mt-enabled" type="checkbox" style="width:22px;height:22px"></label>
+ <div class="sp"></div><label class="mu" for="mt-start">موعد بداية الصيانة — توقيت القاهرة</label><input class="in" id="mt-start" type="datetime-local">
+ <label class="mu" for="mt-end">موعد انتهاء الصيانة — توقيت القاهرة</label><input class="in" id="mt-end" type="datetime-local">
+ <label class="mu" for="mt-message">الرسالة التي تظهر للمستخدمين</label><textarea class="in" id="mt-message" rows="3" maxlength="500">التطبيق متوقف مؤقتًا للصيانة. سنعود للعمل قريبًا.</textarea>
+ <button class="btn g w" id="mt-save">حفظ ونشر حالة الصيانة</button><div class="err" id="mt-error" role="alert"></div>
+ <div class="row" style="margin-top:10px"><button class="btn o w" id="mt-stop">إنهاء الصيانة الآن</button></div></div>
+ <div class="owner-info-note"><b>مهم</b><p>المواعيد تُفسر بتوقيت القاهرة (Africa/Cairo)، والخادم هو المرجع في تحديد بداية الصيانة ونهايتها. اترك الموعدين فارغين للتفعيل الفوري دون موعد انتهاء. المالك يظل قادرًا على الدخول لإيقاف الصيانة.</p></div>`;
+}
+function cairoInputToISO(value){
+ if(!value)return null;
+ const parts=value.split(/[-T:]/).map(Number);
+ if(parts.length<5||parts.some(n=>!Number.isFinite(n)))throw new Error('موعد الصيانة غير صحيح');
+ const [y,mo,d,h,mi]=parts, target=Date.UTC(y,mo-1,d,h,mi);
+ let candidate=target;
+ const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ for(let i=0;i<3;i++){
+  const p=Object.fromEntries(fmt.formatToParts(new Date(candidate)).filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]));
+  const shown=Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute);
+  candidate+=target-shown;
+ }
+ return new Date(candidate).toISOString();
+}
+function cairoISOToInput(value){
+ if(!value)return '';
+ const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(value)).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));
+ return p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute;
+}
+async function maintenanceOwnerBind(m){
+ if(!U()||U().role!=='owner')return;
+ const $id=id=>m.querySelector('#'+id),state=$id('mt-state'),error=$id('mt-error'),save=$id('mt-save');
+ const show=p=>{
+  $id('mt-enabled').checked=!!p.enabled;
+  $id('mt-start').value=cairoISOToInput(p.startsAt);
+  $id('mt-end').value=cairoISOToInput(p.endsAt);
+  $id('mt-message').value=p.message||'التطبيق متوقف مؤقتًا للصيانة. سنعود للعمل قريبًا.';
+  state.textContent=p.enabled?'الصيانة مفعّلة الآن':p.scheduled?'الصيانة مجدولة وستبدأ في '+new Date(p.startsAt).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}):'التطبيق يعمل بصورة طبيعية';
+ };
+ const load=async()=>{const r=await window.migoApi('/maintenance/owner');show(r.maintenance||{});};
+ try{await load()}catch(e){state.textContent=e.message||'تعذر تحميل حالة الصيانة';}
+ const submit=async(enabled)=>{
+  if(!U()||U().role!=='owner')return toast('التحكم للمالك فقط');
+  save.disabled=true;error.textContent='';
+  try{
+   const payload={enabled,message:$id('mt-message').value.trim(),startsAt:cairoInputToISO($id('mt-start').value),endsAt:cairoInputToISO($id('mt-end').value)};
+   const r=await window.migoApi('/maintenance/owner',{method:'PUT',body:JSON.stringify(payload)});
+   show(r.maintenance||{});toast(enabled?'تم نشر إعدادات الصيانة على الخادم':'تم إيقاف الصيانة');
+  }catch(e){error.textContent=e.message||'تعذر حفظ إعدادات الصيانة';}
+  finally{save.disabled=false}
+ };
+ save.onclick=()=>submit($id('mt-enabled').checked);
+ $id('mt-stop').onclick=()=>{ $id('mt-enabled').checked=false;$id('mt-start').value='';$id('mt-end').value='';submit(false); };
 }
 
 function ownerVersionsHTML(){
