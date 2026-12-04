@@ -915,4 +915,141 @@
     })
   });
 
+  // Replace local-only agency rendering with API-backed state. All actions below
+  // are considered successful only after the server returns a committed result.
+  if (typeof rAgency === 'function' && window.MigoAPI) {
+    rAgency = function (mount) {
+      const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[ch]));
+      const fmt = value => Number(value || 0).toLocaleString('ar-EG');
+      const back = '<button class="btn o s" id="migo-agency-back">← رجوع</button>';
+      const card = html => '<div class="card">' + html + '</div>';
+      const fail = error => {
+        const messageText = error && error.message ? error.message : 'تعذر تحميل البيانات';
+        mount.innerHTML = back + card('<b>تعذر تحميل بيانات الوكالة</b><div class="mu">' + esc(messageText) + '</div><button class="btn g w" id="migo-agency-retry">إعادة المحاولة</button>');
+        const retry = mount.querySelector('#migo-agency-retry');
+        if (retry) retry.onclick = () => load();
+        const backButton = mount.querySelector('#migo-agency-back');
+        if (backButton) backButton.onclick = () => goBack('me');
+      };
+      async function load() {
+        mount.innerHTML = back + '<div class="card mu">يتم تحميل بيانات الوكالة…</div>';
+        const backButton = mount.querySelector('#migo-agency-back');
+        if (backButton) backButton.onclick = () => goBack('me');
+        try {
+          const mine = await window.MigoAPI.agencies.mine();
+          const memberships = Array.isArray(mine.agencies) ? mine.agencies : [];
+          const current = memberships.find(x => x.agency && x.agency.status === 'active');
+          if (!current) {
+            const directory = await window.MigoAPI.agencies.discover();
+            const rows = (directory.agencies || []).map(a => card(
+              '<b>' + esc(a.name) + '</b><div class="mu">نوع الوكالة: ' +
+              (a.type === 'host' ? 'وكالة مضيفين' : 'وكالة شحن') +
+              ' · كود ' + esc(a.agencyCode) + '</div><button class="btn g w" data-migo-agency-join="' +
+              esc(a.id) + '">طلب الانضمام</button>'
+            )).join('');
+            mount.innerHTML = back + '<h3>🏢 الوكالات</h3>' +
+              (rows || card('لا توجد وكالات متاحة حالياً'));
+            mount.querySelector('#migo-agency-back').onclick = () => goBack('me');
+            mount.querySelectorAll('[data-migo-agency-join]').forEach(button => button.onclick = async () => {
+              button.disabled = true;
+              try {
+                await window.MigoAPI.request('/agencies/' + encodeURIComponent(button.dataset.migoAgencyJoin) + '/request', { method: 'POST', body: '{}' });
+                toast('تم إرسال طلب الانضمام');
+                await load();
+              } catch (error) { toast(error.message || 'تعذر إرسال الطلب'); button.disabled = false; }
+            });
+            return;
+          }
+          const agency = current.agency, membershipType = current.membership && current.membership.type;
+          if (agency.type === 'recharge') {
+            const packages = (agency.packages || []).filter(p => p.active !== false);
+            mount.innerHTML = back + '<h3>💰 شحن عملات للمستخدمين</h3>' +
+              card('<div class="row"><div class="grow"><div class="mu">الوكالة</div><b>' + esc(agency.name) +
+              '</b></div><div><div class="mu">الرصيد</div><b>' + fmt(agency.balanceCoins) + ' 🪙</b></div></div>') +
+              card('<b>شحن عملات لمستخدم عادي</b><div class="sp"></div><input class="in" id="migo-charge-uid" inputmode="numeric" placeholder="رقم ID المستخدم"><div class="sp"></div><select class="in" id="migo-charge-package">' +
+              packages.map(p => '<option value="' + esc(p.packageId) + '">' + fmt(p.coins) + ' عملة · ' + fmt((p.priceMinor || 0) / 100) + ' ' + esc(p.currency || agency.currency || 'EGP') + '</option>').join('') +
+              '</select><div class="sp"></div><button class="btn g w" id="migo-charge-submit" ' + (packages.length ? '' : 'disabled') + '>تأكيد الشحن</button><div class="mu">الشحن متاح للمستخدمين العاديين فقط. يتم تحديث الرصيد بعد تأكيد العملية من قاعدة البيانات.</div>') +
+              card('<b>سجل عمليات الوكالة</b><div id="migo-agency-ledger" class="mu">تحميل السجل…</div>');
+            mount.querySelector('#migo-agency-back').onclick = () => goBack('me');
+            const chargeButton = mount.querySelector('#migo-charge-submit');
+            if (chargeButton) chargeButton.onclick = async () => {
+              const uid = String(mount.querySelector('#migo-charge-uid').value || '').trim();
+              const packageId = mount.querySelector('#migo-charge-package').value;
+              if (!/^\d{5,10}$/.test(uid)) return toast('اكتب رقم ID صحيحاً');
+              chargeButton.disabled = true;
+              try {
+                const key = 'agency-charge-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+                const result = await window.MigoAPI.agencies.charge(agency.id, uid, packageId, key);
+                toast('تم شحن ' + fmt(result.coins) + ' عملة للمستخدم');
+                await load();
+              } catch (error) { toast(error.message || 'تعذر تنفيذ الشحن'); chargeButton.disabled = false; }
+            };
+            window.MigoAPI.agencies.ledger(agency.id, 60).then(data => {
+              const node = mount.querySelector('#migo-agency-ledger');
+              if (node) node.innerHTML = (data.entries || []).map(x =>
+                '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span class="grow">' +
+                esc(x.type) + ' · ' + esc(x.createdAt ? new Date(x.createdAt).toLocaleString('ar-EG') : '') +
+                '</span><b>' + fmt(x.amountCoins) + ' 🪙</b></div>'
+              ).join('') || 'لا توجد عمليات بعد';
+            }).catch(error => { const node = mount.querySelector('#migo-agency-ledger'); if (node) node.textContent = error.message || 'تعذر تحميل السجل'; });
+            return;
+          }
+          if (agency.type === 'host' && membershipType === 'manager') {
+            const [memberData, requestData] = await Promise.all([
+              window.MigoAPI.agencies.members(agency.id),
+              window.MigoAPI.agencies.requests(agency.id)
+            ]);
+            const hosts = (memberData.members || []).filter(x => x.memberType === 'host' && x.status === 'active');
+            const requests = requestData.requests || [];
+            mount.innerHTML = back + '<h3>🏢 وكالة المضيفين · ' + esc(agency.name) + '</h3>' +
+              card('<div class="row"><div class="grow"><div class="mu">عدد المضيفين</div><b>' + hosts.length +
+              '</b></div><div class="grow"><div class="mu">كود الوكالة</div><b>' + esc(agency.agencyCode) + '</b></div></div>') +
+              card('<b>➕ إضافة مضيف</b><div class="sp"></div><input class="in" id="migo-host-uid" inputmode="numeric" placeholder="رقم ID المضيف"><button class="btn g w" id="migo-host-add">إضافة إلى الوكالة</button>') +
+              '<h4>طلبات الانضمام (' + requests.length + ')</h4>' +
+              (requests.map(x => card('<b>' + esc(x.displayName || x.username || x.uid) + '</b><div class="mu">ID ' + esc(x.uid) + '</div><div class="row"><button class="btn g s" data-migo-request="approve" data-uid="' + esc(x.uid) + '">قبول</button><button class="btn r s" data-migo-request="reject" data-uid="' + esc(x.uid) + '">رفض</button></div>')).join('') || card('لا توجد طلبات انضمام')) +
+              '<h4>مضيفو الوكالة (' + hosts.length + ')</h4>' +
+              (hosts.map(x => card('<div class="row"><div class="grow"><b>' + esc(x.displayName || x.username) + '</b><div class="mu">ID ' + esc(x.uid) + ' · ' + esc(x.accountStatus || 'نشط') + '</div></div><button class="btn r s" data-migo-host-remove="' + esc(x.uid) + '">إزالة</button></div><button class="btn o w s" data-migo-host-gifts="' + esc(x.uid) + '">سجل الهدايا المستلمة والبيانات</button><div id="migo-host-gifts-' + esc(x.uid) + '"></div>')).join('') || card('لم تتم إضافة مضيفين بعد'));
+            mount.querySelector('#migo-agency-back').onclick = () => goBack('me');
+            mount.querySelector('#migo-host-add').onclick = async () => {
+              const uid = String(mount.querySelector('#migo-host-uid').value || '').trim();
+              if (!/^\d{5,10}$/.test(uid)) return toast('اكتب رقم ID صحيحاً');
+              const button = mount.querySelector('#migo-host-add'); button.disabled = true;
+              try { await window.MigoAPI.agencies.addHost(agency.id, uid); toast('تمت إضافة المضيف وحفظ العضوية'); await load(); }
+              catch (error) { toast(error.message || 'تعذرت إضافة المضيف'); button.disabled = false; }
+            };
+            mount.querySelectorAll('[data-migo-host-remove]').forEach(button => button.onclick = async () => {
+              if (!confirm('هل تريد إزالة هذا المضيف من الوكالة؟')) return;
+              button.disabled = true;
+              try { await window.MigoAPI.agencies.removeHost(agency.id, button.dataset.migoHostRemove); toast('تمت إزالة المضيف'); await load(); }
+              catch (error) { toast(error.message || 'تعذرت إزالة المضيف'); button.disabled = false; }
+            });
+            mount.querySelectorAll('[data-migo-request]').forEach(button => button.onclick = async () => {
+              button.disabled = true;
+              try { await window.MigoAPI.agencies.decideRequest(agency.id, button.dataset.uid, button.dataset.migoRequest); toast(button.dataset.migoRequest === 'approve' ? 'تم قبول الطلب' : 'تم رفض الطلب'); await load(); }
+              catch (error) { toast(error.message || 'تعذر تحديث الطلب'); button.disabled = false; }
+            });
+            mount.querySelectorAll('[data-migo-host-gifts]').forEach(button => button.onclick = async () => {
+              const uid = button.dataset.migoHostGifts, target = mount.querySelector('#migo-host-gifts-' + uid);
+              button.disabled = true;
+              try {
+                const data = await window.MigoAPI.agencies.hostGifts(agency.id, uid, 100);
+                target.innerHTML = card('<b>' + esc(data.host.displayName || data.host.username) + '</b><div class="mu">ID ' + esc(data.host.uid) + ' · الرصيد ' + fmt(data.host.coins) + ' عملة</div><div class="mu">إجمالي الهدايا المستلمة في السجل: ' + fmt(data.totalCoins) + ' عملة · ' + fmt(data.count) + ' هدية</div>' +
+                  (data.gifts || []).map(g => '<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow">' + esc(g.giftName) + '<div class="mu">من ' + esc(g.fromName) + ' · ' + esc(new Date(g.createdAt).toLocaleString('ar-EG')) + '</div></span><b>' + fmt(g.amount) + ' 🪙</b></div>').join(''));
+              } catch (error) { target.textContent = error.message || 'تعذر تحميل سجل الهدايا'; }
+              finally { button.disabled = false; }
+            });
+            return;
+          }
+          mount.innerHTML = back + '<h3>🏢 وكالة المضيفين</h3>' + card('<b>' + esc(agency.name) + '</b><div class="mu">بيانات العضوية محفوظة على الحساب المركزي.</div><div>الحالة: ' + esc(agency.status) + '</div>');
+          mount.querySelector('#migo-agency-back').onclick = () => goBack('me');
+        } catch (error) { fail(error); }
+      }
+      load();
+      const refresh = () => { if (document.contains(mount)) load(); };
+      window.addEventListener('migo:agency-updated', refresh, { once: true });
+    };
+  }
+
 })();
