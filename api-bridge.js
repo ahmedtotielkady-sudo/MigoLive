@@ -865,6 +865,11 @@
         socket.on('owner:announcement',payload=>{const msg=String(payload&&payload.message||'').trim();if(msg&&typeof toast==='function')toast(msg);window.dispatchEvent(new CustomEvent('migo:announcement',{detail:payload||{}}));});
         socket.on('owner:policy-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:policy-updated',{detail:payload||{}}));if(payload&&payload.kind==='app-update'&&typeof checkMandatoryUpdate==='function')checkMandatoryUpdate();if(payload&&payload.kind==='game-control')window.dispatchEvent(new Event('migo:games-updated'));});
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
+        socket.on('agency:membership-updated',payload=>window.dispatchEvent(new CustomEvent('migo:agency-updated',{detail:payload||{}})));
+        socket.on('agency:members-updated',payload=>window.dispatchEvent(new CustomEvent('migo:agency-updated',{detail:payload||{}})));
+        socket.on('owner:agency-members-updated',payload=>window.dispatchEvent(new CustomEvent('migo:agency-updated',{detail:payload||{}})));
+        socket.on('gift:received',payload=>{window.dispatchEvent(new CustomEvent('migo:gift-received',{detail:payload||{}}));if(typeof toast==='function')toast('وصلتك هدية جديدة 🎁');});
+
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
         socket.on('auth:session-replaced',payload=>{alert(String(payload&&payload.message||'تم إنهاء جلسة الحساب'));if(typeof logout==='function')logout();});
       };
@@ -1048,7 +1053,7 @@
       }
       load();
       const refresh = () => { if (document.contains(mount)) load(); };
-      window.addEventListener('migo:agency-updated', refresh, { once: true });
+      window.addEventListener('migo:agency-updated', refresh);
     };
   }
 
