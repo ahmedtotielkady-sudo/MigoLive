@@ -787,6 +787,33 @@ function applyServerUser(serverUser,passwordHash='') {
     avatar:serverUser.avatar||old.avatar||'',sent:Number(old.sent)||0};
   me=key; save();
   try { localStorage.setItem('mygo_session',key);localStorage.setItem('mygo_remember_login','1'); } catch(_) {}
+  setTimeout(()=>syncGiftCatalog().catch(()=>{}),0);
+}
+
+async function syncGiftCatalog(){
+  if(!localStorage.getItem('migolive_token'))return false;
+  const data=await apiRequest('/gifts/catalog');
+  if(!data||!Array.isArray(data.gifts))throw new Error('تعذر تحميل قائمة الهدايا');
+  DB.giftCat=data.gifts.map(g=>({
+    id:String(g.id),serverId:String(g.id),name:String(g.name||'هدية'),
+    icon:String(g.icon||g.emoji||'🎁'),price:Number(g.price||g.coins)||1,
+    fx:String(g.fx||'pop'),category:String(g.category||'popular'),
+    ...(g.img?{img:g.img}:{}),...(g.video?{video:g.video}:{}),...(g.audio?{audio:g.audio}:{})
+  }));
+  save();
+  window.dispatchEvent(new Event('migo:gift-catalog-updated'));
+  return true;
+}
+
+async function persistGiftCatalog(){
+  const gifts=(DB.giftCat||[]).map(g=>({
+    id:String(g.serverId||g.id),name:String(g.name||''),icon:String(g.icon||'🎁'),
+    price:Number(g.price),fx:g.fx||'pop',category:g.category||'popular',
+    ...(g.img?{img:g.img}:{}),...(g.video?{video:g.video}:{}),...(g.audio?{audio:g.audio}:{})
+  }));
+  await apiRequest('/gifts/owner/catalog',{method:'PUT',body:JSON.stringify({gifts})});
+  await syncGiftCatalog();
+  return true;
 }
 function normalizeEgyptPhone(value) {
   let phone=String(value||'')
@@ -1033,7 +1060,7 @@ const banTxt=x=>x.banUntil?'محظور حتى '+fmtD(x.banUntil):'محظور ن�
 let banFor=null;
 function goBack(fb){if(history.length>1)history.back();else nav(fb)}
 function forceOut(msg){leaveRoom(true);me=null;try{localStorage.removeItem('mygo_session');localStorage.removeItem('mygo_remember_login')}catch(_){}document.body.classList.add('auth-screen');$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#p').value='';$('#aerr').textContent=msg||''}
-function start(){const current=U();if(!current){forceOut('انتهت جلسة الحساب؛ سجّل الدخول مرة أخرى');return}current.last=Date.now();act('تسجيل دخول');save();document.body.classList.remove('auth-screen');$('#auth').classList.add('hide');$('#app').classList.remove('hide');tab='rooms';room=null;lastKey='';try{history.replaceState(null,'','#rooms')}catch(e){}route()}
+async function start(){const current=U();if(!current){forceOut('انتهت جلسة الحساب؛ سجّل الدخول مرة أخرى');return}current.last=Date.now();act('تسجيل دخول');save();document.body.classList.remove('auth-screen');$('#auth').classList.add('hide');$('#app').classList.remove('hide');tab='rooms';room=null;lastKey='';try{history.replaceState(null,'','#rooms')}catch(e){}try{await syncGiftCatalog()}catch(_){}route()}
 function render(){
   const u=U();
   if(!u){forceOut('تعذر تحميل بيانات الحساب؛ سجّل الدخول مرة أخرى');return}
@@ -1174,17 +1201,61 @@ function giftsOwnerHTML(){const opts=sel=>Object.entries(GFX).map(([k,v])=>`<opt
   return `<div class="card"><b>إضافة هدية</b><div class="sp"></div><input class="in" id="gn" maxlength="30" placeholder="اسم الهدية"><input class="in" id="gi" maxlength="4" placeholder="الأيقونة (إيموجي) مثل 🌹"><div class="row" style="gap:8px"><label class="btn o s" for="gimg">🖼️ صورة بدل الإيموجي (اختياري)</label><span id="gimgs" class="mu"></span></div><input id="gimg" type="file" accept="image/*" class="hide"><div class="sp"></div><input class="in" id="gp" type="number" min="1" inputmode="numeric" placeholder="السعر بالعملات"><div class="mu">قسم الهدية</div><select class="in" id="gcat"><option value="popular">رائج</option><option value="lucky">محظوظ</option><option value="special">خاص</option></select><div class="mu">التأثير</div><select class="in" id="gf">${opts('pop')}</select><div class="sp"></div><div class="mu">فيديو الهدية (MP4/WebM — حتى 1.5MB)</div><input class="in" id="gvid" type="file" accept="video/mp4,video/webm"><div class="mu">صوت الهدية (MP3/OGG/WAV — حتى 512KB)</div><input class="in" id="gaud" type="file" accept="audio/*"><div id="gmediaPreview" class="mu"></div><div class="err" id="ge" role="alert"></div><div class="sec"><button class="btn g grow" id="gadd">إضافة الهدية</button><button class="btn o grow" id="gpv">معاينة التأثير</button></div></div>
   ${DB.giftCat.map(g=>`<div class="card" data-gc="${g.id}"><div class="row"><div style="font-size:30px;width:44px;text-align:center">${gIconTxt(g)}</div><div class="grow"><b>${esc(g.name)}</b><div class="mu">🪙 ${fmt(g.price)} · ${GFX[g.fx]||'-'}</div></div></div><div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" data-f="n" value="${esc(g.name)}" maxlength="30" aria-label="الاسم" style="margin:0"><input class="in" data-f="i" value="${okImg(g.img)?'':esc(g.icon||'')}" maxlength="4" aria-label="الأيقونة" style="margin:0;width:72px"></div><div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" data-f="p" type="number" value="${g.price}" aria-label="السعر" style="margin:0"><select class="in grow" data-f="x" style="margin:0">${opts(g.fx)}</select><select class="in grow" data-f="c" style="margin:0"><option value="popular" ${(g.category||'popular')==='popular'?'selected':''}>رائج</option><option value="lucky" ${g.category==='lucky'?'selected':''}>محظوظ</option><option value="special" ${g.category==='special'?'selected':''}>خاص</option></select></div><div class="sp"></div><div class="sec"><button class="btn s grow" data-gs="${g.id}">حفظ</button><button class="btn o grow" data-gv="${g.id}">معاينة</button><label class="btn o grow" for="gm-${g.id}" style="display:inline-flex;align-items:center;justify-content:center">🖼️ صورة</label><input id="gm-${g.id}" data-gm="${g.id}" type="file" accept="image/*" class="hide"><label class="btn o grow" for="gv-${g.id}">🎬 فيديو</label><input id="gv-${g.id}" data-gvideo="${g.id}" type="file" accept="video/mp4,video/webm" class="hide"><label class="btn o grow" for="ga-${g.id}">🔊 صوت</label><input id="ga-${g.id}" data-gaudio="${g.id}" type="file" accept="audio/*" class="hide"><button class="btn r grow" data-gd="${g.id}">حذف</button><div class="mu">${g.video?'🎬 فيديو محفوظ':''} ${g.audio?'🔊 صوت محفوظ':''}</div></div></div>`).join('')||'<p class="mu">لا توجد هدايا</p>'}`}
 function giftsOwnerBind(m){gNew='';
-  const gc=b=>b.closest('[data-gc]'),ff=(b,n)=>gc(b).querySelector(`[data-f="${n}"]`),gid=v=>DB.giftCat.find(x=>x.id==v);
+  if(!window.__migoGiftOwnerCatalogSync){
+    window.__migoGiftOwnerCatalogSync=true;
+    const before=JSON.stringify(DB.giftCat||[]);
+    syncGiftCatalog().then(()=>{
+      window.__migoGiftOwnerCatalogSync=false;
+      if(JSON.stringify(DB.giftCat||[])!==before)render();
+    }).catch(()=>{window.__migoGiftOwnerCatalogSync=false});
+  }
+  const gc=b=>b.closest('[data-gc]'),ff=(b,n)=>gc(b).querySelector(`[data-f="${n}"]`),gid=v=>DB.giftCat.find(x=>String(x.serverId||x.id)===String(v));
+  const persist=async()=>{try{await persistGiftCatalog();return true}catch(err){toast(err.message||'تعذر حفظ الهدايا على الخادم');try{await syncGiftCatalog()}catch(_){}return false}};
   $('#gimg').onchange=e=>{const f=e.target.files[0];rImg(f,160,d=>{gNew=d;$('#gimgs').textContent='✓ تم اختيار الصورة'});e.target.value=''};
-  const readMedia=(input,max,field)=>new Promise((resolve,reject)=>{const f=input.files&&input.files[0];if(!f)return resolve('');if(f.size>max)return reject(new Error('حجم الملف أكبر من الحد المسموح'));const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('تعذر قراءة الملف'));r.readAsDataURL(f)});
+  const readMedia=(input,max)=>new Promise((resolve,reject)=>{const f=input.files&&input.files[0];if(!f)return resolve('');if(f.size>max)return reject(new Error('حجم الملف أكبر من الحد المسموح'));const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(new Error('تعذر قراءة الملف'));r.readAsDataURL(f)});
   $('#gadd').dataset.busy='0';
-  $('#gadd').onclick=async()=>{const n=$('#gn').value.trim(),ic=$('#gi').value.trim(),p=Math.floor(+$('#gp').value),e=$('#ge');if(!n)return e.textContent='اكتب اسم الهدية';if(!ic&&!gNew)return e.textContent='اكتب أيقونة أو ارفع صورة';if(!(p>0))return e.textContent='اكتب سعراً صحيحاً';if($('#gadd').dataset.busy==='1')return;$('#gadd').dataset.busy='1';try{const video=await readMedia($('#gvid'),1572864),audio=await readMedia($('#gaud'),524288);const g={id:Date.now(),name:n,icon:ic,price:p,fx:$('#gf').value,category:$('#gcat').value};if(gNew)g.img=gNew;if(video)g.video=video;if(audio)g.audio=audio;DB.giftCat.push(g);if(!save()){DB.giftCat.pop();throw new Error('مساحة التخزين ممتلئة؛ قلل حجم ملفات الوسائط')}gNew='';logIt('مالك','إضافة هدية '+n);toast('تمت إضافة الهدية ووسائطها');render()}catch(err){e.textContent=err.message}finally{$('#gadd')&&($('#gadd').dataset.busy='0')}};
+  $('#gadd').onclick=async()=>{
+    const n=$('#gn').value.trim(),ic=$('#gi').value.trim(),p=Math.floor(+$('#gp').value),e=$('#ge');
+    if(!n)return e.textContent='اكتب اسم الهدية';
+    if(!ic&&!gNew)return e.textContent='اكتب أيقونة أو ارفع صورة';
+    if(!(p>0))return e.textContent='اكتب سعراً صحيحاً';
+    if($('#gadd').dataset.busy==='1')return;
+    $('#gadd').dataset.busy='1';
+    try{
+      const video=await readMedia($('#gvid'),1572864),audio=await readMedia($('#gaud'),524288);
+      const id=(window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):'gift'+Date.now().toString(36)+Math.random().toString(36).slice(2));
+      const g={id,serverId:id,name:n,icon:ic||'🎁',price:p,fx:$('#gf').value,category:$('#gcat').value};
+      if(gNew)g.img=gNew;if(video)g.video=video;if(audio)g.audio=audio;
+      DB.giftCat.push(g);
+      if(!await persist()){DB.giftCat=DB.giftCat.filter(x=>x!==g);return}
+      gNew='';logIt('مالك','إضافة هدية '+n);toast('تمت إضافة الهدية وحفظها لكل المستخدمين');render();
+    }catch(err){e.textContent=err.message}finally{$('#gadd')&&($('#gadd').dataset.busy='0')}
+  };
   $('#gpv').onclick=()=>giftFx($('#gf').value,gNew?`<img src="${gNew}" alt="">`:esc($('#gi').value.trim()||'🎁'),'معاينة');
-  m.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{const g=gid(b.dataset.gs);if(!g)return;g.name=ff(b,'n').value.trim().slice(0,30)||g.name;const ic=ff(b,'i').value.trim();if(ic){g.icon=ic;delete g.img}g.price=Math.max(1,Math.floor(+ff(b,'p').value)||g.price);g.fx=ff(b,'x').value;g.category=ff(b,'c').value;logIt('مالك','تعديل هدية '+g.name);save();toast('تم الحفظ');render()});
+  m.querySelectorAll('[data-gs]').forEach(b=>b.onclick=async()=>{
+    const g=gid(b.dataset.gs);if(!g)return;
+    const old={...g};g.name=ff(b,'n').value.trim().slice(0,30)||g.name;
+    const ic=ff(b,'i').value.trim();if(ic){g.icon=ic;delete g.img}
+    g.price=Math.max(1,Math.floor(+ff(b,'p').value)||g.price);g.fx=ff(b,'x').value;g.category=ff(b,'c').value;
+    if(await persist()){logIt('مالك','تعديل هدية '+g.name);toast('تم حفظ تعديل الهدية على الخادم');render()}else Object.assign(g,old);
+  });
   m.querySelectorAll('[data-gv]').forEach(b=>b.onclick=()=>{const g=gid(b.dataset.gv);if(g)giftFx(ff(b,'x').value,gIconTxt(g),g.name)});
-  m.querySelectorAll('[data-gm]').forEach(i=>i.onchange=()=>{const g=gid(i.dataset.gm);rImg(i.files[0],160,d=>{g.img=d;if(!save()){delete g.img;return toast('مساحة التخزين ممتلئة')}toast('تم رفع الصورة');render()})});
-  m.querySelectorAll('[data-gvideo],[data-gaudio]').forEach(i=>i.onchange=async()=>{const g=gid(i.dataset.gvideo||i.dataset.gaudio);try{const isV=!!i.dataset.gvideo,raw=await readMedia(i,isV?1572864:524288);if(!raw)return;g[isV?'video':'audio']=raw;if(!save())throw new Error('مساحة التخزين ممتلئة');toast('تم حفظ الوسيط');render()}catch(e){toast(e.message)} });
-  m.querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>{const g=gid(b.dataset.gd);if(!g)return;dlg('حذف الهدية',`<p>حذف هدية ${esc(g.name)}؟</p>`,()=>{DB.giftCat=DB.giftCat.filter(x=>x!==g);logIt('مالك','حذف هدية '+g.name);save();render()},'حذف')})}
+  m.querySelectorAll('[data-gm]').forEach(i=>i.onchange=()=>{const g=gid(i.dataset.gm);rImg(i.files[0],160,async d=>{const old=g.img;g.img=d;if(await persist()){toast('تم حفظ صورة الهدية على الخادم');render()}else if(old)g.img=old;else delete g.img});i.value=''});
+  m.querySelectorAll('[data-gvideo],[data-gaudio]').forEach(i=>i.onchange=async()=>{
+    const g=gid(i.dataset.gvideo||i.dataset.gaudio);try{
+      const isV=!!i.dataset.gvideo,raw=await readMedia(i,isV?1572864:524288);if(!raw)return;
+      const field=isV?'video':'audio',old=g[field];g[field]=raw;
+      if(await persist()){toast('تم حفظ وسيط الهدية على الخادم');render()}else if(old)g[field]=old;else delete g[field];
+    }catch(e){toast(e.message)}finally{i.value=''}
+  });
+  m.querySelectorAll('[data-gd]').forEach(b=>b.onclick=()=>{
+    const g=gid(b.dataset.gd);if(!g)return;
+    dlg('حذف الهدية',`<p>حذف هدية ${esc(g.name)} من جميع المستخدمين؟</p>`,async()=>{
+      const old=DB.giftCat.slice();DB.giftCat=DB.giftCat.filter(x=>x!==g);
+      if(await persist()){logIt('مالك','حذف هدية '+g.name);toast('تم حذف الهدية من الخادم');render()}else DB.giftCat=old;
+    },'حذف')
+  });
+}
 function packsHTML(){const cur=DB.settings.cur||'ج.م';if(!DB.packs.length)return'';
   return `<b>باقات العملات</b><div class="sp"></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px">${DB.packs.map(p=>{const on=selPack&&selPack.id===p.id;return `<div class="card" style="margin:0;text-align:center;${on?'border-color:var(--gd)':''}">${p.label?`<span class="badge">${esc(p.label)}</span>`:''}<div style="font-size:22px;font-weight:900;color:var(--gd)">🪙 ${fmt(p.coins)}</div>${p.bonus>0?`<div class="mu">+ ${fmt(p.bonus)} هدية</div>`:'<div class="mu">&nbsp;</div>'}<div style="margin:4px 0"><b>${fmt(p.price)} ${esc(cur)}</b></div><button class="btn ${on?'o':'g'} s w" data-pk="${p.id}">${on?'إلغاء':'اختيار'}</button></div>`}).join('')}</div>`}
 function packsBind(m){m.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const p=DB.packs.find(x=>x.id==b.dataset.pk);selPack=selPack&&p&&selPack.id===p.id?null:p;render()})}
@@ -1477,6 +1548,10 @@ function rsBg(el,r){
 function roomRealtimeBind(r){
   if(!r||!r.serverBacked||!window.migoLiveSocket)return;
   const socket=window.migoLiveSocket,roomCode=Number(r.serverId||r.id);
+  if(!socket.__migoGiftCatalogBound){
+    socket.__migoGiftCatalogBound=true;
+    socket.on('gifts:catalog-updated',()=>syncGiftCatalog().catch(()=>{}));
+  }
   if(!Number.isSafeInteger(roomCode))return;
   if(socket.__migoRoomChatBound!==true){
     socket.__migoRoomChatBound=true;
@@ -1661,16 +1736,46 @@ function renderRoom(m){
     finally{micButton.disabled=false;syncMicButton();}
   };
   if($('#dice'))$('#dice').onclick=()=>sendRoomChat(r,`🎲 ${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`);
-  $('#gift').onclick=()=>{const u=U();if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
+  $('#gift').onclick=async()=>{const u=U();
+    if(r.serverBacked&&localStorage.getItem('migolive_token')){
+      try{await syncGiftCatalog()}catch(error){return toast('تعذر تحميل الهدايا الحالية، تحقق من الاتصال ثم أعد المحاولة')}
+    }
+    if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
     const memberIds=[...new Set([...(r.online||[]),...r.seats.filter(Boolean),me])].filter(k=>DB.users[k]);
     if(!memberIds.length)return toast('لا يوجد مستخدمون متاحون للاختيار');
-    const disc=VDISC[vipLv(u)]||0,pay=g=>Math.ceil(g.price*(100-disc)/100);
+    const disc=VDISC[vipLv(u)]||0,pay=g=>r.serverBacked?Number(g.price):Math.ceil(g.price*(100-disc)/100);
     const cats=[['all','الكل'],['popular','رائج'],['lucky','محظوظ'],['special','خاص']];
     const recipients=memberIds.map(k=>`<label class="row" style="gap:8px;padding:5px 2px"><input type="checkbox" class="gift-rec" value="${k}" ${k===me?'checked':''}><span class="av" style="width:30px;height:30px" ${avS(DB.users[k])}>${avL(DB.users[k])}</span><span class="grow">${esc(DB.users[k].name)}${k===me?' — أنا':''}${r.seats.includes(k)?' — على المايك':''}</span></label>`).join('');
-    const d=dlg('🎁 إرسال هدية',`<div class="mu">حدد المستلمين</div><label class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><input type="checkbox" id="giftAll"><b>تحديد الكل</b></label><div id="giftRecipients" style="max-height:105px;overflow:auto">${recipients}</div><div class="mu" style="margin-top:10px">أقسام الهدايا</div><div class="sec" id="giftCats">${cats.map(([k,l],i)=>`<button type="button" class="btn ${i===0?'g':'o'} s grow" data-cat="${k}">${l}</button>`).join('')}</div><div id="giftGrid" class="bgs migo-lucky-gift-strip" style="display:flex;flex-flow:row nowrap;direction:rtl;align-items:stretch;gap:8px;height:112px;max-height:112px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;white-space:nowrap;margin-top:8px;padding:4px 2px;scrollbar-width:thin"></div><div id="giftChosen" class="card" style="margin:8px 0;text-align:center">اختر هدية</div><div class="mu">كمية الإرسال</div><div class="sec" id="giftQty">${[1,9,49,99,499].map((n,i)=>`<button type="button" class="btn ${i===0?'g':'o'} s grow" data-qty="${n}">${n}</button>`).join('')}</div><div class="mu" id="gpr"></div><button type="button" id="luckyRoll" class="btn g w" style="display:none;margin:8px 0">🎲 رمي الهدية</button><div id="luckyResult" class="card" style="display:none;margin:8px 0;text-align:center"></div><div id="luckyBalance" class="card" style="margin:8px 0;text-align:center;font-weight:800;color:var(--gd)">💰 رصيدك الحالي: 🪙 ${fmt(u.coins)}</div>`,d=>{
+    const d=dlg('🎁 إرسال هدية',`<div class="mu">حدد المستلمين</div><label class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><input type="checkbox" id="giftAll"><b>تحديد الكل</b></label><div id="giftRecipients" style="max-height:105px;overflow:auto">${recipients}</div><div class="mu" style="margin-top:10px">أقسام الهدايا</div><div class="sec" id="giftCats">${cats.map(([k,l],i)=>`<button type="button" class="btn ${i===0?'g':'o'} s grow" data-cat="${k}">${l}</button>`).join('')}</div><div id="giftGrid" class="bgs migo-lucky-gift-strip" style="display:flex;flex-flow:row nowrap;direction:rtl;align-items:stretch;gap:8px;height:112px;max-height:112px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x;white-space:nowrap;margin-top:8px;padding:4px 2px;scrollbar-width:thin"></div><div id="giftChosen" class="card" style="margin:8px 0;text-align:center">اختر هدية</div><div class="mu">كمية الإرسال</div><div class="sec" id="giftQty">${[1,9,49,99,499].map((n,i)=>`<button type="button" class="btn ${i===0?'g':'o'} s grow" data-qty="${n}">${n}</button>`).join('')}</div><div class="mu" id="gpr"></div><button type="button" id="luckyRoll" class="btn g w" style="display:none;margin:8px 0">🎲 رمي الهدية</button><div id="luckyResult" class="card" style="display:none;margin:8px 0;text-align:center"></div><div id="luckyBalance" class="card" style="margin:8px 0;text-align:center;font-weight:800;color:var(--gd)">💰 رصيدك الحالي: 🪙 ${fmt(u.coins)}</div>`,async d=>{
       if(activeCat==='lucky'){d.querySelector('#dle').textContent='استخدم زر رمي الهدية لتجربة الحظ';return false}const targets=[...d.querySelectorAll('.gift-rec:checked')].map(x=>x.value),g=DB.giftCat.find(x=>x.id==d.dataset.gift),qty=+(d.dataset.qty||1);
       if(!targets.length){d.querySelector('#dle').textContent='حدد مستلماً واحداً على الأقل';return false}if(!g){d.querySelector('#dle').textContent='اختر الهدية أولاً';return false}
       const total=pay(g)*qty*targets.length;if(u.coins<total){d.querySelector('#dle').textContent='رصيدك غير كافٍ لإرسال هذه الكمية';return false}
+      if(r.serverBacked&&window.migoApi&&localStorage.getItem('migolive_token')){
+        const serverGiftId=String(g.serverId||g.id||'');
+        if(!serverGiftId||!Number.isSafeInteger(Number(r.id))) { d.querySelector('#dle').textContent='هذه الهدية غير متاحة على الخادم حالياً'; return false; }
+        let sent=0,lastCoins=Number(u.coins)||0,failed=null;
+        for(const rk of targets){
+          const rc=DB.users[rk];if(!rc||!Number.isSafeInteger(Number(rc.uid)))continue;
+          try{
+            const key=(window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):'gift'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
+            const result=await window.migoApi('/gifts/send',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({giftId:serverGiftId,recipientUid:Number(rc.uid),roomCode:Number(r.id),quantity:qty})});
+            if(!result||!result.ok)throw new Error('لم يتم تأكيد إرسال الهدية');
+            lastCoins=Number(result.coins);sent++;
+          }catch(error){failed=error;break}
+        }
+        if(sent){
+          u.coins=lastCoins;save();
+          const mc=document.querySelector('#mycoins');if(mc)mc.textContent=fmt(u.coins);
+          const bal=d.querySelector('#luckyBalance');if(bal)bal.textContent=`💰 رصيدك الحالي: 🪙 ${fmt(u.coins)}`;
+          render();
+          if(failed)toast(`تم إرسال الهدية إلى ${sent} مستلم، وتعذر إكمال الباقي: ${failed.message}`);
+          else toast(`تم إرسال ${g.name} · المتبقي ${fmt(u.coins)} عملة`);
+          giftFx(g.fx,gIconTxt(g),`${u.name}: ${g.name} ×${qty}`);playGiftMedia(g);
+          return true;
+        }
+        d.querySelector('#dle').textContent=failed?failed.message:'تعذر إرسال الهدية من الخادم';
+        return false;
+      }
       u.coins-=total;targets.forEach(rk=>{const rc=DB.users[rk];if(!rc)return;const amt=g.price*qty,A=rc.agency?ag(rc.agency):null,fee=A?Math.floor(amt*agRate(A)/100):0,net=amt-fee;rc.gifts=(rc.gifts||0)+net;if(A)A.earn=(A.earn||0)+fee;DB.gifts.unshift({t:Date.now(),from:me,to:rk,amt,qty,net,fee,ag:A?A.id:0,room:r.id,gid:g.id});notify(rk,`${u.name} أرسل لك ${qty} من ${g.name}`,'gift');act(`أرسل ${qty} من ${g.name} إلى ${rc.name}`);act(`استلم ${qty} من ${g.name} من ${u.name}`,rk);r.chat.push({n:'🎁',u:me,m:`${u.name} أرسل ${qty} من ${g.name} إلى ${rc.name}`})});DB.gifts=DB.gifts.slice(0,3000);r.chat=r.chat.slice(-60);save();const mc=document.querySelector('#mycoins');if(mc)mc.textContent=fmt(u.coins);const bal=d.querySelector('#luckyBalance');if(bal)bal.textContent=`💰 رصيدك الحالي: 🪙 ${fmt(u.coins)}`;render();toast(`تم إرسال ${g.name} · المتبقي ${fmt(u.coins)} عملة`);giftFx(g.fx,gIconTxt(g),`${u.name}: ${g.name} ×${qty}`);playGiftMedia(g)
     },'إرسال');
     d.classList.add('gift-sheet');d.dataset.qty='1';
@@ -1870,6 +1975,13 @@ function rAgency(m){
       window.dispatchEvent(new Event('migo:agencies-updated'));
     });
   }
+  if(agencySocket&&!agencySocket.__migoAgencyGiftEventsBound){
+    agencySocket.__migoAgencyGiftEventsBound=true;
+    agencySocket.on('agency:gifts-updated',payload=>{
+      if(!payload||!payload.agencyId)return;
+      window.dispatchEvent(new CustomEvent('migo:agency-gift-update',{detail:payload}));
+    });
+  }
   let busy=false;
   const safe=v=>esc(String(v==null?'':v));
   async function load(){
@@ -1975,6 +2087,15 @@ function rAgency(m){
   load();
   if(!window.__migoAgencyPageLive){window.__migoAgencyPageLive=true;window.addEventListener('migo:agencies-updated',()=>{const root=document.getElementById('server-my-agencies');if(root)root.dispatchEvent(new CustomEvent('migo:agency-refresh'))})}
   box.addEventListener('migo:agency-refresh',load);
+  window.addEventListener('migo:agency-gift-update',event=>{
+    const payload=event.detail||{};
+    const agencyCard=Array.from(box.querySelectorAll('[data-my-agency]')).find(card=>String(card.dataset.myAgency)===String(payload.agencyId||''));
+    if(!agencyCard)return;
+    const ownStats=agencyCard.querySelector('[data-host-own-stats]');
+    const managerStats=agencyCard.querySelector('[data-host-list]');
+    if(ownStats&&agencyCard.querySelector('[data-agency-details]')?.children.length)ownStats.click();
+    if(managerStats&&agencyCard.querySelector('[data-agency-details]')?.children.length)managerStats.click();
+  });
 }
 function rHostPerformance(m){
   const u=U(),api=window.migoApi;
@@ -1982,12 +2103,13 @@ function rHostPerformance(m){
   m.querySelector('#bk').onclick=()=>goBack('me');
   const box=m.querySelector('#host-server-performance');
   if(!api||!u){box.innerHTML='<p class="err">تعذر تحميل الإحصائيات.</p>';return}
-  (async()=>{
+  let activeAgencyId='';
+  const load=async()=>{
     try{
       const mine=await api('/agencies/mine'),memberships=Array.isArray(mine.agencies)?mine.agencies:[];
       const item=memberships.find(x=>x.agency&&x.agency.type==='host'&&x.membership&&x.membership.type==='host');
       if(!item){box.innerHTML='<p class="mu">لا توجد وكالة مضيفين مرتبطة بحسابك حاليًا.</p>';return}
-      const agency=item.agency,uid=u.uid||u.id;
+      const agency=item.agency,uid=u.uid||u.id;activeAgencyId=String(agency.id||'');
       if(!uid)throw new Error('تعذر تحديد رقم حساب المضيف');
       const result=await api('/agencies/'+encodeURIComponent(agency.id)+'/hosts/'+encodeURIComponent(uid)+'/gifts?limit=50');
       const h=result.host||{},gifts=result.gifts||[],daily=result.dailyGifts||[];
@@ -1995,7 +2117,12 @@ function rHostPerformance(m){
       const giftsHtml=gifts.length?gifts.map(g=>'<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow">'+esc(g.fromName||'مستخدم')+' · '+esc(g.createdAt?new Date(g.createdAt).toLocaleString('ar-EG'):'—')+'</span><b>🎁 '+fmt(g.amount||0)+'</b></div>').join(''):'<p class="mu">لا توجد هدايا مستلمة مسجلة.</p>';
       box.innerHTML='<div class="card"><b>'+esc(h.displayName||h.username||u.name||'المضيف')+'</b><div class="mu">وكالة المضيفين: '+esc(agency.name||'—')+'</div><div class="mu">تاريخ الانضمام: '+esc(result.joinedAt?new Date(result.joinedAt).toLocaleDateString('ar-EG'):'—')+' · أيام العضوية: '+esc(result.daysActive||0)+'</div><div class="sp"></div><div class="row"><div class="grow"><div class="mu">إجمالي الهدايا</div><b style="font-size:22px">🎁 '+fmt(result.totalGifts||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b style="font-size:22px">'+fmt(result.giftCount||0)+'</b></div></div></div><div class="card"><b>الهدايا اليومية</b>'+dailyHtml+'</div><div class="card"><b>آخر الهدايا المستلمة</b>'+giftsHtml+'</div>';
     }catch(e){box.innerHTML='<p class="err">'+esc(e.message||'تعذر تحميل إحصائيات المضيف')+'</p>'}
-  })();
+  };
+  load();
+  const socket=window.migoLiveSocket;
+  if(socket)socket.on('agency:gifts-updated',payload=>{
+    if(payload&&String(payload.agencyId||'')===activeAgencyId&&box.isConnected)load();
+  });
 }
 
 function rAgent(m){ return rAgency(m); }
