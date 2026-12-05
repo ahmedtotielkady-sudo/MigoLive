@@ -6,6 +6,8 @@ const Room = require("../models/Room");
 const WalletTransaction = require("../models/WalletTransaction");
 const Wallet = require("../models/Wallet");
 const AgencyMembership = require("../models/AgencyMembership");
+const AppSettings = require("../models/AppSettings");
+const AdminAuditLog = require("../models/AdminAuditLog");
 const requireAuth = require("../middleware/requireAuth");
 
 const router = express.Router();
@@ -15,24 +17,108 @@ function requestFingerprint(value) {
 }
 router.use(requireAuth);
 
-// Prices are authoritative on the server; clients may send only giftId and recipientUid.
-const GIFTS = Object.freeze([
-  { id: "1", name: "وردة", coins: 10, emoji: "🌹" },
-  { id: "2", name: "قلب", coins: 50, emoji: "❤️" },
-  { id: "3", name: "نجمة", coins: 100, emoji: "⭐" },
-  { id: "4", name: "تاج", coins: 500, emoji: "👑" },
-  { id: "5", name: "سيارة", coins: 1000, emoji: "🏎️" },
-  { id: "lucky-leaf", name: "ورقة الحظ", coins: 10, emoji: "🍀" },
-  { id: "lucky-star", name: "نجمة الحظ", coins: 50, emoji: "🌟" },
-  { id: "lucky-gem", name: "جوهرة الحظ", coins: 100, emoji: "💎" },
-  { id: "lucky-crown", name: "تاج الحظ", coins: 500, emoji: "👑" },
-  { id: "lucky-treasure", name: "كنز الحظ", coins: 1000, emoji: "🎁" }
-]);
+// Default catalog is used only to bootstrap a fresh installation. Thereafter MongoDB is authoritative.
+const DEFAULT_GIFTS = [
+  { id: "1", name: "وردة", price: 10, icon: "🌹", fx: "pop", category: "popular" },
+  { id: "2", name: "قلب", price: 50, icon: "❤️", fx: "hearts", category: "popular" },
+  { id: "3", name: "نجمة", price: 100, icon: "⭐", fx: "stars", category: "popular" },
+  { id: "4", name: "تاج", price: 500, icon: "👑", fx: "confetti", category: "popular" },
+  { id: "5", name: "سيارة", price: 1000, icon: "🏎️", fx: "royal", category: "special" },
+  { id: "lucky-leaf", name: "ورقة الحظ", price: 10, icon: "🍀", fx: "pop", category: "lucky" },
+  { id: "lucky-star", name: "نجمة الحظ", price: 50, icon: "🌟", fx: "stars", category: "lucky" },
+  { id: "lucky-gem", name: "جوهرة الحظ", price: 100, icon: "💎", fx: "royal", category: "lucky" },
+  { id: "lucky-crown", name: "تاج الحظ", price: 500, icon: "👑", fx: "confetti", category: "lucky" },
+  { id: "lucky-treasure", name: "كنز الحظ", price: 1000, icon: "🎁", fx: "fireworks", category: "lucky" }
+];
+const ALLOWED_FX = new Set(["none", "pop", "hearts", "stars", "confetti", "rain", "fireworks", "royal"]);
+const ALLOWED_CATEGORIES = new Set(["popular", "lucky", "special"]);
 
-router.get("/catalog", (_req, res) => res.json({ ok: true, gifts: GIFTS }));
+async function getGiftCatalog() {
+  const doc = await AppSettings.findById("global").lean();
+  const stored = doc && doc.public && Array.isArray(doc.public.gifts) ? doc.public.gifts : null;
+  return (stored && stored.length ? stored : DEFAULT_GIFTS).map(g => ({
+    id: String(g.id), name: String(g.name), coins: Number(g.price || g.coins),
+    emoji: String(g.icon || g.emoji || "🎁"), icon: String(g.icon || g.emoji || "🎁"),
+    price: Number(g.price || g.coins), fx: ALLOWED_FX.has(g.fx) ? g.fx : "pop",
+    category: ALLOWED_CATEGORIES.has(g.category) ? g.category : "popular",
+    ...(typeof g.img === "string" ? { img: g.img } : {}),
+    ...(typeof g.video === "string" ? { video: g.video } : {}),
+    ...(typeof g.audio === "string" ? { audio: g.audio } : {})
+  }));
+}
+
+async function ownerOnly(req, res, next) {
+  try {
+    const user = await User.findById(req.auth.sub).select("role status");
+    if (!user || user.status !== "active" || user.role !== "owner") {
+      return res.status(403).json({ ok: false, message: "هذا الإجراء متاح لمالك التطبيق فقط" });
+    }
+    return next();
+  } catch (error) { return next(error); }
+}
+
+function validateGiftCatalog(input) {
+  if (!Array.isArray(input) || input.length > 200) throw Object.assign(new Error("قائمة الهدايا غير صالحة"), { status: 400 });
+  const seen = new Set();
+  const gifts = input.map(raw => {
+    const id = String(raw && raw.id || "").trim();
+    const name = String(raw && raw.name || "").trim().slice(0, 30);
+    const icon = String(raw && (raw.icon || raw.emoji) || "🎁").trim().slice(0, 16);
+    const price = Math.floor(Number(raw && (raw.price || raw.coins)));
+    const category = String(raw && raw.category || "popular");
+    const fx = String(raw && raw.fx || "pop");
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || seen.has(id) || !name || !Number.isSafeInteger(price) || price < 1 || price > 100000000 || !ALLOWED_CATEGORIES.has(category) || !ALLOWED_FX.has(fx)) {
+      throw Object.assign(new Error("تأكد من معرّف واسم وسعر وقسم وتأثير كل هدية"), { status: 400 });
+    }
+    seen.add(id);
+    const gift = { id, name, icon, price, category, fx };
+    for (const field of ["img", "video", "audio"]) {
+      if (typeof raw[field] === "string" && raw[field]) {
+        const max = field === "video" ? 2100000 : field === "audio" ? 750000 : 500000;
+        if (!raw[field].startsWith("data:") || Buffer.byteLength(raw[field], "utf8") > max) {
+          throw Object.assign(new Error("حجم أو صيغة وسائط الهدية غير مسموح بها"), { status: 413 });
+        }
+        gift[field] = raw[field];
+      }
+    }
+    return gift;
+  });
+  if (Buffer.byteLength(JSON.stringify(gifts), "utf8") > 4_000_000) {
+    throw Object.assign(new Error("إجمالي حجم الهدايا والوسائط أكبر من الحد المسموح"), { status: 413 });
+  }
+  return gifts;
+}
+
+router.get("/catalog", async (_req, res, next) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    return res.json({ ok: true, gifts: await getGiftCatalog() });
+  } catch (error) { return next(error); }
+});
+
+router.put("/owner/catalog", ownerOnly, async (req, res, next) => {
+  try {
+    const gifts = validateGiftCatalog(req.body && req.body.gifts);
+    const doc = await AppSettings.findOneAndUpdate(
+      { _id: "global" },
+      { $set: { "public.gifts": gifts, updatedAt: new Date(), updatedBy: req.auth.sub }, $inc: { revision: 1 } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    ).lean();
+    await AdminAuditLog.create({
+      actorUserId: req.auth.sub, action: "gifts.catalog.updated",
+      targetType: "gift_catalog", targetId: "global", reason: "تحديث كتالوج الهدايا",
+      metadata: { count: gifts.length, revision: Number(doc.revision || 0) }
+    });
+    const payload = { gifts, revision: Number(doc.revision || 0), updatedAt: doc.updatedAt || new Date() };
+    const io = req.app.get("io");
+    if (io) io.emit("gifts:catalog-updated", payload);
+    return res.json({ ok: true, ...payload });
+  } catch (error) { return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر حفظ الهدايا" }); }
+});
 
 router.post("/send", async (req, res) => {
-  const gift = GIFTS.find(item => item.id === String(req.body.giftId || ""));
+  const giftCatalog = await getGiftCatalog();
+  const gift = giftCatalog.find(item => item.id === String(req.body.giftId || ""));
   const recipientUid = Number(req.body.recipientUid);
   const roomCode = Number(req.body.roomCode);
   const quantity = Number(req.body.quantity == null ? 1 : req.body.quantity);
