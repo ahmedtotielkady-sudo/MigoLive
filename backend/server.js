@@ -70,7 +70,22 @@ app.use("/api/games", (req, res, next) => {
     // State polling is read-only; do not emit a wallet update on every poll.
     if (Number.isSafeInteger(coins) && coins >= 0 && userId && !req.path.endsWith("/state") && !(req.body && req.body.state === true)) {
       const io = req.app.get("io");
-      if (io) io.to("user:" + String(userId)).emit("wallet:updated", { coins });
+      if (io) {
+        const uid = Number(req.auth && req.auth.uid) || null;
+        const userRoom = io.to("user:" + String(userId));
+        userRoom.emit("wallet:updated", { uid, coins });
+        // A game result is sent only after the route has committed its authoritative
+        // wallet/round transaction and is about to return the successful response.
+        if (body && body.ok === true && body.gameId && body.roundId) {
+          userRoom.emit("game:result", {
+            gameId: String(body.gameId), roundId: String(body.roundId),
+            coins, bet: Number(body.bet) || 0, payout: Number(body.payout) || 0,
+            refunded: Number(body.refunded) || 0, outcome: body.outcome || null,
+            repeated: body.repeated === true, action: String(req.path || "").split("/").pop(),
+            serverTime: new Date().toISOString()
+          });
+        }
+      }
     }
     return sendJson(body);
   };
