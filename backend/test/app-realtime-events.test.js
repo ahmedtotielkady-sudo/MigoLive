@@ -32,7 +32,7 @@ test("successful game settlements broadcast wallet and round results after route
 });
 
 test("authenticated client consumes DM, gift and game events and reconciles open game frames", () => {
-  const bridge = fs.readFileSync(path.join(root, "..", "..", "api-bridge.js"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
   assert.match(bridge, /socket\.on\('dm:message'/);
   assert.match(bridge, /migo:dm-message/);
   assert.match(bridge, /socket\.on\('gift:received'/);
@@ -42,7 +42,7 @@ test("authenticated client consumes DM, gift and game events and reconciles open
 });
 
 test("direct-message view reloads the canonical conversation when a peer sends a realtime message", () => {
-  const bridge = fs.readFileSync(path.join(root, "..", "..", "api-bridge.js"), "utf8");
+  const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
   assert.match(bridge, /window\.addEventListener\('migo:dm-message'/);
   assert.match(bridge, /api\('\/messages\/' \+ encodeURIComponent\(peerUid\)\)/);
   assert.match(bridge, /serverConversation: String\(peerUid\)/);
@@ -53,8 +53,8 @@ test("changed realtime server and client scripts parse", () => {
     "backend/routes/messages.js",
     "backend/routes/gifts.js",
     "backend/server.js",
-    "api-bridge.js"
   ]) {
-    execFileSync(process.execPath, ["--check", path.join(root, "..", "..", file)]);
+    execFileSync(process.execPath, ["--check", path.join(root, file)]);
   }
+  execFileSync(process.execPath, ["--check", path.join(root, "..", "api-bridge.js")]);
 });
