@@ -50,9 +50,9 @@ test("direct-message view reloads the canonical conversation when a peer sends a
 
 test("changed realtime server and client scripts parse", () => {
   for (const file of [
-    "backend/routes/messages.js",
-    "backend/routes/gifts.js",
-    "backend/server.js",
+    "routes/messages.js",
+    "routes/gifts.js",
+    "server.js",
   ]) {
     execFileSync(process.execPath, ["--check", path.join(root, file)]);
   }
