@@ -174,7 +174,7 @@ router.post("/send", async (req, res) => {
         from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: selfGift ? Number(sender.coins) + totalAmount : Number(recipientAfter.coins) - totalAmount, afterBalance: Number(recipientAfter.coins), amount: totalAmount, type: "gift",
         description: quantity > 1 ? gift.name + " ×" + quantity : gift.name, idempotencyKey: key, requestHash
       }], { session });
-      result = { coins: sender.coins, transactionId: String(tx._id), repeated: false, selfGift, totalAmount, quantity, senderUid: Number(sender.uid) || null, senderName: sender.displayName || sender.username || "", recipientUid: Number(recipient.uid) || recipientUid, recipientName: recipient.displayName || recipient.username || "" };
+      result = { coins: sender.coins, recipientCoins: Number(recipientAfter.coins), recipientId: String(recipient._id), transactionId: String(tx._id), repeated: false, selfGift, totalAmount, quantity, senderUid: Number(sender.uid) || null, senderName: sender.displayName || sender.username || "", recipientUid: Number(recipient.uid) || recipientUid, recipientName: recipient.displayName || recipient.username || "" };
     });
     if (result && !result.repeated) {
       const io = req.app.get("io");
@@ -183,14 +183,23 @@ router.post("/send", async (req, res) => {
           ? await User.findById(req.auth.sub).select("_id uid displayName username").lean()
           : await User.findOne({ uid: recipientUid }).select("_id uid displayName username").lean();
         if (recipient) {
-          io.to("room:" + roomCode).emit("room:gift-sent", {
+          const giftPayload = {
             roomCode, senderUid: result.senderUid, senderName: result.senderName,
             recipientUid: Number(recipient.uid) || recipientUid,
             recipientName: recipient.displayName || recipient.username || "",
             giftId: gift.id, giftName: gift.name, quantity, amount: totalAmount,
             selfGift: Boolean(result.selfGift), transactionId: result.transactionId,
             createdAt: new Date().toISOString()
+          };
+          io.to("room:" + roomCode).emit("room:gift-sent", giftPayload);
+          // The committed wallet balances reach every authenticated session immediately.
+          io.to("user:" + String(req.auth.sub)).emit("wallet:updated", {
+            uid: Number(result.senderUid) || Number(req.auth.uid), coins: Number(result.coins)
           });
+          io.to("user:" + String(recipient._id)).emit("wallet:updated", {
+            uid: Number(recipient.uid) || recipientUid, coins: Number(result.recipientCoins)
+          });
+          io.to("user:" + String(recipient._id)).emit("gift:received", giftPayload);
           const hostMemberships = await AgencyMembership.find({
             userId: recipient._id, memberType: "host", status: "active"
           }).select("agencyId userId").lean();

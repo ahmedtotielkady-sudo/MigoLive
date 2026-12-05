@@ -50,13 +50,26 @@ router.post("/:uid", async (req, res, next) => {
     const body = String(req.body.text || "").trim();
     if (!Number.isSafeInteger(uid) || uid < 1) return res.status(400).json({ ok: false, message: "رقم المستخدم غير صحيح" });
     if (!body || body.length > 2000) return res.status(400).json({ ok: false, message: "الرسالة فارغة أو أطول من المسموح" });
-    const peer = await User.findOne({ uid, status: "active" }).select("_id");
+    const peer = await User.findOne({ uid, status: "active" }).select("_id uid displayName username");
     if (!peer) return res.status(404).json({ ok: false, message: "المستخدم غير موجود أو موقوف" });
     if (String(peer._id) === req.auth.sub) return res.status(400).json({ ok: false, message: "لا يمكن إرسال رسالة لنفسك" });
     const message = await Message.create({ from: req.auth.sub, to: peer._id, text: body });
+    const payload = {
+      id: String(message._id), text: message.text,
+      fromUid: Number(req.auth.uid), toUid: Number(peer.uid),
+      fromName: String(req.auth.displayName || req.auth.username || ""),
+      toName: String(peer.displayName || peer.username || ""),
+      createdAt: message.createdAt
+    };
+    const io = req.app.get("io");
+    if (io) {
+      // Deliver only to the two authenticated accounts, including their other active sessions.
+      io.to("user:" + String(peer._id)).emit("dm:message", payload);
+      io.to("user:" + String(req.auth.sub)).emit("dm:message", payload);
+    }
     return res.status(201).json({ ok: true, message: {
-      id: String(message._id), text: message.text, from: req.auth.uid,
-      to: uid, createdAt: message.createdAt, readAt: message.readAt
+      id: payload.id, text: message.text, from: payload.fromUid,
+      to: payload.toUid, createdAt: message.createdAt, readAt: message.readAt
     } });
   } catch (error) { return next(error); }
 });

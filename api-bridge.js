@@ -710,6 +710,43 @@
           render();
         } catch (e) { toast(e.message || 'لم يتم العثور على المستخدم'); }
       };
+      if (!window.__migoDmRealtimeBound) {
+        window.__migoDmRealtimeBound = true;
+        window.addEventListener('migo:dm-message', async event => {
+          const payload = event && event.detail || {};
+          const myUid = Number(U() && U().uid);
+          const fromUid = Number(payload.fromUid), toUid = Number(payload.toUid);
+          const peerUid = fromUid === myUid ? toUid : fromUid;
+          if (!Number.isSafeInteger(peerUid) || peerUid < 1) return;
+          const key = 'server-' + peerUid;
+          if (!DB.users[key]) DB.users[key] = { uid: peerUid, name: payload.fromName || payload.toName || ('عضو ' + peerUid), serverBacked: true };
+          if (dmTo === key) {
+            try {
+              const historyData = await api('/messages/' + encodeURIComponent(peerUid));
+              DB.msgs = DB.msgs.filter(x => x.serverConversation !== String(peerUid));
+              (historyData.messages || []).forEach(item => {
+                const fromUidValue = Number(item.from && item.from.uid);
+                const toUidValue = Number(item.to && item.to.uid);
+                [item.from, item.to].forEach(person => {
+                  if (!person || !person.uid) return;
+                  const personKey = 'server-' + person.uid;
+                  DB.users[personKey] = Object.assign(DB.users[personKey] || {}, {
+                    uid: person.uid, name: person.displayName || ('عضو ' + person.uid), serverBacked: true
+                  });
+                });
+                DB.msgs.push({
+                  from: 'server-' + fromUidValue, to: 'server-' + toUidValue,
+                  m: item.text || '', t: item.createdAt || '', serverId: String(item._id || item.id || ''),
+                  serverConversation: String(peerUid), serverBacked: true
+                });
+              });
+              if (typeof render === 'function') render();
+            } catch (error) { console.warn('Realtime message refresh pending:', error.message); }
+          } else if (toUid === myUid && typeof toast === 'function') {
+            toast('📩 رسالة جديدة من ' + (payload.fromName || ('ID ' + fromUid)));
+          }
+        });
+      }
       const send = $id('sm');
       if (send) send.onclick = async () => {
         const peer = dmTo && DB.users[dmTo];
@@ -717,8 +754,8 @@
         if (!peer || !peer.uid || !text) return toast('اكتب الرسالة وحدد المستلم');
         send.disabled = true;
         try {
-          await api('/messages/' + encodeURIComponent(peer.uid), { method: 'POST', body: JSON.stringify({ text }) });
-          DB.msgs.push({ from: me, to: dmTo, m: text, t: new Date().toISOString(), serverConversation: String(peer.uid), serverBacked: true });
+          const sent = await api('/messages/' + encodeURIComponent(peer.uid), { method: 'POST', body: JSON.stringify({ text }) });
+          DB.msgs.push({ from: me, to: dmTo, m: text, t: sent.message && sent.message.createdAt || new Date().toISOString(), serverId: sent.message && sent.message.id || '', serverConversation: String(peer.uid), serverBacked: true });
           $id('tx').value = '';
           toast('تم إرسال الرسالة');
           render();
@@ -1287,6 +1324,23 @@
             try{const uid=Number(payload.uid),key=Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===uid);if(key){DB.users[key].coins=Number(payload.coins);if(typeof save==='function')save();}}catch(_){}
             if(typeof refreshWalletSafely==='function')refreshWalletSafely();
             window.dispatchEvent(new CustomEvent('migo:wallet-updated',{detail:payload}));
+          }
+        });
+        socket.on('dm:message',payload=>{
+          if(!payload||!Number(payload.fromUid)||!Number(payload.toUid))return;
+          window.dispatchEvent(new CustomEvent('migo:dm-message',{detail:payload}));
+        });
+        socket.on('gift:received',payload=>{
+          if(payload)window.dispatchEvent(new CustomEvent('migo:gift-received',{detail:payload}));
+        });
+        socket.on('game:result',payload=>{
+          if(!payload||!payload.gameId)return;
+          window.dispatchEvent(new CustomEvent('migo:game-result',{detail:payload}));
+          // Keep any open game iframe's displayed balance aligned with the server result.
+          if(Number.isSafeInteger(Number(payload.coins))&&Number(payload.coins)>=0){
+            document.querySelectorAll('iframe').forEach(frame=>{
+              try{frame.contentWindow&&frame.contentWindow.postMessage({t:'bal',v:Number(payload.coins)},'*')}catch(_){}
+            });
           }
         });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
