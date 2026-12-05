@@ -218,7 +218,18 @@ router.get("/owner/manage/:agencyId", async (req, res) => {
       agencyGiftSnapshot(userIds, from, new Date()),
       agencyGiftSnapshot(userIds, new Date(0), new Date())
     ]);
-    const currentByUser = new Map(current.byUser.map(row => [String(row._id), row]));
+    const [periodLedger, allTimeLedger] = await Promise.all([
+      AgencyLedger.aggregate([{ $match: { agencyId: agency._id, createdAt: { $gte: from, $lt: new Date() } } }, { $group: { _id: "$type", count: { $sum: 1 }, amountCoins: { $sum: "$amountCoins" }, amountMinor: { $sum: "$amountMinor" }, commissionMinor: { $sum: "$commissionMinor" } } }]),
+      AgencyLedger.aggregate([{ $match: { agencyId: agency._id } }, { $group: { _id: "$type", count: { $sum: 1 }, amountCoins: { $sum: "$amountCoins" }, amountMinor: { $sum: "$amountMinor" }, commissionMinor: { $sum: "$commissionMinor" } } }])
+    ]);
+    const summarizeLedger = rows => rows.reduce((out, row) => {
+      out.entries += row.count || 0; out.coins += row.amountCoins || 0;
+      out.salesMinor += row.amountMinor || 0; out.commissionMinor += row.commissionMinor || 0;
+      out.byType[row._id] = { count: row.count || 0, amountCoins: row.amountCoins || 0, amountMinor: row.amountMinor || 0, commissionMinor: row.commissionMinor || 0 };
+      return out;
+    }, { entries: 0, coins: 0, salesMinor: 0, commissionMinor: 0, byType: {} });
+    const ledgerStats = summarizeLedger(periodLedger), lifetimeLedgerStats = summarizeLedger(allTimeLedger);
+        const currentByUser = new Map(current.byUser.map(row => [String(row._id), row]));
     const allTimeByUser = new Map(allTime.byUser.map(row => [String(row._id), row]));
     const hosts = validMembers.map(row => {
       const user = row.userId, gift = currentByUser.get(String(user._id)), lifetime = allTimeByUser.get(String(user._id));
@@ -240,6 +251,7 @@ router.get("/owner/manage/:agencyId", async (req, res) => {
       hostCount: hosts.length, hosts,
       giftCoins: current.giftCoins, giftCount: current.giftCount,
       allTimeGiftCoins: allTime.giftCoins, allTimeGiftCount: allTime.giftCount,
+      ledgerStats, lifetimeLedgerStats, agencyBalanceCoins: agency.balanceCoins || 0,
       settlements: settlements.map(item => ({
         id: String(item._id), period: item.period, periodStart: item.periodStart,
         periodEnd: item.periodEnd, settledAt: item.settledAt,
