@@ -29,7 +29,7 @@ test("wallet transaction model stores audit snapshot fields", () => {
 test("admin adjustments, gifts, agency charges and game wagers capture balance snapshots", () => {
   assert.match(wallet, /beforeBalance: Number\(target\.coins\)/);
   assert.match(wallet, /afterBalance: Number\(updated\.coins\)/);
-  assert.match(gifts, /beforeBalance: Number\(recipientAfter\.coins\) - gift\.coins/);
+  assert.match(gifts, /beforeBalance: selfGift \\? Number\\(sender\\.coins\\) \\+ totalAmount : Number\\(recipientAfter\\.coins\\) - totalAmount/);
   assert.match(agencies, /beforeBalance: Number\(updatedUser\.coins\) - pkg\.coins/);
   assert.ok((games.match(/beforeBalance: balanceBeforeBet/g) || []).length >= 4);
   assert.ok((games.match(/beforeBalance: balanceBeforeReward/g) || []).length >= 4);
