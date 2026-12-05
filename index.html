@@ -2252,6 +2252,66 @@ function agencyOwnerBind(m){
   if($id('agency-control-query'))$id('agency-control-query').addEventListener('keydown',event=>{if(event.key==='Enter')searchControlAgencies()});
   if(controlResults)controlResults.addEventListener('click',event=>{const button=event.target.closest('[data-agency-control-select]');if(button)loadAgencyControl(button.dataset.agencyControlSelect,'weekly')});
 
+
+  let selectedManagedAgency=null;
+  const managedError=message=>{const el=$id('agency-control-results');if(el)el.innerHTML='<div class="err">'+esc(message||'حدث خطأ')+'</div>';};
+  const renderManagedAgency=async(period='weekly')=>{
+    if(!owner||!selectedManagedAgency)return;
+    const box=$id('agency-control-details');if(!box)return;
+    box.innerHTML='<div class="mu">جارٍ تحميل إحصائيات الوكالة…</div>';
+    try{
+      const data=await api('/agencies/owner/manage/'+encodeURIComponent(selectedManagedAgency.id)+'?period='+encodeURIComponent(period));
+      const a=data.agency||{},hosts=Array.isArray(data.hosts)?data.hosts:[];
+      box.innerHTML='<div class="card"><b>'+esc(a.name||'الوكالة')+'</b><div class="mu">الكود: '+esc(a.agencyCode||'—')+' · النوع: '+(a.type==='host'?'مضيفين':'شحن')+' · الحالة: '+esc(a.status||'—')+'</div>'+
+        '<div class="row"><div class="grow"><div class="mu">عدد المضيفين</div><b>'+fmt(data.hostCount||0)+'</b></div><div class="grow"><div class="mu">عملات الهدايا للفترة</div><b>'+fmt(data.giftCoins||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b>'+fmt(data.giftCount||0)+'</b></div></div>'+
+        '<div class="row"><div class="grow"><div class="mu">إجمالي الهدايا منذ إنشاء الوكالة</div><b>'+fmt(data.allTimeGiftCoins||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا الكلي</div><b>'+fmt(data.allTimeGiftCount||0)+'</b></div></div>'+
+        '<div class="mu">الفترة: '+esc(period==='weekly'?'أسبوعية':'شهرية')+' · بداية العداد الحالي: '+esc(data.counterFrom?new Date(data.counterFrom).toLocaleString('ar-EG'):'—')+'</div>'+
+        '<div class="row"><select class="in grow" id="agency-control-period"><option value="weekly" '+(period==='weekly'?'selected':'')+'>إحصائيات أسبوعية</option><option value="monthly" '+(period==='monthly'?'selected':'')+'>إحصائيات شهرية</option></select><button class="btn o" id="agency-control-refresh" type="button">تحديث</button></div>'+
+        '<button class="btn g w" id="agency-control-settle" type="button">تسوية '+(period==='weekly'?'أسبوعية':'شهرية')+' وتصفير عداد الهدايا</button>'+
+        '<div class="mu">التسوية تحفظ كشف الفترة في سجل دائم وتبدأ عدادًا جديدًا؛ لا تحذف معاملات الهدايا ولا تخصم العملات من أرصدة المضيفين.</div>'+
+        '<div class="sp"></div><b>مضيفو الوكالة</b>'+
+        (hosts.map(h=>'<div class="row card"><div class="grow"><b>'+esc(h.name||'مضيف')+'</b><div class="mu">ID: '+esc(h.uid||'—')+' · الهدايا: '+fmt(h.giftCount||0)+' · العملات: '+fmt(h.giftCoins||0)+'</div></div><button class="btn r s" data-agency-host-remove="'+esc(h.uid||'')+'" type="button">إزالة</button></div>').join('')||'<p class="mu">لا يوجد مضيفون نشطون في الوكالة.</p>')+'</div>';
+      const periodSelect=$id('agency-control-period');
+      if(periodSelect)periodSelect.onchange=()=>renderManagedAgency(periodSelect.value);
+      const refresh=$id('agency-control-refresh');if(refresh)refresh.onclick=()=>renderManagedAgency(periodSelect&&periodSelect.value||period);
+      const settle=$id('agency-control-settle');
+      if(settle)settle.onclick=async()=>{
+        const p=periodSelect&&periodSelect.value||period;
+        if(!confirm('تأكيد تسوية '+(p==='weekly'?'الأسبوع':'الشهر')+' الحالي؟ سيتم حفظ الإحصائيات وبدء عداد جديد دون حذف سجل الهدايا.'))return;
+        settle.disabled=true;
+        try{const result=await api('/agencies/owner/manage/'+encodeURIComponent(selectedManagedAgency.id)+'/settle',{method:'POST',headers:{'Idempotency-Key':key()},body:JSON.stringify({period:p})});toast(result.message||'تمت التسوية');await renderManagedAgency(p);}
+        catch(e){toast(e.message||'تعذرت التسوية');}
+        finally{settle.disabled=false;}
+      };
+      box.querySelectorAll('[data-agency-host-remove]').forEach(btn=>btn.onclick=async()=>{
+        const uid=btn.dataset.agencyHostRemove;
+        if(!uid||!confirm('هل تريد إزالة المضيف ID '+uid+' من هذه الوكالة؟'))return;
+        btn.disabled=true;
+        try{await api('/agencies/owner/manage/'+encodeURIComponent(selectedManagedAgency.id)+'/hosts/'+encodeURIComponent(uid),{method:'DELETE'});toast('تمت إزالة المضيف');await renderManagedAgency(periodSelect&&periodSelect.value||period);}
+        catch(e){toast(e.message||'تعذرت إزالة المضيف');btn.disabled=false;}
+      });
+    }catch(e){box.innerHTML='<div class="err">'+esc(e.message||'تعذر تحميل بيانات الوكالة')+'</div>';}
+  };
+  const searchManagedAgency=async()=>{
+    if(!owner)return;
+    const q=String($id('agency-control-query')&&$id('agency-control-query').value||'').trim();
+    const results=$id('agency-control-results');if(!results)return;
+    if(q.length<2){results.innerHTML='<div class="err">اكتب كود الوكالة أو معرّفها أولًا</div>';return;}
+    results.textContent='جارٍ البحث…';
+    try{
+      const data=await api('/agencies/owner/manage/search?q='+encodeURIComponent(q));
+      const agencies=Array.isArray(data.agencies)?data.agencies:[];
+      results.innerHTML=agencies.map(a=>'<button class="btn o w" type="button" data-agency-control-open="'+esc(a.id)+'"><b>'+esc(a.name)+'</b> · '+esc(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</button>').join('')||'<p class="mu">لا توجد وكالة مطابقة.</p>';
+      results.querySelectorAll('[data-agency-control-open]').forEach(btn=>btn.onclick=()=>{
+        selectedManagedAgency=agencies.find(a=>a.id===btn.dataset.agencyControlOpen)||null;
+        renderManagedAgency('weekly');
+      });
+      if(agencies.length===1){selectedManagedAgency=agencies[0];await renderManagedAgency('weekly');}
+    }catch(e){results.innerHTML='<div class="err">'+esc(e.message||'تعذر البحث')+'</div>';}
+  };
+  if($id('agency-control-search'))$id('agency-control-search').onclick=searchManagedAgency;
+  if($id('agency-control-query'))$id('agency-control-query').addEventListener('keydown',event=>{if(event.key==='Enter')searchManagedAgency();});
+
   if(owner){renderServerAgencies();window.addEventListener('migo:agencies-updated',renderServerAgencies);
     const refreshTimer=setInterval(()=>{if(!document.getElementById('server-agency-list')){clearInterval(refreshTimer);return;}if(document.visibilityState!=='hidden')renderServerAgencies()},10000);}
   m.querySelectorAll('[data-app-ok]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الموافقة للمالك فقط');const a=DB.agencyApplications.find(x=>x.id==b.dataset.appOk&&x.status==='pending');if(!a)return;const x=DB.users[a.user];if(!x)return toast('طلب الوكالة القديم لا يرتبط بحساب محلي؛ استخدم الإنشاء من قاعدة بيانات النظام بالـ ID');toast('طلبات الوكالات القديمة تحتاج ترحيلًا إلى النظام؛ استخدم إنشاء وكالة وربط الحساب من قاعدة البيانات');});
