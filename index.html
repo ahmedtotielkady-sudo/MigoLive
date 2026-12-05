@@ -1201,6 +1201,14 @@ function giftsOwnerHTML(){const opts=sel=>Object.entries(GFX).map(([k,v])=>`<opt
   return `<div class="card"><b>إضافة هدية</b><div class="sp"></div><input class="in" id="gn" maxlength="30" placeholder="اسم الهدية"><input class="in" id="gi" maxlength="4" placeholder="الأيقونة (إيموجي) مثل 🌹"><div class="row" style="gap:8px"><label class="btn o s" for="gimg">🖼️ صورة بدل الإيموجي (اختياري)</label><span id="gimgs" class="mu"></span></div><input id="gimg" type="file" accept="image/*" class="hide"><div class="sp"></div><input class="in" id="gp" type="number" min="1" inputmode="numeric" placeholder="السعر بالعملات"><div class="mu">قسم الهدية</div><select class="in" id="gcat"><option value="popular">رائج</option><option value="lucky">محظوظ</option><option value="special">خاص</option></select><div class="mu">التأثير</div><select class="in" id="gf">${opts('pop')}</select><div class="sp"></div><div class="mu">فيديو الهدية (MP4/WebM — حتى 1.5MB)</div><input class="in" id="gvid" type="file" accept="video/mp4,video/webm"><div class="mu">صوت الهدية (MP3/OGG/WAV — حتى 512KB)</div><input class="in" id="gaud" type="file" accept="audio/*"><div id="gmediaPreview" class="mu"></div><div class="err" id="ge" role="alert"></div><div class="sec"><button class="btn g grow" id="gadd">إضافة الهدية</button><button class="btn o grow" id="gpv">معاينة التأثير</button></div></div>
   ${DB.giftCat.map(g=>`<div class="card" data-gc="${g.id}"><div class="row"><div style="font-size:30px;width:44px;text-align:center">${gIconTxt(g)}</div><div class="grow"><b>${esc(g.name)}</b><div class="mu">🪙 ${fmt(g.price)} · ${GFX[g.fx]||'-'}</div></div></div><div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" data-f="n" value="${esc(g.name)}" maxlength="30" aria-label="الاسم" style="margin:0"><input class="in" data-f="i" value="${okImg(g.img)?'':esc(g.icon||'')}" maxlength="4" aria-label="الأيقونة" style="margin:0;width:72px"></div><div class="sp"></div><div class="row" style="gap:6px"><input class="in grow" data-f="p" type="number" value="${g.price}" aria-label="السعر" style="margin:0"><select class="in grow" data-f="x" style="margin:0">${opts(g.fx)}</select><select class="in grow" data-f="c" style="margin:0"><option value="popular" ${(g.category||'popular')==='popular'?'selected':''}>رائج</option><option value="lucky" ${g.category==='lucky'?'selected':''}>محظوظ</option><option value="special" ${g.category==='special'?'selected':''}>خاص</option></select></div><div class="sp"></div><div class="sec"><button class="btn s grow" data-gs="${g.id}">حفظ</button><button class="btn o grow" data-gv="${g.id}">معاينة</button><label class="btn o grow" for="gm-${g.id}" style="display:inline-flex;align-items:center;justify-content:center">🖼️ صورة</label><input id="gm-${g.id}" data-gm="${g.id}" type="file" accept="image/*" class="hide"><label class="btn o grow" for="gv-${g.id}">🎬 فيديو</label><input id="gv-${g.id}" data-gvideo="${g.id}" type="file" accept="video/mp4,video/webm" class="hide"><label class="btn o grow" for="ga-${g.id}">🔊 صوت</label><input id="ga-${g.id}" data-gaudio="${g.id}" type="file" accept="audio/*" class="hide"><button class="btn r grow" data-gd="${g.id}">حذف</button><div class="mu">${g.video?'🎬 فيديو محفوظ':''} ${g.audio?'🔊 صوت محفوظ':''}</div></div></div>`).join('')||'<p class="mu">لا توجد هدايا</p>'}`}
 function giftsOwnerBind(m){gNew='';
+  if(!window.__migoGiftOwnerCatalogSync){
+    window.__migoGiftOwnerCatalogSync=true;
+    const before=JSON.stringify(DB.giftCat||[]);
+    syncGiftCatalog().then(()=>{
+      window.__migoGiftOwnerCatalogSync=false;
+      if(JSON.stringify(DB.giftCat||[])!==before)render();
+    }).catch(()=>{window.__migoGiftOwnerCatalogSync=false});
+  }
   const gc=b=>b.closest('[data-gc]'),ff=(b,n)=>gc(b).querySelector(`[data-f="${n}"]`),gid=v=>DB.giftCat.find(x=>String(x.serverId||x.id)===String(v));
   const persist=async()=>{try{await persistGiftCatalog();return true}catch(err){toast(err.message||'تعذر حفظ الهدايا على الخادم');try{await syncGiftCatalog()}catch(_){}return false}};
   $('#gimg').onchange=e=>{const f=e.target.files[0];rImg(f,160,d=>{gNew=d;$('#gimgs').textContent='✓ تم اختيار الصورة'});e.target.value=''};
@@ -1728,7 +1736,11 @@ function renderRoom(m){
     finally{micButton.disabled=false;syncMicButton();}
   };
   if($('#dice'))$('#dice').onclick=()=>sendRoomChat(r,`🎲 ${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`);
-  $('#gift').onclick=()=>{const u=U();if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
+  $('#gift').onclick=async()=>{const u=U();
+    if(r.serverBacked&&localStorage.getItem('migolive_token')){
+      try{await syncGiftCatalog()}catch(error){return toast('تعذر تحميل الهدايا الحالية، تحقق من الاتصال ثم أعد المحاولة')}
+    }
+    if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
     const memberIds=[...new Set([...(r.online||[]),...r.seats.filter(Boolean),me])].filter(k=>DB.users[k]);
     if(!memberIds.length)return toast('لا يوجد مستخدمون متاحون للاختيار');
     const disc=VDISC[vipLv(u)]||0,pay=g=>r.serverBacked?Number(g.price):Math.ceil(g.price*(100-disc)/100);
