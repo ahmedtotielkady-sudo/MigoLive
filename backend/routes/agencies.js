@@ -251,6 +251,40 @@ router.get("/owner/manage/:agencyId", async (req, res) => {
   }
 });
 
+
+router.delete("/owner/manage/:agencyId/hosts/:uid", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const actor = await requireOwner(req.auth.sub, session);
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const uid = normalizeUid(req.params.uid);
+      if (!uid) throw httpError(400, "ID المضيف غير صحيح");
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency) throw httpError(404, "الوكالة غير موجودة");
+      if (agency.type !== "host") throw httpError(409, "إدارة المضيفين متاحة لوكالات المضيفين فقط");
+      const user = await User.findOne({ uid }).select("_id uid displayName username").session(session);
+      if (!user) throw httpError(404, "المضيف غير موجود");
+      const membership = await AgencyMembership.findOne({
+        agencyId: agency._id, userId: user._id, memberType: "host", status: "active"
+      }).session(session);
+      if (!membership) throw httpError(404, "المضيف ليس عضوًا نشطًا في هذه الوكالة");
+      membership.status = "removed";
+      membership.removedAt = new Date();
+      membership.removalReason = "تمت الإزالة من لوحة مالك التطبيق";
+      await membership.save({ session });
+      await audit(session, actor, "agency.host.removed", "agency_membership", membership._id,
+        "إزالة مضيف من الوكالة", { agencyId: String(agency._id), uid, userId: String(user._id) });
+      result = { uid, name: user.displayName || user.username || String(uid), agencyId: String(agency._id) };
+    });
+    await emitAgencyUpdate(req, { action: "agency-host-removed", agencyId: result.agencyId, hostUid: result.uid });
+    return res.json({ ok: true, removed: result, message: "تمت إزالة المضيف من الوكالة" });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذرت إزالة المضيف من الوكالة" });
+  } finally { await session.endSession(); }
+});
+
 router.post("/owner/manage/:agencyId/settle", async (req, res) => {
   const session = await mongoose.startSession();
   try {
