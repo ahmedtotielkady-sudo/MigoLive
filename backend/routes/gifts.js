@@ -36,7 +36,8 @@ const ALLOWED_CATEGORIES = new Set(["popular", "lucky", "special"]);
 async function getGiftCatalog() {
   const doc = await AppSettings.findById("global").lean();
   const stored = doc && doc.public && Array.isArray(doc.public.gifts) ? doc.public.gifts : null;
-  return (stored && stored.length ? stored : DEFAULT_GIFTS).map(g => ({
+  // An explicitly empty catalog means the owner removed every gift; defaults are only for first boot.
+  return (stored !== null ? stored : DEFAULT_GIFTS).map(g => ({
     id: String(g.id), name: String(g.name), coins: Number(g.price || g.coins),
     emoji: String(g.icon || g.emoji || "🎁"), icon: String(g.icon || g.emoji || "🎁"),
     price: Number(g.price || g.coins), fx: ALLOWED_FX.has(g.fx) ? g.fx : "pop",
