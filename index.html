@@ -1742,8 +1742,12 @@ function renderRoom(m){
     event.stopPropagation();
     if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
     const u=U();
-    if(r.serverBacked&&localStorage.getItem('migolive_token')){
+    // The catalog is loaded at app start and refreshed by the gifts:catalog-updated
+    // socket event. Never block the room gift button on a network round-trip.
+    if(!DB.giftCat.length&&r.serverBacked&&localStorage.getItem('migolive_token')){
+      roomGiftButton.disabled=true;
       try{await syncGiftCatalog()}catch(error){return toast('تعذر تحميل الهدايا الحالية، تحقق من الاتصال ثم أعد المحاولة')}
+      finally{roomGiftButton.disabled=false}
     }
     if(!DB.giftCat.length)return toast('لا توجد هدايا متاحة بعد');
     const memberIds=[...new Set([...(r.online||[]),...r.seats.filter(Boolean),me])].filter(k=>DB.users[k]);
