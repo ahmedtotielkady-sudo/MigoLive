@@ -12,6 +12,7 @@ const AdminAuditLog = require("../models/AdminAuditLog");
 const HostAgencyTransfer = require("../models/HostAgencyTransfer");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
+const AgencySettlement = require("../models/AgencySettlement");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -151,6 +152,204 @@ async function audit(session, actor, action, targetType, targetId, reason, metad
     reason: String(reason || "").slice(0, 500), metadata
   }], { session });
 }
+
+
+function agencyPeriodWindow(period, now = new Date()) {
+  if (period === "weekly") {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const day = start.getUTCDay();
+    start.setUTCDate(start.getUTCDate() - ((day + 6) % 7));
+    const end = new Date(start); end.setUTCDate(end.getUTCDate() + 7);
+    return { start, end };
+  }
+  if (period === "monthly") {
+    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    return { start, end };
+  }
+  throw httpError(400, "اختر تسوية أسبوعية أو شهرية");
+}
+async function agencyGiftSnapshot(userIds, from, to, session) {
+  if (!userIds.length) return { giftCoins: 0, giftCount: 0, byUser: [] };
+  let aggregate = WalletTransaction.aggregate([
+    { $match: { to: { $in: userIds }, type: "gift", createdAt: { $gte: from, $lt: to } } },
+    { $group: { _id: "$to", giftCoins: { $sum: "$amount" }, giftCount: { $sum: 1 } } }
+  ]);
+  if (session) aggregate = aggregate.session(session);
+  const byUser = await aggregate;
+  return {
+    giftCoins: byUser.reduce((sum, row) => sum + (Number(row.giftCoins) || 0), 0),
+    giftCount: byUser.reduce((sum, row) => sum + (Number(row.giftCount) || 0), 0),
+    byUser
+  };
+}
+
+// Owner-only agency search and control center.
+router.get("/owner/manage/search", async (req, res) => {
+  try {
+    await requireOwner(req.auth.sub);
+    const q = String(req.query.q || "").normalize("NFKC").trim().slice(0, 80);
+    if (q.length < 2) return res.status(400).json({ ok: false, message: "اكتب كود الوكالة أو معرّفها للبحث" });
+    const clauses = [{ agencyCode: q }];
+    if (validObjectId(q)) clauses.push({ _id: new mongoose.Types.ObjectId(q) });
+    const agencies = await Agency.find({ $or: clauses }).sort({ createdAt: -1 }).limit(20).lean();
+    return res.json({ ok: true, agencies: agencies.map(safeAgency) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر البحث عن الوكالة" });
+  }
+});
+
+router.get("/owner/manage/:agencyId", async (req, res) => {
+  try {
+    await requireOwner(req.auth.sub);
+    if (!validObjectId(req.params.agencyId)) return res.status(400).json({ ok: false, message: "معرّف الوكالة غير صحيح" });
+    const agency = await Agency.findById(req.params.agencyId).lean();
+    if (!agency) return res.status(404).json({ ok: false, message: "الوكالة غير موجودة" });
+    const period = String(req.query.period || "weekly");
+    const window = agencyPeriodWindow(period);
+    const memberships = agency.type === "host" ? await AgencyMembership.find({
+      agencyId: agency._id, memberType: "host", status: "active"
+    }).populate("userId", "uid legacyUid username displayName status").lean() : [];
+    const validMembers = memberships.filter(row => row.userId);
+    const userIds = validMembers.map(row => row.userId._id);
+    const latest = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: window.start }).sort({ settledAt: -1 }).lean();
+    const from = latest && latest.settledAt > window.start ? latest.settledAt : window.start;
+    const [current, allTime] = await Promise.all([
+      agencyGiftSnapshot(userIds, from, new Date()),
+      agencyGiftSnapshot(userIds, new Date(0), new Date())
+    ]);
+    const [periodLedger, allTimeLedger] = await Promise.all([
+      AgencyLedger.aggregate([{ $match: { agencyId: agency._id, createdAt: { $gte: from, $lt: new Date() } } }, { $group: { _id: "$type", count: { $sum: 1 }, amountCoins: { $sum: "$amountCoins" }, amountMinor: { $sum: "$amountMinor" }, commissionMinor: { $sum: "$commissionMinor" } } }]),
+      AgencyLedger.aggregate([{ $match: { agencyId: agency._id } }, { $group: { _id: "$type", count: { $sum: 1 }, amountCoins: { $sum: "$amountCoins" }, amountMinor: { $sum: "$amountMinor" }, commissionMinor: { $sum: "$commissionMinor" } } }])
+    ]);
+    const summarizeLedger = rows => rows.reduce((out, row) => {
+      out.entries += row.count || 0; out.coins += row.amountCoins || 0;
+      out.salesMinor += row.amountMinor || 0; out.commissionMinor += row.commissionMinor || 0;
+      out.byType[row._id] = { count: row.count || 0, amountCoins: row.amountCoins || 0, amountMinor: row.amountMinor || 0, commissionMinor: row.commissionMinor || 0 };
+      return out;
+    }, { entries: 0, coins: 0, salesMinor: 0, commissionMinor: 0, byType: {} });
+    const ledgerStats = summarizeLedger(periodLedger), lifetimeLedgerStats = summarizeLedger(allTimeLedger);
+        const currentByUser = new Map(current.byUser.map(row => [String(row._id), row]));
+    const allTimeByUser = new Map(allTime.byUser.map(row => [String(row._id), row]));
+    const hosts = validMembers.map(row => {
+      const user = row.userId, gift = currentByUser.get(String(user._id)), lifetime = allTimeByUser.get(String(user._id));
+      return {
+        uid: user.uid || Number(user.legacyUid) || null,
+        name: user.displayName || user.username || String(user.uid || user.legacyUid || ""),
+        username: user.username || "", accountStatus: user.status || "active",
+        joinedAt: row.joinedAt, giftCoins: Number(gift && gift.giftCoins) || 0,
+        giftCount: Number(gift && gift.giftCount) || 0,
+        allTimeGiftCoins: Number(lifetime && lifetime.giftCoins) || 0,
+        allTimeGiftCount: Number(lifetime && lifetime.giftCount) || 0
+      };
+    });
+    const settlements = await AgencySettlement.find({ agencyId: agency._id }).sort({ settledAt: -1 }).limit(12).lean();
+    return res.json({
+      ok: true, agency: safeAgency(agency), period,
+      periodStart: window.start, periodEnd: window.end, counterFrom: from,
+      settledAt: latest && latest.settledAt || null,
+      hostCount: hosts.length, hosts,
+      giftCoins: current.giftCoins, giftCount: current.giftCount,
+      allTimeGiftCoins: allTime.giftCoins, allTimeGiftCount: allTime.giftCount,
+      ledgerStats, lifetimeLedgerStats, agencyBalanceCoins: agency.balanceCoins || 0,
+      settlements: settlements.map(item => ({
+        id: String(item._id), period: item.period, periodStart: item.periodStart,
+        periodEnd: item.periodEnd, settledAt: item.settledAt,
+        hostCount: item.hostCount, giftCoins: item.giftCoins, giftCount: item.giftCount
+      }))
+    });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل بيانات الوكالة" });
+  }
+});
+
+
+router.delete("/owner/manage/:agencyId/hosts/:uid", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const actor = await requireOwner(req.auth.sub, session);
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const uid = normalizeUid(req.params.uid);
+      if (!uid) throw httpError(400, "ID المضيف غير صحيح");
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency) throw httpError(404, "الوكالة غير موجودة");
+      if (agency.type !== "host") throw httpError(409, "إدارة المضيفين متاحة لوكالات المضيفين فقط");
+      const user = await User.findOne({ uid }).select("_id uid displayName username").session(session);
+      if (!user) throw httpError(404, "المضيف غير موجود");
+      const membership = await AgencyMembership.findOne({
+        agencyId: agency._id, userId: user._id, memberType: "host", status: "active"
+      }).session(session);
+      if (!membership) throw httpError(404, "المضيف ليس عضوًا نشطًا في هذه الوكالة");
+      membership.status = "removed";
+      membership.removedAt = new Date();
+      membership.removalReason = "تمت الإزالة من لوحة مالك التطبيق";
+      await membership.save({ session });
+      await audit(session, actor, "agency.host.removed", "agency_membership", membership._id,
+        "إزالة مضيف من الوكالة", { agencyId: String(agency._id), uid, userId: String(user._id) });
+      result = { uid, name: user.displayName || user.username || String(uid), agencyId: String(agency._id) };
+    });
+    await emitAgencyUpdate(req, { action: "agency-host-removed", agencyId: result.agencyId, hostUid: result.uid });
+    return res.json({ ok: true, removed: result, message: "تمت إزالة المضيف من الوكالة" });
+  } catch (error) {
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذرت إزالة المضيف من الوكالة" });
+  } finally { await session.endSession(); }
+});
+
+router.post("/owner/manage/:agencyId/settle", async (req, res) => {
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const actor = await requireOwner(req.auth.sub, session);
+      if (!validObjectId(req.params.agencyId)) throw httpError(400, "معرّف الوكالة غير صحيح");
+      const agency = await Agency.findById(req.params.agencyId).session(session);
+      if (!agency) throw httpError(404, "الوكالة غير موجودة");
+      if (agency.type !== "host") throw httpError(409, "تسوية الهدايا متاحة لوكالات المضيفين فقط");
+      const period = String(req.body.period || "");
+      const window = agencyPeriodWindow(period);
+      const existing = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: window.start }).session(session).lean();
+      if (existing) throw httpError(409, "تمت تسوية هذه الفترة بالفعل");
+      const members = await AgencyMembership.find({
+        agencyId: agency._id, memberType: "host", status: "active"
+      }).populate("userId", "uid legacyUid username displayName").session(session).lean();
+      const validMembers = members.filter(row => row.userId);
+      const userIds = validMembers.map(row => row.userId._id);
+      const now = new Date();
+      const snapshot = await agencyGiftSnapshot(userIds, window.start, now, session);
+      const giftByUser = new Map(snapshot.byUser.map(row => [String(row._id), row]));
+      const hostBreakdown = validMembers.map(row => {
+        const user = row.userId, gift = giftByUser.get(String(user._id));
+        return {
+          uid: user.uid || Number(user.legacyUid) || 0,
+          name: user.displayName || user.username || String(user.uid || user.legacyUid || ""),
+          giftCoins: Number(gift && gift.giftCoins) || 0,
+          giftCount: Number(gift && gift.giftCount) || 0
+        };
+      });
+      const [settlement] = await AgencySettlement.create([{
+        agencyId: agency._id, period, periodStart: window.start, periodEnd: now,
+        settledAt: now, settledBy: actor._id, hostCount: validMembers.length,
+        giftCoins: snapshot.giftCoins, giftCount: snapshot.giftCount, hostBreakdown
+      }], { session });
+      await audit(session, actor, "agency.gifts.settled", "agency", agency._id,
+        period === "weekly" ? "تسوية هدايا الوكالة أسبوعيًا" : "تسوية هدايا الوكالة شهريًا",
+        { period, periodStart: window.start, periodEnd: now, giftCoins: snapshot.giftCoins, giftCount: snapshot.giftCount, hostCount: validMembers.length, settlementId: String(settlement._id) });
+      result = { settlementId: String(settlement._id), period, settledAt: now,
+        hostCount: validMembers.length, giftCoins: snapshot.giftCoins, giftCount: snapshot.giftCount };
+    });
+    const io = req.app.get("io");
+    if (io) {
+      io.emit("owner:agencies-updated", { action: "agency-gifts-settled", agencyId: req.params.agencyId, settlement: result });
+      io.emit("agency:members-updated", { action: "agency-gifts-settled", agencyId: req.params.agencyId, settlement: result });
+    }
+    return res.json({ ok: true, settlement: result, message: "تم حفظ التسوية وبدء عداد جديد للهدايا" });
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).json({ ok: false, message: "تمت تسوية هذه الفترة بالفعل" });
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تنفيذ تسوية الوكالة" });
+  } finally { await session.endSession(); }
+});
 
 // Owner-only central registry.
 
