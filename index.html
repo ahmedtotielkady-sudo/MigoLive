@@ -1870,6 +1870,13 @@ function rAgency(m){
       window.dispatchEvent(new Event('migo:agencies-updated'));
     });
   }
+  if(agencySocket&&!agencySocket.__migoAgencyGiftEventsBound){
+    agencySocket.__migoAgencyGiftEventsBound=true;
+    agencySocket.on('agency:gifts-updated',payload=>{
+      if(!payload||!payload.agencyId)return;
+      window.dispatchEvent(new CustomEvent('migo:agency-gift-update',{detail:payload}));
+    });
+  }
   let busy=false;
   const safe=v=>esc(String(v==null?'':v));
   async function load(){
@@ -1975,6 +1982,15 @@ function rAgency(m){
   load();
   if(!window.__migoAgencyPageLive){window.__migoAgencyPageLive=true;window.addEventListener('migo:agencies-updated',()=>{const root=document.getElementById('server-my-agencies');if(root)root.dispatchEvent(new CustomEvent('migo:agency-refresh'))})}
   box.addEventListener('migo:agency-refresh',load);
+  window.addEventListener('migo:agency-gift-update',event=>{
+    const payload=event.detail||{};
+    const agencyCard=Array.from(box.querySelectorAll('[data-my-agency]')).find(card=>String(card.dataset.myAgency)===String(payload.agencyId||''));
+    if(!agencyCard)return;
+    const ownStats=agencyCard.querySelector('[data-host-own-stats]');
+    const managerStats=agencyCard.querySelector('[data-host-list]');
+    if(ownStats&&agencyCard.querySelector('[data-agency-details]')?.children.length)ownStats.click();
+    if(managerStats&&agencyCard.querySelector('[data-agency-details]')?.children.length)managerStats.click();
+  });
 }
 function rHostPerformance(m){
   const u=U(),api=window.migoApi;
