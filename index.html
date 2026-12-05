@@ -1998,12 +1998,13 @@ function rHostPerformance(m){
   m.querySelector('#bk').onclick=()=>goBack('me');
   const box=m.querySelector('#host-server-performance');
   if(!api||!u){box.innerHTML='<p class="err">تعذر تحميل الإحصائيات.</p>';return}
-  (async()=>{
+  let activeAgencyId='';
+  const load=async()=>{
     try{
       const mine=await api('/agencies/mine'),memberships=Array.isArray(mine.agencies)?mine.agencies:[];
       const item=memberships.find(x=>x.agency&&x.agency.type==='host'&&x.membership&&x.membership.type==='host');
       if(!item){box.innerHTML='<p class="mu">لا توجد وكالة مضيفين مرتبطة بحسابك حاليًا.</p>';return}
-      const agency=item.agency,uid=u.uid||u.id;
+      const agency=item.agency,uid=u.uid||u.id;activeAgencyId=String(agency.id||'');
       if(!uid)throw new Error('تعذر تحديد رقم حساب المضيف');
       const result=await api('/agencies/'+encodeURIComponent(agency.id)+'/hosts/'+encodeURIComponent(uid)+'/gifts?limit=50');
       const h=result.host||{},gifts=result.gifts||[],daily=result.dailyGifts||[];
@@ -2011,7 +2012,12 @@ function rHostPerformance(m){
       const giftsHtml=gifts.length?gifts.map(g=>'<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow">'+esc(g.fromName||'مستخدم')+' · '+esc(g.createdAt?new Date(g.createdAt).toLocaleString('ar-EG'):'—')+'</span><b>🎁 '+fmt(g.amount||0)+'</b></div>').join(''):'<p class="mu">لا توجد هدايا مستلمة مسجلة.</p>';
       box.innerHTML='<div class="card"><b>'+esc(h.displayName||h.username||u.name||'المضيف')+'</b><div class="mu">وكالة المضيفين: '+esc(agency.name||'—')+'</div><div class="mu">تاريخ الانضمام: '+esc(result.joinedAt?new Date(result.joinedAt).toLocaleDateString('ar-EG'):'—')+' · أيام العضوية: '+esc(result.daysActive||0)+'</div><div class="sp"></div><div class="row"><div class="grow"><div class="mu">إجمالي الهدايا</div><b style="font-size:22px">🎁 '+fmt(result.totalGifts||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b style="font-size:22px">'+fmt(result.giftCount||0)+'</b></div></div></div><div class="card"><b>الهدايا اليومية</b>'+dailyHtml+'</div><div class="card"><b>آخر الهدايا المستلمة</b>'+giftsHtml+'</div>';
     }catch(e){box.innerHTML='<p class="err">'+esc(e.message||'تعذر تحميل إحصائيات المضيف')+'</p>'}
-  })();
+  };
+  load();
+  const socket=window.migoLiveSocket;
+  if(socket)socket.on('agency:gifts-updated',payload=>{
+    if(payload&&String(payload.agencyId||'')===activeAgencyId&&box.isConnected)load();
+  });
 }
 
 function rAgent(m){ return rAgency(m); }
