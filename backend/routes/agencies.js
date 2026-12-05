@@ -219,23 +219,32 @@ router.get("/owner/manage/:agencyId", async (req, res) => {
       agencyGiftSnapshot(userIds, new Date(0), new Date())
     ]);
     const currentByUser = new Map(current.byUser.map(row => [String(row._id), row]));
+    const allTimeByUser = new Map(allTime.byUser.map(row => [String(row._id), row]));
     const hosts = validMembers.map(row => {
-      const user = row.userId, gift = currentByUser.get(String(user._id));
+      const user = row.userId, gift = currentByUser.get(String(user._id)), lifetime = allTimeByUser.get(String(user._id));
       return {
         uid: user.uid || Number(user.legacyUid) || null,
         name: user.displayName || user.username || String(user.uid || user.legacyUid || ""),
         username: user.username || "", accountStatus: user.status || "active",
         joinedAt: row.joinedAt, giftCoins: Number(gift && gift.giftCoins) || 0,
-        giftCount: Number(gift && gift.giftCount) || 0
+        giftCount: Number(gift && gift.giftCount) || 0,
+        allTimeGiftCoins: Number(lifetime && lifetime.giftCoins) || 0,
+        allTimeGiftCount: Number(lifetime && lifetime.giftCount) || 0
       };
     });
+    const settlements = await AgencySettlement.find({ agencyId: agency._id }).sort({ settledAt: -1 }).limit(12).lean();
     return res.json({
       ok: true, agency: safeAgency(agency), period,
       periodStart: window.start, periodEnd: window.end, counterFrom: from,
       settledAt: latest && latest.settledAt || null,
       hostCount: hosts.length, hosts,
       giftCoins: current.giftCoins, giftCount: current.giftCount,
-      allTimeGiftCoins: allTime.giftCoins, allTimeGiftCount: allTime.giftCount
+      allTimeGiftCoins: allTime.giftCoins, allTimeGiftCount: allTime.giftCount,
+      settlements: settlements.map(item => ({
+        id: String(item._id), period: item.period, periodStart: item.periodStart,
+        periodEnd: item.periodEnd, settledAt: item.settledAt,
+        hostCount: item.hostCount, giftCoins: item.giftCoins, giftCount: item.giftCount
+      }))
     });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحميل بيانات الوكالة" });
