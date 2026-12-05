@@ -28,3 +28,21 @@ test("concurrent duplicate gift requests recover the committed transaction witho
   assert.match(route, /transactionId: String\(existing\._id\), repeated: true/);
   assert.match(route, /idempotencyKey: key, requestHash/);
 });
+
+
+test("successful self and host gifts are broadcast to the room and agency listeners", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "gifts.js"), "utf8");
+  const ui = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
+  assert.match(route, /io\.to\("room:" \+ roomCode\)\.emit\("room:gift-sent"/);
+  assert.match(route, /selfGift: Boolean\(result\.selfGift\)/);
+  assert.match(route, /io\.to\("user:" \+ userId\)\.emit\("agency:gifts-updated", payload\)/);
+  assert.match(ui, /id="giftSelfOnly"/);
+  assert.match(ui, /id="giftHostsOnly"/);
+  assert.match(ui, /id="giftRoomAll"/);
+  assert.match(ui, /socket\.on\('room:gift-sent'/);
+});
+
+test("agency gift totals count gifts by recipient, including a self-gift transaction", () => {
+  const agencies = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
+  assert.match(agencies, /\{ to: \{ \$in: userIds \}, type: "gift", createdAt:/);
+});
