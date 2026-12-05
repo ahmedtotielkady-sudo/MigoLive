@@ -1736,7 +1736,12 @@ function renderRoom(m){
     finally{micButton.disabled=false;syncMicButton();}
   };
   if($('#dice'))$('#dice').onclick=()=>sendRoomChat(r,`🎲 ${U().name} رقم الحظ: ${Math.floor(Math.random()*10)}`);
-  $('#gift').onclick=async()=>{const u=U();
+  const roomGiftButton=$('#gift');
+  if(roomGiftButton)roomGiftButton.onclick=async(event)=>{
+    event.preventDefault();
+    event.stopPropagation();
+    if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
+    const u=U();
     if(r.serverBacked&&localStorage.getItem('migolive_token')){
       try{await syncGiftCatalog()}catch(error){return toast('تعذر تحميل الهدايا الحالية، تحقق من الاتصال ثم أعد المحاولة')}
     }
