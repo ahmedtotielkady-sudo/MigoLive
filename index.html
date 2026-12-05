@@ -1671,6 +1671,31 @@ function renderRoom(m){
       if(activeCat==='lucky'){d.querySelector('#dle').textContent='استخدم زر رمي الهدية لتجربة الحظ';return false}const targets=[...d.querySelectorAll('.gift-rec:checked')].map(x=>x.value),g=DB.giftCat.find(x=>x.id==d.dataset.gift),qty=+(d.dataset.qty||1);
       if(!targets.length){d.querySelector('#dle').textContent='حدد مستلماً واحداً على الأقل';return false}if(!g){d.querySelector('#dle').textContent='اختر الهدية أولاً';return false}
       const total=pay(g)*qty*targets.length;if(u.coins<total){d.querySelector('#dle').textContent='رصيدك غير كافٍ لإرسال هذه الكمية';return false}
+      if(r.serverBacked&&window.migoApi&&localStorage.getItem('migolive_token')){
+        const serverGiftId=g.category==='lucky'?({'ورقة الحظ':'lucky-leaf','نجمة الحظ':'lucky-star','جوهرة الحظ':'lucky-gem','تاج الحظ':'lucky-crown','كنز الحظ':'lucky-treasure'}[g.name]||''):String(g.id);
+        if(!serverGiftId||!Number.isSafeInteger(Number(r.id))) { d.querySelector('#dle').textContent='هذه الهدية غير متاحة على الخادم حالياً'; return false; }
+        let sent=0,lastCoins=Number(u.coins)||0,failed=null;
+        for(const rk of targets){
+          const rc=DB.users[rk];if(!rc||!Number.isSafeInteger(Number(rc.uid)))continue;
+          try{
+            const key=(window.crypto&&crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):'gift'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
+            const result=await window.migoApi('/gifts/send',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({giftId:serverGiftId,recipientUid:Number(rc.uid),roomCode:Number(r.id),quantity:qty})});
+            if(!result||!result.ok)throw new Error('لم يتم تأكيد إرسال الهدية');
+            lastCoins=Number(result.coins);sent++;
+          }catch(error){failed=error;break}
+        }
+        if(sent){
+          u.coins=lastCoins;save();
+          const mc=document.querySelector('#mycoins');if(mc)mc.textContent=fmt(u.coins);
+          const bal=d.querySelector('#luckyBalance');if(bal)bal.textContent=`💰 رصيدك الحالي: 🪙 ${fmt(u.coins)}`;
+          render();
+          if(failed)toast(`تم إرسال الهدية إلى ${sent} مستلم، وتعذر إكمال الباقي: ${failed.message}`);
+          else toast(`تم إرسال ${g.name} · المتبقي ${fmt(u.coins)} عملة`);
+          return true;
+        }
+        d.querySelector('#dle').textContent=failed?failed.message:'تعذر إرسال الهدية من الخادم';
+        return false;
+      }
       u.coins-=total;targets.forEach(rk=>{const rc=DB.users[rk];if(!rc)return;const amt=g.price*qty,A=rc.agency?ag(rc.agency):null,fee=A?Math.floor(amt*agRate(A)/100):0,net=amt-fee;rc.gifts=(rc.gifts||0)+net;if(A)A.earn=(A.earn||0)+fee;DB.gifts.unshift({t:Date.now(),from:me,to:rk,amt,qty,net,fee,ag:A?A.id:0,room:r.id,gid:g.id});notify(rk,`${u.name} أرسل لك ${qty} من ${g.name}`,'gift');act(`أرسل ${qty} من ${g.name} إلى ${rc.name}`);act(`استلم ${qty} من ${g.name} من ${u.name}`,rk);r.chat.push({n:'🎁',u:me,m:`${u.name} أرسل ${qty} من ${g.name} إلى ${rc.name}`})});DB.gifts=DB.gifts.slice(0,3000);r.chat=r.chat.slice(-60);save();const mc=document.querySelector('#mycoins');if(mc)mc.textContent=fmt(u.coins);const bal=d.querySelector('#luckyBalance');if(bal)bal.textContent=`💰 رصيدك الحالي: 🪙 ${fmt(u.coins)}`;render();toast(`تم إرسال ${g.name} · المتبقي ${fmt(u.coins)} عملة`);giftFx(g.fx,gIconTxt(g),`${u.name}: ${g.name} ×${qty}`);playGiftMedia(g)
     },'إرسال');
     d.classList.add('gift-sheet');d.dataset.qty='1';
