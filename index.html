@@ -2201,6 +2201,55 @@ function agencyOwnerBind(m){
     }catch(error){$id('er').textContent=error.message||'تعذر إنشاء الوكالة على النظام';}
     finally{button.disabled=false;button.textContent='إنشاء وربط الحساب';}
   };
+
+  const controlResults=$id('agency-control-results'),controlDetails=$id('agency-control-details');
+  let selectedControlAgency=null;
+  const searchControlAgencies=async()=>{
+    if(!owner||!api)return toast('إدارة الوكالات متاحة لمالك التطبيق فقط');
+    const q=String($id('agency-control-query')&&$id('agency-control-query').value||'').trim();
+    if(q.length<2)return toast('اكتب كود الوكالة أو ID صحيحًا');
+    if(controlResults)controlResults.textContent='جارٍ البحث…';
+    if(controlDetails)controlDetails.innerHTML='';
+    try{
+      const data=await api('/agencies/owner/manage/search?q='+encodeURIComponent(q));
+      const rows=Array.isArray(data.agencies)?data.agencies:[];
+      if(controlResults)controlResults.innerHTML=rows.length?rows.map(a=>'<button type="button" class="btn o w" style="margin-top:6px;text-align:right" data-agency-control-select="'+esc(a.id)+'"><b>'+esc(a.name)+'</b><div class="mu">ID: '+esc(a.id)+' · الكود: '+esc(a.agencyCode)+' · '+(a.type==='host'?'وكالة مضيفين':'وكالة شحن')+'</div></button>').join(''):'<div class="mu">لم يتم العثور على وكالة بهذا الكود أو الـ ID.</div>';
+    }catch(error){if(controlResults)controlResults.textContent=error.message||'تعذر البحث عن الوكالة';}
+  };
+  const loadAgencyControl=async(id,period)=>{
+    if(!owner||!api)return;
+    selectedControlAgency=id;
+    if(controlDetails)controlDetails.innerHTML='<div class="mu">جارٍ تحميل بيانات الوكالة…</div>';
+    try{
+      const data=await api('/agencies/owner/manage/'+encodeURIComponent(id)+'?period='+(period||'weekly'));
+      const a=data.agency||{},hosts=Array.isArray(data.hosts)?data.hosts:[];
+      const money=n=>fmt(Math.max(0,Number(n)||0));
+      if(!controlDetails)return;
+      controlDetails.innerHTML='<div class="card"><b>'+esc(a.name||'الوكالة')+'</b><div class="mu">الكود: '+esc(a.agencyCode||'—')+' · ID: '+esc(a.id||id)+' · الحالة: '+esc(a.status||'—')+'</div><div class="mu">الرصيد الحالي: 🪙 '+money(a.balanceCoins)+'</div><div class="grid2" style="margin-top:8px"><div class="card"><small>هدايا الفترة</small><b>'+money(data.giftCoins)+' عملة</b></div><div class="card"><small>عدد الهدايا</small><b>'+money(data.giftCount)+'</b></div><div class="card"><small>إجمالي الهدايا التاريخي</small><b>'+money(data.allTimeGiftCoins)+'</b></div><div class="card"><small>عدد المضيفين</small><b>'+money(data.hostCount)+'</b></div></div><div class="row" style="margin-top:10px"><select class="in grow" id="agency-control-period"><option value="weekly" '+(data.period==='weekly'?'selected':'')+'>تسوية أسبوعية</option><option value="monthly" '+(data.period==='monthly'?'selected':'')+'>تسوية شهرية</option></select><button class="btn g s" id="agency-control-settle">تسوية وتصفير العداد</button></div><div class="mu">العداد يبدأ من: '+esc(new Date(data.counterFrom||data.periodStart).toLocaleString('ar-EG'))+(data.settledAt?' · آخر تسوية: '+esc(new Date(data.settledAt).toLocaleString('ar-EG')):'')+'</div><h3 style="margin:12px 0 6px">مضيفو الوكالة</h3>'+(hosts.length?hosts.map(h=>'<div class="card"><div class="row"><div class="grow"><b>'+esc(h.name||'مضيف')+'</b><div class="mu">ID: '+esc(h.uid||'—')+' · '+esc(h.accountStatus||'')+'</div><div class="mu">هدايا الفترة: '+money(h.giftCoins)+' عملة · العدد: '+money(h.giftCount)+'</div></div><button type="button" class="btn d s" data-agency-control-remove="'+esc(h.uid||'')+'">إزالة</button></div></div>').join(''):'<div class="mu">لا يوجد مضيفون نشطون في هذه الوكالة.</div>')+'</div>';
+      const periodSelect=controlDetails.querySelector('#agency-control-period');
+      if(periodSelect)periodSelect.onchange=()=>loadAgencyControl(id,periodSelect.value);
+      const settle=controlDetails.querySelector('#agency-control-settle');
+      if(settle)settle.onclick=async()=>{
+        const chosen=periodSelect&&periodSelect.value||'weekly';
+        if(!confirm('تأكيد تسوية الهدايا '+(chosen==='weekly'?'الأسبوعية':'الشهرية')+'؟ سيتم حفظ تقرير الفترة وبدء عداد جديد، ولن يتم حذف سجل الهدايا أو تغيير أرصدة المستخدمين.'))return;
+        settle.disabled=true;
+        try{const result=await api('/agencies/owner/manage/'+encodeURIComponent(id)+'/settle',{method:'POST',body:JSON.stringify({period:chosen})});toast('تمت التسوية: '+money(result.settlement&&result.settlement.giftCoins)+' عملة هدايا، وبدأ عداد جديد');await loadAgencyControl(id,chosen);}
+        catch(error){toast(error.message||'تعذرت التسوية');}
+        finally{settle.disabled=false;}
+      };
+      controlDetails.querySelectorAll('[data-agency-control-remove]').forEach(button=>button.onclick=async()=>{
+        const uid=button.dataset.agencyControlRemove;
+        if(!uid||!confirm('هل تريد إزالة المضيف ID '+uid+' من هذه الوكالة؟'))return;
+        button.disabled=true;
+        try{await api('/agencies/'+encodeURIComponent(id)+'/members/'+encodeURIComponent(uid)+'/remove',{method:'POST',body:JSON.stringify({reason:'إزالة من لوحة مالك التطبيق'})});toast('تمت إزالة المضيف من الوكالة');await loadAgencyControl(id,periodSelect&&periodSelect.value||'weekly');}
+        catch(error){toast(error.message||'تعذرت إزالة المضيف');button.disabled=false;}
+      });
+    }catch(error){if(controlDetails)controlDetails.textContent=error.message||'تعذر تحميل بيانات الوكالة';}
+  };
+  if($id('agency-control-search'))$id('agency-control-search').onclick=searchControlAgencies;
+  if($id('agency-control-query'))$id('agency-control-query').addEventListener('keydown',event=>{if(event.key==='Enter')searchControlAgencies()});
+  if(controlResults)controlResults.addEventListener('click',event=>{const button=event.target.closest('[data-agency-control-select]');if(button)loadAgencyControl(button.dataset.agencyControlSelect,'weekly')});
+
   if(owner){renderServerAgencies();window.addEventListener('migo:agencies-updated',renderServerAgencies);
     const refreshTimer=setInterval(()=>{if(!document.getElementById('server-agency-list')){clearInterval(refreshTimer);return;}if(document.visibilityState!=='hidden')renderServerAgencies()},10000);}
   m.querySelectorAll('[data-app-ok]').forEach(b=>b.onclick=()=>{if(!owner)return toast('الموافقة للمالك فقط');const a=DB.agencyApplications.find(x=>x.id==b.dataset.appOk&&x.status==='pending');if(!a)return;const x=DB.users[a.user];if(!x)return toast('طلب الوكالة القديم لا يرتبط بحساب محلي؛ استخدم الإنشاء من قاعدة بيانات النظام بالـ ID');toast('طلبات الوكالات القديمة تحتاج ترحيلًا إلى النظام؛ استخدم إنشاء وكالة وربط الحساب من قاعدة البيانات');});
