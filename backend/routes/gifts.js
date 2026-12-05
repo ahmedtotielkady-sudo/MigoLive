@@ -162,7 +162,7 @@ router.post("/send", async (req, res) => {
       const sender = await User.findOneAndUpdate(
         { _id: req.auth.sub, status: "active", coins: { $gte: totalAmount } },
         { $inc: { coins: -totalAmount } },
-        { new: true, session, projection: { coins: 1, username: 1, displayName: 1 } }
+        { new: true, session, projection: { coins: 1, username: 1, displayName: 1, uid: 1 } }
       );
       if (!sender) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
       const recipientAfter = selfGift
@@ -174,15 +174,23 @@ router.post("/send", async (req, res) => {
         from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: selfGift ? Number(sender.coins) + totalAmount : Number(recipientAfter.coins) - totalAmount, afterBalance: Number(recipientAfter.coins), amount: totalAmount, type: "gift",
         description: quantity > 1 ? gift.name + " ×" + quantity : gift.name, idempotencyKey: key, requestHash
       }], { session });
-      result = { coins: sender.coins, transactionId: String(tx._id), repeated: false, selfGift, totalAmount, quantity };
+      result = { coins: sender.coins, transactionId: String(tx._id), repeated: false, selfGift, totalAmount, quantity, senderUid: Number(sender.uid) || null, senderName: sender.displayName || sender.username || "", recipientUid: Number(recipient.uid) || recipientUid, recipientName: recipient.displayName || recipient.username || "" };
     });
     if (result && !result.repeated) {
       const io = req.app.get("io");
       if (io) {
         const recipient = result.selfGift
-          ? { _id: req.auth.sub }
-          : await User.findOne({ uid: recipientUid }).select("_id").lean();
+          ? await User.findById(req.auth.sub).select("_id uid displayName username").lean()
+          : await User.findOne({ uid: recipientUid }).select("_id uid displayName username").lean();
         if (recipient) {
+          io.to("room:" + roomCode).emit("room:gift-sent", {
+            roomCode, senderUid: result.senderUid, senderName: result.senderName,
+            recipientUid: Number(recipient.uid) || recipientUid,
+            recipientName: recipient.displayName || recipient.username || "",
+            giftId: gift.id, giftName: gift.name, quantity, amount: totalAmount,
+            selfGift: Boolean(result.selfGift), transactionId: result.transactionId,
+            createdAt: new Date().toISOString()
+          });
           const hostMemberships = await AgencyMembership.find({
             userId: recipient._id, memberType: "host", status: "active"
           }).select("agencyId userId").lean();
