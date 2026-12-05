@@ -5,6 +5,7 @@ const User = require("../models/User");
 const Room = require("../models/Room");
 const WalletTransaction = require("../models/WalletTransaction");
 const Wallet = require("../models/Wallet");
+const AgencyMembership = require("../models/AgencyMembership");
 const requireAuth = require("../middleware/requireAuth");
 
 const router = express.Router();
@@ -59,7 +60,7 @@ router.post("/send", async (req, res) => {
 
       const recipient = await User.findOne({ uid: recipientUid, status: "active" }).session(session).select("_id uid displayName username");
       if (!recipient) throw Object.assign(new Error("المستلم غير موجود"), { status: 404 });
-      if (String(recipient._id) === req.auth.sub) throw Object.assign(new Error("لا يمكنك إهداء نفسك"), { status: 400 });
+      const selfGift = String(recipient._id) === String(req.auth.sub);
       const room = await Room.findOne({ roomCode, status: "open", members: { $all: [req.auth.sub, recipient._id] } }).session(session).select("_id");
       if (!room) throw Object.assign(new Error("يجب أن تكون أنت والمستلم داخل الغرفة"), { status: 403 });
 
@@ -69,15 +70,44 @@ router.post("/send", async (req, res) => {
         { new: true, session, projection: { coins: 1, username: 1, displayName: 1 } }
       );
       if (!sender) throw Object.assign(new Error("رصيدك غير كافٍ"), { status: 409 });
-      const recipientAfter = await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: gift.coins } }, { new: true, session, projection: { coins: 1 } });
+      const recipientAfter = selfGift
+        ? sender
+        : await User.findOneAndUpdate({ _id: recipient._id }, { $inc: { coins: gift.coins } }, { new: true, session, projection: { coins: 1 } });
       await Wallet.updateOne({ userId: sender._id }, { $set: { balance: sender.coins } }, { upsert: true, session });
-      await Wallet.updateOne({ userId: recipient._id }, { $set: { balance: recipientAfter.coins } }, { upsert: true, session });
+      if (!selfGift) await Wallet.updateOne({ userId: recipient._id }, { $set: { balance: recipientAfter.coins } }, { upsert: true, session });
       const [tx] = await WalletTransaction.create([{
         from: req.auth.sub, to: recipient._id, actorUserId: req.auth.sub, targetUserId: recipient._id, actorName: sender.displayName || sender.username || "", targetName: recipient.displayName || recipient.username || "", beforeBalance: Number(recipientAfter.coins) - gift.coins, afterBalance: Number(recipientAfter.coins), amount: gift.coins, type: "gift",
         description: gift.name, idempotencyKey: key, requestHash
       }], { session });
-      result = { coins: sender.coins, transactionId: String(tx._id), repeated: false };
+      result = { coins: sender.coins, transactionId: String(tx._id), repeated: false, selfGift };
     });
+    if (result && !result.repeated) {
+      const io = req.app.get("io");
+      if (io) {
+        const recipient = result.selfGift
+          ? { _id: req.auth.sub }
+          : await User.findOne({ uid: recipientUid }).select("_id").lean();
+        if (recipient) {
+          const hostMemberships = await AgencyMembership.find({
+            userId: recipient._id, memberType: "host", status: "active"
+          }).select("agencyId userId").lean();
+          for (const membership of hostMemberships) {
+            const managers = await AgencyMembership.find({
+              agencyId: membership.agencyId, memberType: "manager", status: "active"
+            }).select("userId").lean();
+            const notifyIds = new Set([String(membership.userId), String(req.auth.sub), ...managers.map(item => String(item.userId))]);
+            const payload = {
+              agencyId: String(membership.agencyId), recipientUid,
+              senderUid: Number(req.auth.uid) || null, giftId: gift.id,
+              giftName: gift.name, amount: gift.coins, roomCode,
+              selfGift: Boolean(result.selfGift), transactionId: result.transactionId,
+              createdAt: new Date().toISOString()
+            };
+            for (const userId of notifyIds) io.to("user:" + userId).emit("agency:gifts-updated", payload);
+          }
+        }
+      }
+    }
     return res.status(200).json({ ok: true, gift, recipientUid, roomCode, ...result });
   } catch (error) {
     // Two concurrent retries can both pass the initial lookup. The unique
