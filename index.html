@@ -1060,7 +1060,7 @@ const banTxt=x=>x.banUntil?'محظور حتى '+fmtD(x.banUntil):'محظور ن�
 let banFor=null;
 function goBack(fb){if(history.length>1)history.back();else nav(fb)}
 function forceOut(msg){leaveRoom(true);me=null;try{localStorage.removeItem('mygo_session');localStorage.removeItem('mygo_remember_login')}catch(_){}document.body.classList.add('auth-screen');$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#p').value='';$('#aerr').textContent=msg||''}
-function start(){const current=U();if(!current){forceOut('انتهت جلسة الحساب؛ سجّل الدخول مرة أخرى');return}current.last=Date.now();act('تسجيل دخول');save();document.body.classList.remove('auth-screen');$('#auth').classList.add('hide');$('#app').classList.remove('hide');tab='rooms';room=null;lastKey='';try{history.replaceState(null,'','#rooms')}catch(e){}route()}
+async function start(){const current=U();if(!current){forceOut('انتهت جلسة الحساب؛ سجّل الدخول مرة أخرى');return}current.last=Date.now();act('تسجيل دخول');save();document.body.classList.remove('auth-screen');$('#auth').classList.add('hide');$('#app').classList.remove('hide');tab='rooms';room=null;lastKey='';try{history.replaceState(null,'','#rooms')}catch(e){}try{await syncGiftCatalog()}catch(_){}route()}
 function render(){
   const u=U();
   if(!u){forceOut('تعذر تحميل بيانات الحساب؛ سجّل الدخول مرة أخرى');return}
@@ -1758,6 +1758,7 @@ function renderRoom(m){
           render();
           if(failed)toast(`تم إرسال الهدية إلى ${sent} مستلم، وتعذر إكمال الباقي: ${failed.message}`);
           else toast(`تم إرسال ${g.name} · المتبقي ${fmt(u.coins)} عملة`);
+          giftFx(g.fx,gIconTxt(g),`${u.name}: ${g.name} ×${qty}`);playGiftMedia(g);
           return true;
         }
         d.querySelector('#dle').textContent=failed?failed.message:'تعذر إرسال الهدية من الخادم';
