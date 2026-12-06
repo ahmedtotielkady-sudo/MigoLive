@@ -103,7 +103,7 @@ router.get("/rocket-crash/state", async (req, res) => {
       }
       const now = Date.now(), startAt = Number(round.outcome.startAt);
       if (now < startAt) {
-        result = { active: true, phase: "wait", multiplier: 1, startAt, roundId: round.roundId, coins: user.coins };
+        result = { active: true, phase: "wait", multiplier: 1, startAt, roundId: round.roundId, bet: round.bet, coins: user.coins };
         return;
       }
       const multiplier = engine.multiplierAt(startAt, now);
@@ -116,7 +116,7 @@ router.get("/rocket-crash/state", async (req, res) => {
         result = { active: false, crashed: true, multiplier: crashAt, roundId: round.roundId, coins: user.coins };
         return;
       }
-      result = { active: true, phase: "fly", multiplier, roundId: round.roundId, coins: user.coins };
+      result = { active: true, phase: "fly", multiplier, startAt, roundId: round.roundId, bet: round.bet, coins: user.coins };
     });
     return res.json({ ok: true, gameId: "rocket-crash", ...result });
   } catch (error) {
