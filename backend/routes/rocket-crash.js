@@ -145,7 +145,7 @@ router.get("/rocket-crash/state", async (req, res) => {
         bet: hasBet ? round.bet : 0, hasBet, hasCashed, coins: user.coins
       };
     });
-    return res.json({ ok: true, gameId: "rocket-crash", ...result });
+    return res.json({ ok: true, gameId: "rocket-crash", ...result, serverTime: Date.now() });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحديث الجولة" });
   } finally { await session.endSession(); }
