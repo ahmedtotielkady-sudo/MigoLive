@@ -87,13 +87,16 @@ router.post("/rocket-crash/start", async (req, res) => {
       if (!user) throw fail("الحساب غير موجود أو غير نشط", 404);
       if (user.coins < bet) throw fail("رصيدك غير كافٍ", 409);
 
+      const balanceBeforeBet = user.coins;
       user.coins -= bet;
       await user.save({ session });
       await Wallet.updateOne(
         { userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session }
       );
       await WalletTransaction.create([{
-        from: user._id, amount: bet, type: "game_bet",
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id,
+        actorName: "", targetName: "", beforeBalance: balanceBeforeBet, afterBalance: user.coins,
+        amount: bet, type: "game_bet",
         description: "رهان لعبة الصاروخ", idempotencyKey: key + "_bet"
       }], { session });
 
@@ -193,8 +196,9 @@ router.post("/rocket-crash/cashout", async (req, res) => {
         { userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session }
       );
       await WalletTransaction.create([{
-        to: user._id, amount: payout, type: "game_reward",
-        description: "مكسب لعبة الصاروخ", idempotencyKey: key + "_win"
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id,
+        beforeBalance: user.coins - payout, afterBalance: user.coins, amount: payout,
+        type: "game_reward", description: "مكسب لعبة الصاروخ", idempotencyKey: key + "_win"
       }], { session });
       round.status = "settled";
       round.payout = payout;
@@ -241,8 +245,9 @@ router.post("/rocket-crash/cancel", async (req, res) => {
         { userId: user._id }, { $set: { balance: user.coins } }, { upsert: true, session }
       );
       await WalletTransaction.create([{
-        to: user._id, amount: round.bet, type: "game_reward",
-        description: "استرداد رهان لعبة الصاروخ", idempotencyKey: key + "_refund"
+        from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id,
+        beforeBalance: user.coins - round.bet, afterBalance: user.coins, amount: round.bet,
+        type: "game_reward", description: "استرداد رهان لعبة الصاروخ", idempotencyKey: key + "_refund"
       }], { session });
       round.status = "cancelled";
       round.settledAt = new Date();
