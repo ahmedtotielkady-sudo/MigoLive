@@ -7,6 +7,7 @@ const User = require("../models/User");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const GameRound = require("../models/GameRound");
+const RocketCrashRound = require("../models/RocketCrashRound");
 const requireAuth = require("../middleware/requireAuth");
 const engine = require("../game-engines/rocket-crash");
 
@@ -22,6 +23,31 @@ function validKey(key) {
 function fail(message, status = 409) {
   return Object.assign(new Error(message), { status });
 }
+async function currentGlobalRound(session) {
+  let round = await RocketCrashRound.findById("global").session(session);
+  if (!round) {
+    const now = Date.now();
+    try {
+      [round] = await RocketCrashRound.create([{
+        _id: "global", roundId: crypto.randomUUID(), startAt: now + engine.START_DELAY_MS,
+        crashAt: engine.generateCrashPoint(), status: "waiting"
+      }], { session });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      round = await RocketCrashRound.findById("global").session(session);
+    }
+  } else if (round.status === "crashed" && Date.now() - Number(round.crashedAt || 0) >= 2600) {
+    const now = Date.now();
+    round.roundId = crypto.randomUUID();
+    round.startAt = now + engine.START_DELAY_MS;
+    round.crashAt = engine.generateCrashPoint();
+    round.status = "waiting";
+    round.crashedAt = null;
+    await round.save({ session });
+  }
+  return round;
+}
+
 async function walletBalance(userId, session) {
   const user = await User.findById(userId).session(session).select("coins");
   if (!user) throw fail("الحساب غير موجود", 404);
@@ -49,10 +75,12 @@ router.post("/rocket-crash/start", async (req, res) => {
         return;
       }
 
+      const globalRound = await currentGlobalRound(session);
+      if (Date.now() >= Number(globalRound.startAt)) throw fail("بدأ الصاروخ بالفعل؛ انتظر الجولة القادمة", 409);
       const active = await GameRound.findOne({
         userId: req.auth.sub, gameId: "rocket-crash", status: "accepted"
       }).session(session);
-      if (active) throw fail("لديك جولة جارية بالفعل", 409);
+      if (active) throw fail("لديك رهانًا جاريًا بالفعل", 409);
 
       const user = await User.findOne({ _id: req.auth.sub, status: "active" })
         .session(session).select("coins");
@@ -69,12 +97,12 @@ router.post("/rocket-crash/start", async (req, res) => {
         description: "رهان لعبة الصاروخ", idempotencyKey: key + "_bet"
       }], { session });
 
-      const startAt = Date.now() + engine.START_DELAY_MS;
-      const roundId = crypto.randomUUID();
+      const startAt = Number(globalRound.startAt);
+      const roundId = String(globalRound.roundId);
       const [round] = await GameRound.create([{
         userId: user._id, gameId: "rocket-crash", roundId, idempotencyKey: key,
         bet, payout: 0, status: "accepted",
-        outcome: { startAt, crashAt: engine.generateCrashPoint(), requestedBet: bet },
+        outcome: { startAt, crashAt: Number(globalRound.crashAt), requestedBet: bet },
         settledAt: null
       }], { session });
       result = { roundId: round.roundId, coins: user.coins, bet, startAt, repeated: false };
@@ -92,31 +120,26 @@ router.get("/rocket-crash/state", async (req, res) => {
   try {
     let result;
     await session.withTransaction(async () => {
+      const globalRound = await currentGlobalRound(session);
       const round = await GameRound.findOne({
-        userId: req.auth.sub, gameId: "rocket-crash", status: "accepted"
-      }).sort({ createdAt: -1 }).session(session);
+        userId: req.auth.sub, gameId: "rocket-crash", roundId: globalRound.roundId,
+        status: { $in: ["accepted", "settled"] }
+      }).session(session);
       const user = await User.findById(req.auth.sub).session(session).select("coins");
       if (!user) throw fail("الحساب غير موجود", 404);
-      if (!round) {
-        result = { active: false, crashed: false, coins: user.coins };
+      const now = Date.now(), startAt = Number(globalRound.startAt);
+      if (globalRound.status === "crashed") {
+        result = { active: false, crashed: true, multiplier: Number(globalRound.crashAt), roundId: globalRound.roundId, coins: user.coins };
         return;
       }
-      const now = Date.now(), startAt = Number(round.outcome.startAt);
-      if (now < startAt) {
-        result = { active: true, phase: "wait", multiplier: 1, startAt, roundId: round.roundId, bet: round.bet, coins: user.coins };
-        return;
-      }
-      const multiplier = engine.multiplierAt(startAt, now);
-      const crashAt = Number(round.outcome.crashAt);
-      if (multiplier >= crashAt) {
-        round.status = "lost";
-        round.settledAt = new Date(now);
-        round.outcome = { ...round.outcome, crashedAt: now };
-        await round.save({ session });
-        result = { active: false, crashed: true, multiplier: crashAt, roundId: round.roundId, coins: user.coins };
-        return;
-      }
-      result = { active: true, phase: "fly", multiplier, startAt, roundId: round.roundId, bet: round.bet, coins: user.coins };
+      const phase = now < startAt ? "wait" : "fly";
+      const multiplier = phase === "wait" ? 1 : engine.multiplierAt(startAt, now);
+      const hasBet = !!(round && round.status === "accepted");
+      const hasCashed = !!(round && round.status === "settled");
+      result = {
+        active: true, phase, multiplier, startAt, roundId: globalRound.roundId,
+        bet: hasBet ? round.bet : 0, hasBet, hasCashed, coins: user.coins
+      };
     });
     return res.json({ ok: true, gameId: "rocket-crash", ...result });
   } catch (error) {

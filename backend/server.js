@@ -143,14 +143,16 @@ async function start() {
   const AdminAuditLog = require("./models/AdminAuditLog");
   const Announcement = require("./models/Announcement");
   const GameRound = require("./models/GameRound");
+  const RocketCrashRound = require("./models/RocketCrashRound");
   const GameState = require("./models/GameState");
   // Permanently remove old room documents; personal v2 rooms are preserved.
   const { deleteLegacyRooms } = require("./utils/archive-legacy-rooms");
   const deletionResult = await deleteLegacyRooms(Room);
   console.log(`Legacy rooms deleted: ${deletionResult.deleted}`);
-  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
+  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
+  require("./utils/rocket-crash-settler").startRocketCrashSettler(io);
   httpServer.listen(port, "0.0.0.0", () => console.log(`MigoLive API + realtime listening on port ${port}`));
 }
 start().catch((error) => {
