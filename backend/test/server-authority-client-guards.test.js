@@ -8,6 +8,14 @@ const root = path.resolve(__dirname, "..", "..");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 const bridge = fs.readFileSync(path.join(root, "api-bridge.js"), "utf8");
 
+test("Cloudflare Pages web builds use the Pages API proxy while native builds retain Railway", () => {
+  assert.ok(bridge.includes("const RAILWAY_API = 'https://migolive-api-production.up.railway.app/api';"));
+  assert.ok(bridge.includes("const isNativeApp = !!(window.Capacitor"));
+  assert.ok(bridge.includes("host === 'migolive.pages.dev' || host.endsWith('.migolive.pages.dev')"));
+  assert.ok(bridge.includes("window.location.origin + '/api'"));
+  assert.ok(bridge.includes("const API = isPagesHost && !isNativeApp ? window.location.origin + '/api' : RAILWAY_API;"));
+});
+
 test("client does not settle gifts or agency commission when the server gift request is unavailable", () => {
   assert.match(html, /إرسال الهدايا متاح فقط عندما تكون الغرفة والحساب متصلين بالخادم/);
   assert.doesNotMatch(html, /DB\.gifts\.unshift\(/);
