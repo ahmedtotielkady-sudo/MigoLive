@@ -96,7 +96,7 @@ test("Rocket Crash rounds settle and broadcast while the player is outside the g
   assert.ok(server.includes('require("./utils/rocket-crash-settler").startRocketCrashSettler(io)'));
   assert.ok(settler.includes('status: "accepted"'));
   assert.ok(settler.includes('status: "lost"'));
-  assert.ok(settler.includes('userRoom.emit("game:result", payload)'));
+  assert.ok(settler.includes('userRoom.emit("game:result", {'));
   assert.ok(settler.includes('userRoom.emit("wallet:updated"'));
   assert.ok(settler.includes('RocketCrashRound.findById("global")'));
   assert.ok(settler.includes('GameRound.updateMany('));
