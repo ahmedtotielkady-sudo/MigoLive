@@ -150,7 +150,7 @@ async function cash(m){
   beep(660,.12,'triangle');setTimeout(()=>{if(bet.st==='cashed'){bet={amt:0,st:'none',win:0};res='';ui()}},2500);
  }catch(e){
   if(Number.isSafeInteger(Number(e.coins)))bal=Number(e.coins);
-  if(e.message&&/انتهت الجولة|انفجر|بدأ الصاروخ/.test(e.message))await pollServer(true);
+  if(e.message&&/انتهت الجولة|انفجر|بدأ الصاروخ/.test(e.message)){/* The scheduled state poll reconciles the server result. */}
   else charge(false);
   $('#np').textContent=e.message||'تعذر سحب الأرباح';
  }finally{busy=false;ui()}
@@ -170,7 +170,7 @@ function ui(){
  else if(b==='cashed'){t='رهان جديد 🚀'}
  else if(b==='lost'){t='جولة جديدة 🚀'}
  else t='رهان 🚀';
- g.textContent=t;g.className=cl;g.disabled=d||busy;
+ g.textContent=t;g.className=cl;g.disabled=d||busy||state==='crash';
  const can=state==='fly'&&b==='live'&&!busy;c.disabled=!can;c.className='cs'+(can?' on':'');c.innerHTML=can?`سحب<small>${fmt(bet.amt*mult)} 🪙</small>`:'سحب';
  const lock=b==='live';['#up','#dn'].forEach(s=>$(s).disabled=lock||busy);
  [...$('#chips').children].forEach(x=>{x.disabled=lock||busy;x.classList.toggle('on',+x.dataset.v===BETS[bi])});
@@ -178,11 +178,11 @@ function ui(){
  $('#snd').classList.toggle('off',!snd);
 }
 async function pollServer(force=false){
- if(polling||!roundId)return;
+ if(polling||!roundId||busy)return;
  const now=Date.now();if(!force&&now-lastPoll<450)return;
  polling=true;lastPoll=now;
  try{
-  const r=await requestServer('state');if(Number.isSafeInteger(Number(r.coins)))bal=Number(r.coins);
+  const r=await requestServer('state');if(busy)return;if(Number.isSafeInteger(Number(r.coins)))bal=Number(r.coins);
   if(r.active){
    if(bet.st==='none')bet={amt:Number(r.bet)||0,st:'live',win:0};
    roundId=String(r.roundId||roundId);serverStartAt=Number(r.startAt)||serverStartAt;
