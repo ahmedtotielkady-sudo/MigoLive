@@ -1200,18 +1200,6 @@
         socket.on('gift:received',payload=>{
           if(payload)window.dispatchEvent(new CustomEvent('migo:gift-received',{detail:payload}));
         });
-          if(!payload||!payload.gameId)return;
-          window.dispatchEvent(new CustomEvent('migo:game-result',{detail:payload}));
-          if(payload.gameId==='rocket-crash'&&payload.crashed===true&&typeof toast==='function'){
-            toast('🚀 انتهت جولة الصاروخ تلقائيًا عند '+Number(payload.multiplier||1).toFixed(2)+'x');
-          }
-          // Keep any open game iframe's displayed balance aligned with the server result.
-          if(Number.isSafeInteger(Number(payload.coins))&&Number(payload.coins)>=0){
-            document.querySelectorAll('iframe').forEach(frame=>{
-              try{frame.contentWindow&&frame.contentWindow.postMessage({t:'bal',v:Number(payload.coins)},'*')}catch(_){}
-            });
-          }
-        });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         socket.on('owner:user-registered',payload=>window.dispatchEvent(new CustomEvent('migo:user-registered',{detail:payload||{}})));
