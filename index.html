@@ -2211,9 +2211,9 @@ function ownerFinancialHTML(){
  <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
  <div class="card"><div class="mu">عدد المستخدمين</div><b id="of-users">—</b></div><div class="card"><div class="mu">إجمالي العملات</div><b id="of-coins">—</b></div>
  <div class="card"><div class="mu">المستخدمون الذين سجلوا دخول آخر 5 دقائق</div><b id="of-online">—</b></div><div class="card"><div class="mu">المستخدمون الجدد آخر 24 ساعة</div><b id="of-newusers">—</b></div><div class="card"><div class="mu">الغرف المفتوحة الآن</div><b id="of-rooms">—</b></div><div class="card"><div class="mu">الجولات قيد التسوية</div><b id="of-rounds">—</b></div><div class="card"><div class="mu">إجمالي الحركات</div><b id="of-count">—</b></div><div class="card"><div class="mu">إجمالي الحركات الدائنة (تشمل التحويلات والهدايا)</div><b id="of-credit">—</b></div>
- <div class="card"><div class="mu">إجمالي الحركات المدينة (تشمل الرهانات)</div><b id="of-debit">—</b></div><div class="card"><div class="mu">حالة النظام وقاعدة البيانات</div><b id="of-server">جارٍ الفحص…</b></div></div>
+ <div class="card"><div class="mu">إجمالي الحركات المدينة</div><b id="of-debit">—</b></div><div class="card"><div class="mu">حالة النظام وقاعدة البيانات</div><b id="of-server">جارٍ الفحص…</b></div></div>
  <div id="of-breakdown" class="mu" style="margin-top:10px"></div><button class="btn o s w" id="of-refresh" style="margin-top:10px">تحديث الإحصائيات</button></div>
- <div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">الشحن والخصم والتحويلات والهدايا والألعاب ورسوم الوكالات</div></div><span class="badge">سجل النظام</span></div>
+ <div class="card"><div class="row"><div class="grow"><b>💰 سجل جميع حركات العملات</b><div class="mu">الشحن والخصم والتحويلات والهدايا ورسوم الوكالات</div></div><span class="badge">سجل النظام</span></div>
  <div class="row" style="gap:8px;margin-top:10px"><input class="in grow" id="of-uid" inputmode="numeric" placeholder="بحث برقم ID المستخدم" style="margin:0"><button class="btn o s" id="of-search">بحث</button><button class="btn o s" id="of-reset">الكل</button></div>
  <div id="of-summary" class="mu" style="margin:10px 0">جارٍ تحميل الحركات المالية…</div><div id="of-list"></div><div class="row" style="margin-top:10px"><button class="btn o s grow" id="of-prev">السابق</button><span class="mu" id="of-page">1</span><button class="btn o s grow" id="of-next">التالي</button></div><div class="err" id="of-error" role="alert"></div></div>
  <div class="card"><b>ملاحظة تدقيق</b><p class="mu">الرصيد قبل وبعد يظهر عندما يكون مسجلًا مع العملية. الحركات القديمة التي لم تتضمن هذه البيانات ستظهر بعلامة —؛ لن يتم تخمين أرصدتها.</p></div>`;
@@ -2221,7 +2221,7 @@ function ownerFinancialHTML(){
 async function ownerFinancialBind(m){
  if(!U()||U().role!=='owner')return toast('السجل المالي للمالك فقط');
  const $f=id=>m.querySelector('#'+id);let page=1,total=0,uid='';
- const labels={admin_adjustment:'شحن من الإدارة',admin_deduction:'خصم من الإدارة',transfer:'تحويل',gift:'هدية',game_bet:'رهان لعبة',game_reward:'مكسب لعبة',agency_charge:'شحن عبر وكالة'};
+ const labels={admin_adjustment:'شحن من الإدارة',admin_deduction:'خصم من الإدارة',transfer:'تحويل',gift:'هدية',game_bet:'خصم سابق',game_reward:'إضافة سابقة',agency_charge:'شحن عبر وكالة'};
  const loadOverview=async()=>{
   const refresh=$f('of-refresh');if(refresh)refresh.disabled=true;
   try{
