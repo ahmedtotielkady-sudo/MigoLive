@@ -44,7 +44,7 @@ test("removed games are absent from app, room launcher, and server controls", ()
   const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
   const index = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
-  const bridge = fs.readFileSync(path.resolve(root, "..", "..", "api-bridge.js"), "utf8");
+  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
   const gameControl = fs.readFileSync(path.join(root, "routes", "game-control.js"), "utf8");
   const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
   for (const source of [launcher, index, server, gameControl, policy]) {
