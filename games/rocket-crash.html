@@ -135,7 +135,7 @@ async function go(){
   const r=await requestServer('start',{bet:amount});
   bal=Number(r.coins);roundId=String(r.roundId);serverStartAt=Number(r.startAt);
   bet={amt:Number(r.bet),st:'live',win:0};state=Date.now()<serverStartAt?'wait':'fly';
-  t0=performance.now()+Math.max(0,serverStartAt-Date.now());mult=1;cp=1;res='';
+  t0=performance.now()+(serverStartAt-Date.now());mult=1;cp=1;res='';
   beep(520,.08,'triangle');ui();
  }catch(e){if(Number.isSafeInteger(Number(e.coins)))bal=Number(e.coins);charge(true);$('#np').textContent=e.message||'تعذر بدء الجولة'}finally{busy=false;ui()}
 }
@@ -186,8 +186,10 @@ async function pollServer(force=false){
   if(r.active){
    if(bet.st==='none')bet={amt:Number(r.bet)||0,st:'live',win:0};
    roundId=String(r.roundId||roundId);serverStartAt=Number(r.startAt)||serverStartAt;
-   t0=performance.now()+Math.max(0,serverStartAt-Date.now());
-   state=r.phase==='wait'?'wait':'fly';mult=Number(r.multiplier)||1;
+   const nextPhase=r.phase==='wait'?'wait':'fly';
+   const nextRound=String(r.roundId||roundId);
+   if(nextRound!==roundId||nextPhase!==state){t0=performance.now()+(serverStartAt-Date.now());}
+   state=nextPhase;mult=Number(r.multiplier)||1;
   }else if(r.crashed){handleCrash(Number(r.multiplier)||mult)}
   ui();
  }catch(e){/* Keep the last confirmed server state during temporary network loss. */}
@@ -287,7 +289,7 @@ $('#charge').onclick=()=>{nf.close();try{parent.postMessage({t:'wallet'},'*')}ca
 try{parent.postMessage({t:'get'},'*')}catch(e){}
 size();requestServer('state').then(r=>{
  if(Number.isSafeInteger(Number(r.coins)))bal=Number(r.coins);
- if(r.active){roundId=String(r.roundId||'');serverStartAt=Number(r.startAt)||0;bet={amt:Number(r.bet)||0,st:'live',win:0};state=r.phase==='wait'?'wait':'fly';mult=Number(r.multiplier)||1;t0=performance.now()+Math.max(0,serverStartAt-Date.now())}
+ if(r.active){roundId=String(r.roundId||'');serverStartAt=Number(r.startAt)||0;bet={amt:Number(r.bet)||0,st:'live',win:0};state=r.phase==='wait'?'wait':'fly';mult=Number(r.multiplier)||1;t0=performance.now()+(serverStartAt-Date.now())}
  else if(r.crashed)handleCrash(Number(r.multiplier)||1);
  ui();
 }).catch(e=>{res='تعذر تحميل رصيدك من المحفظة';ui()});
