@@ -126,3 +126,14 @@ test("Rocket Crash continues the shared flight after cashout", () => {
   assert.ok(html.includes("bet.st='cashed';bet.win=Number(r.payout)||0;res="));
   assert.ok(html.includes("ثم انفجر الصاروخ عند ×"));
 });
+
+
+test("Rocket Crash debits, cashouts, and refunds are recorded against the same server wallet", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "rocket-crash.js"), "utf8");
+  assert.ok(route.includes("const balanceBeforeBet = user.coins;"));
+  assert.ok(route.includes("from: user._id, to: user._id, actorUserId: user._id, targetUserId: user._id,"));
+  assert.ok(route.includes("beforeBalance: balanceBeforeBet, afterBalance: user.coins"));
+  assert.ok(route.includes("beforeBalance: user.coins - payout, afterBalance: user.coins"));
+  assert.ok(route.includes("beforeBalance: user.coins - round.bet, afterBalance: user.coins"));
+  assert.ok(route.includes('Wallet.updateOne(\n        { userId: user._id }, { $set: { balance: user.coins } }'));
+});
