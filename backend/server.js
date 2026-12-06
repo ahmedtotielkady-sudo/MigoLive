@@ -151,6 +151,7 @@ async function start() {
   await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
+  require("./utils/rocket-crash-settler").startRocketCrashSettler(io);
   httpServer.listen(port, "0.0.0.0", () => console.log(`MigoLive API + realtime listening on port ${port}`));
 }
 start().catch((error) => {
