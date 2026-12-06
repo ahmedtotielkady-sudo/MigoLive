@@ -3,12 +3,14 @@
 const { randomInt } = require("node:crypto");
 const BETS = Object.freeze([10, 100, 200, 500, 1000, 2000, 5000, 10000]);
 const GROWTH_RATE = 0.13;
-const MAX_MULTIPLIER = 22;
+// The server chooses a fresh, unpredictable crash point for every shared round.
+// Keep the hard ceiling strictly below 22x.
+const MAX_MULTIPLIER = 21.99;
 const START_DELAY_MS = 5000;
 
 function generateCrashPoint() {
-  // Secure random crash point from 1.00x through 22.00x, rounded to 0.01x.
-  // Squared distribution favors lower crash points while allowing long rounds.
+  // Cryptographically secure random crash point from 1.00x through 21.99x.
+  // Squared distribution favors lower crash points while preserving occasional long rounds.
   const draw = randomInt(0, 10001) / 10000;
   const multiplier = 1 + (draw * draw * (MAX_MULTIPLIER - 1));
   return Math.min(MAX_MULTIPLIER, Math.round(multiplier * 100) / 100);
