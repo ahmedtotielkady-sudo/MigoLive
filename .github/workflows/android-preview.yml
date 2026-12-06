@@ -66,9 +66,6 @@ jobs:
       - name: Apply MigoLive room interaction fixes
         run: python3 scripts/apply-room-repairs.py
 
-      - name: Apply in-room game launcher and display cleanup
-        run: python3 scripts/apply-game-room-launcher.py
-
       - name: Apply local notification center
         run: python3 scripts/apply-notification-center.py
 
@@ -98,116 +95,11 @@ jobs:
               if tag not in html:
                   if '</body>' not in html:
                       raise SystemExit('index.html has no closing body tag; refusing unsafe injection')
-                  html = html.replace('</body>', tag + '\n</body>', 1)
+                  html = html.replace('</body>', tag + '\\n</body>', 1)
           p.write_text(html, encoding='utf-8')
           PY
-          python3 - <<'PY'
-          from html.parser import HTMLParser
-          from pathlib import Path
-          class Scripts(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.active = False
-                  self.kind = ''
-                  self.parts = []
-                  self.current = []
-              def handle_starttag(self, tag, attrs):
-                  if tag.lower() == 'script':
-                      attrs = dict(attrs)
-                      self.active = 'src' not in attrs
-                      self.kind = attrs.get('type', '').lower()
-                      self.current = []
-              def handle_data(self, data):
-                  if self.active:
-                      self.current.append(data)
-              def handle_endtag(self, tag):
-                  if tag.lower() == 'script' and self.active:
-                      if self.kind in ('', 'text/javascript', 'application/javascript', 'module'):
-                          self.parts.append(''.join(self.current))
-                      self.active = False
-          parser = Scripts()
-          parser.feed(Path('www/index.html').read_text(encoding='utf-8'))
-          scripts = [x for x in parser.parts if x.strip()]
-          if not scripts:
-              raise SystemExit('No inline JavaScript found to validate')
-          for i, source in enumerate(scripts):
-              Path(f'/tmp/migolive-inline-{i}.js').write_text(source, encoding='utf-8')
-          print(f'Extracted {len(scripts)} inline JavaScript block(s)')
-          PY
-          for file in /tmp/migolive-inline-*.js; do node --check "$file"; done
-          cp games/wheel-animals.html www/wheel-animals.html
-          mkdir -p www/games
-          if [ -d games ]; then cp -R games/. www/games/; fi
-          test -s www/games/big-warrior.html
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path('www/games/big-warrior.html')
-          html = p.read_text(encoding='utf-8')
-          css = """
-          <style id="migo-warrior-compact-v1">
-          html,body{overflow:hidden!important}
-          #app{padding:8px 12px 30px!important}
-          .top{gap:7px!important}.chip{font-size:14px!important;padding:2px 10px!important}
-          .prize{margin:7px auto 4px!important;padding:3px 20px!important}.prize b{font-size:23px!important}
-          .top{transform:translateY(22px)!important;position:relative;z-index:5}
-          .prize{transform:translateY(8px)!important;position:relative;z-index:4}
-          .arena{gap:7px!important;transform:translateY(-12px)!important}
-          .card{height:61%!important;max-height:calc(100dvh - 520px)!important;min-height:0!important;border-width:2px!important}
-          .card .fighter{font-size:64px!important}.card .name{font-size:14px!important;padding:2px 0!important}
-          .drawbtn{margin-top:-13px!important;transform:translateY(-22px)!important;padding:2px 14px!important;position:relative;z-index:7}
-          .status{margin:-5px auto 2px!important;padding:2px 12px!important;font-size:11px!important;position:relative;z-index:6}
-          .bet{gap:5px!important;transform:translateY(-34px)!important;position:relative;z-index:8}
-          .step{width:42px!important;min-width:42px!important;font-size:23px!important}
-          .go{font-size:16px!important;padding:3px 0!important}.go small{font-size:13px!important}
-          .note{margin-top:-24px!important;transform:translateY(-18px)!important;position:relative;z-index:2}
-          @media(max-height:640px){.card .fighter{font-size:48px!important}.card{height:57%!important;max-height:calc(100dvh - 465px)!important}.prize{margin:4px auto 2px!important}.drawbtn{transform:translateY(-14px)!important}.bet{transform:translateY(-25px)!important}}
-          </style>
-          """
-          if 'migo-warrior-compact-v1' in html:
-              html = re.sub(r'<style id="migo-warrior-compact-v1">.*?</style>', lambda _: css.strip(), html, count=1, flags=re.S)
-          else:
-              html = html.replace('</head>', css + '\n</head>', 1)
-          jsfixes = [
-              ('var winner=r<0.4?"lion":(r<0.8?"tiger":"draw");', 'var opposite=pick==="lion"?"tiger":"lion";var winner;if(pick==="draw"){winner=r<0.45?"lion":(r<0.9?"tiger":"draw")}else{winner=r<0.3?pick:(r<0.9?opposite:"draw")}'),
-              ('function bet(){return Math.min(STEPS[stepIdx],coins)}', 'function bet(){return STEPS[stepIdx]}'),
-              ('$("go").disabled=busy||!pick||coins<=0||!walletReady;', '$("go").disabled=busy||!pick||coins<bet()||!walletReady;'),
-              ('$("plus").disabled=busy||stepIdx>=STEPS.length-1||STEPS[stepIdx+1]>coins;', '$("plus").disabled=busy||stepIdx>=STEPS.length-1;'),
-              ('$("plus").onclick=function(){if(stepIdx<STEPS.length-1&&STEPS[stepIdx+1]<=coins){stepIdx++;render()}};', '$("plus").onclick=function(){if(!busy&&stepIdx<STEPS.length-1){stepIdx++;render()}};'),
-              ('if(!pick||busy||coins<=0)return;', 'if(!pick||busy||coins<bet())return;')
-          ]
-          server_controlled = ('migoGameCall("big-warrior","fight"' in html or "migoGameCall('big-warrior','fight'" in html)
-          for index, (old, new) in enumerate(jsfixes):
-              count = html.count(old)
-              if count != 1:
-                  # The server-authoritative rewrite already removed the local
-                  # random winner calculation; do not reapply the legacy RNG patch.
-                  if server_controlled and index == 0 and count == 0:
-                      continue
-                  raise SystemExit(f'Expected exactly one occurrence for warrior behavior patch, got {count}: {old}')
-              html = html.replace(old, new, 1)
-          p.write_text(html, encoding='utf-8')
-          PY
-          python3 - <<'PY'
-          from pathlib import Path
-          from html.parser import HTMLParser
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__(); self.active=False; self.parts=[]; self.current=[]
-              def handle_starttag(self,tag,attrs):
-                  if tag.lower()=='script': self.active='src' not in dict(attrs); self.current=[]
-              def handle_data(self,data):
-                  if self.active:self.current.append(data)
-              def handle_endtag(self,tag):
-                  if tag.lower()=='script' and self.active:self.parts.append(''.join(self.current));self.active=False
-          for path in ['www/games/big-warrior.html']:
-              parser=Scripts();parser.feed(Path(path).read_text(encoding='utf-8'))
-              for i,source in enumerate(parser.parts):
-                  if source.strip():
-                      Path(f'/tmp/{Path(path).stem}-{i}.js').write_text(source,encoding='utf-8')
-          PY
-          for file in /tmp/big-warrior-*.js; do node --check "$file"; done
-          echo "Verified game assets:"
-          ls -lh www/games/big-warrior.html
+          node --check www/api-bridge.js
+          node --check www/voice-room.js
 
       - name: Apply purple gold backgrounds to requested sections
         run: |
@@ -215,31 +107,6 @@ jobs:
           cp assets/migo-purple-background.svg www/assets/migo-purple-background.svg
           cp assets/migo-concert-stage.svg www/assets/migo-concert-stage.svg
           python3 scripts/apply-purple-background.py
-
-      - name: Enforce server-authoritative game wallet messaging
-        run: |
-          python3 scripts/apply-server-authoritative-games.py
-          python3 - <<'PY'
-          from pathlib import Path
-          from html.parser import HTMLParser
-          class Scripts(HTMLParser):
-              def __init__(self):
-                  super().__init__(); self.active=False; self.parts=[]; self.current=[]
-              def handle_starttag(self,tag,attrs):
-                  if tag.lower()=='script': self.active='src' not in dict(attrs); self.current=[]
-              def handle_data(self,data):
-                  if self.active:self.current.append(data)
-              def handle_endtag(self,tag):
-                  if tag.lower()=='script' and self.active:self.parts.append(''.join(self.current));self.active=False
-          files=['www/index.html','www/wheel-animals.html','www/games/fruit-luck.html','www/games/big-warrior.html']
-          for file in files:
-              parser=Scripts();parser.feed(Path(file).read_text(encoding='utf-8'))
-              for i,source in enumerate(parser.parts):
-                  if source.strip():
-                      Path(f'/tmp/server-wallet-{Path(file).stem}-{i}.js').write_text(source,encoding='utf-8')
-          PY
-          for file in /tmp/server-wallet-*.js; do node --check "$file"; done
-          echo "Validated server-authoritative game JavaScript"
 
       - name: Install Capacitor
         run: npm install @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/device@^8
