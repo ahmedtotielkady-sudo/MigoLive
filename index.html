@@ -727,7 +727,6 @@ body.inroom #room-float-panel #ch.expanded .chat-drag-handle small{font-size:11p
   <div class="main" id="main"></div>
   <nav class="tabs" id="tabs">
     <button data-t="rooms"><i>🏠</i>الغرف</button>
-    <button data-t="games"><i>🎮</i>الألعاب</button>
     <button data-t="msgs"><i>✉️</i>الرسائل</button>
     <button data-t="wallet"><i>👛</i>المحفظة</button>
     <button data-t="me"><i>👤</i>الملف الشخصي</button>
@@ -1009,7 +1008,7 @@ addEventListener('message',e=>{const d=e.data;
   }
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
 function rImg(f,mx,cb){if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};im.onerror=()=>toast('الملف ليس صورة');im.src=rd.result};rd.readAsDataURL(f)}
-const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security'];
+const TABS=['rooms','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security'];
 function nav(h){const roomRoute=typeof h==='string'&&/^room-\d+$/.test(h);if(roomRoute){if(location.hash.slice(1)!==h){try{history.pushState({migoRoom:true},'','#'+h)}catch(e){location.hash=h}}route();return}if(!TABS.includes(h)||h===tab)return;if(room){tab=h;render();return}tab=h;try{if(location.hash.slice(1)!==h)history.pushState(null,'','#'+h)}catch(e){}render()}
 function route(){if(!me)return;if(gameOn)return;const h=location.hash.slice(1),r=h.startsWith('room-')&&DB.rooms.find(x=>x.id==h.slice(5));
   if(r){roomMinimized=false;normRoom(r);const g=gate(r);if(g){toast(({kicked:'تم طردك من هذه الغرفة',vip:`غرفة VIP تتطلب مستوى ${r.vipMin} أو أعلى`,pass:'الغرفة مقفلة بكلمة مرور'})[g]);if(room)leaveRoom(true);tab='rooms';try{history.replaceState(null,'','#rooms')}catch(e){}return render()}
@@ -1072,7 +1071,7 @@ function render(){
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const nn=DB.notes.filter(n=>n.to===me&&!n.read).length,nb=$('#nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security'].includes(tab)?'me':tab)&&!room));
   const m=$('#main');document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping'].includes(tab));
-  ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity})[tab](m);
+  ({rooms:rRooms,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity})[tab](m);
   let roomFloat=$('#room-float');
   if(room){
     if(!roomFloat){roomFloat=document.createElement('div');roomFloat.id='room-float';roomFloat.innerHTML='<div id="room-float-panel" role="dialog" aria-modal="true" aria-label="الغرفة الصوتية"></div><button id="room-float-mini" type="button" aria-label="العودة إلى الغرفة">🎙️ العودة إلى الغرفة</button>';document.body.appendChild(roomFloat);}
@@ -1652,7 +1651,7 @@ function renderRoom(m){
   <div class="rbg${bgCss(r)?' has':''}" style="${bgCss(r)}"><div class="seats${N>8?' many':''}"${N>8?' data-lenis-prevent':''}>${r.seats.map((s,i)=>`<button class="seat ${s?'on':''} ${s===me&&talk?'talk':''}" data-s="${i}"><div class="av"${s?avS(DB.users[s]):''}>${s?avL(DB.users[s]):'🎤'}${s?'<em class="mb">'+(mt(s,i)?'🔇':'🎙️')+'</em>':''}</div>${s?uName(DB.users[s]):r.lock.includes(i)?'🔒 مقفل':(i===0&&r.mgr)?'مقعد المدير':''}${mt(s,i)?' 🔇':''}${isOwnerLvl(r,s)?' 👑 مالك الغرفة':''}</button>`).join('')}</div></div>
   ${mg}
   <div class="chat" id="ch" data-lenis-prevent role="log" aria-live="polite" aria-relevant="additions text" aria-label="رسائل الغرفة"><button type="button" class="chat-drag-handle" id="chatDragHandle" aria-label="اسحب لأعلى لعرض كل الرسائل"><span></span><small>اسحب لأعلى لعرض المحادثة</small></button>${chat.length?chat.map(c=>c.system?`<div class="room-system-line">${esc(c.m)}</div>`:(()=>{const x=DB.users[c.u]||Object.values(DB.users||{}).find(x=>Number(x.uid)===Number(c.uid))||DB.users[String(c.n).toLowerCase()];const when=c.t?new Date(c.t):null;const stamp=when&&!Number.isNaN(when.getTime())?when.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'';return `<div class="msg"><span class="av s2"${avS(x)}>${okAv(x)?'':esc(String(c.n)[0])}</span><div class="room-msg-body"><div class="room-msg-head"><b>${x?uName(x):esc(c.n)}</b><span class="room-msg-vip">VIP ${x?(vipLv(x)||0):0}</span></div><div class="bb">${esc(c.m)}</div></div><time class="room-msg-time">${stamp}</time></div>`})()).join(''):'<p class="mu">ابدأ المحادثة...</p>'}</div>
-  <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="roomGames" aria-label="ألعاب الغرفة" title="ألعاب الغرفة">🎮</button><button class="btn o s rnd" id="micToggle" aria-label="تشغيل المايك" aria-pressed="false" title="تشغيل أو كتم المايك">🎙️</button><button type="button" class="btn o s rnd room-gift-action" id="gift" aria-label="إرسال هدية" title="إرسال هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
+  <div class="room-compose"><div class="row" style="margin:0"><button class="btn o s rnd" id="inviteRoom" aria-label="دعوة الأصدقاء" title="دعوة الأصدقاء">👥</button><button class="btn o s rnd" id="micToggle" aria-label="تشغيل المايك" aria-pressed="false" title="تشغيل أو كتم المايك">🎙️</button><button type="button" class="btn o s rnd room-gift-action" id="gift" aria-label="إرسال هدية" title="إرسال هدية">🎁</button>${r.lucky?'<button class="btn o s rnd" id="dice" aria-label="رقم الحظ">🎲</button>':''}<textarea class="in grow" id="mi" placeholder="اكتب رسالتك هنا..." rows="1" style="margin:0;resize:none;overflow-y:hidden" maxlength="200" aria-label="اكتب رسالة"></textarea><button class="btn s rnd" id="sd" aria-label="إرسال">➤</button></div></div>`;
   m.dataset.rid=r.id;const ns=m.querySelector('.seats');if(ns&&sy)ns.scrollTop=sy;
   const ch=$('#ch');if(ch){const revealLatest=()=>{if(!ch.isConnected)return;ch.scrollTop=ch.scrollHeight;};requestAnimationFrame(()=>{revealLatest();requestAnimationFrame(revealLatest);});}
   if(ch){
@@ -1670,15 +1669,6 @@ function renderRoom(m){
      }
    }
   $('#lv').onclick=showRoomCloseChoice;
-  $('#roomGames').onclick=async()=>{
-    let available=null;
-    try{const policy=await window.migoApi('/game-control/status');available=new Set((policy.games||[]).filter(x=>x.enabled!==false).map(x=>x.id))}catch(_){}
-    const idMap={wheel:'wheel-animals',warrior:'big-warrior',fruit:'fruit-luck',rocket:'rocket-crash',pizza:'pizza'};
-    const items=Object.entries(GM).filter(([k])=>!available||available.has(idMap[k])).map(([k,g])=>`<button type="button" class="gt" data-room-game="${k}" style="width:100%;margin:6px 0"><span class="gi">${gicon(k)}</span><b>${g.n}</b><small class="mu">${g.d}</small></button>`).join('');
-    const gd=dlg('🎮 ألعاب الغرفة',`<p class="mu">اختر اللعبة التي تريد فتحها داخل الغرفة</p><div class="gg" style="grid-template-columns:1fr;gap:8px">${items||'<p class="mu">لا توجد ألعاب متاحة حاليًا</p>'}</div>`,()=>false,'إغلاق');
-    gd.querySelectorAll('[data-room-game]').forEach(b=>b.onclick=()=>{const k=b.dataset.roomGame;gd.remove();openGame(k)});
-    gd.querySelector('#dok').onclick=()=>gd.remove();
-  };
   $('#shareRoom').onclick=async()=>{const shareText='انضم إلى غرفة '+r.name+' في ميجو لايف · ID: '+r.id;try{if(navigator.share)await navigator.share({title:r.name,text:shareText});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareText);toast('تم نسخ بيانات الغرفة للمشاركة')}else toast(shareText)}catch(e){if(e?.name!=='AbortError')toast('تعذر فتح المشاركة')}};
   $('#inviteRoom').onclick=()=>$('#shareRoom').click();
   $('#onl').onclick=()=>showOnline(r);
@@ -1808,16 +1798,6 @@ function exitRoomNow(){if(!room)return;roomMinimized=false;leaveRoom(true);const
 function showRoomCloseChoice(){if(!room||document.querySelector('.room-exit-choice'))return;const d=document.createElement('div');d.className='room-exit-choice';d.innerHTML='<div class="room-exit-card" role="dialog" aria-modal="true"><b>ماذا تريد أن تفعل؟</b><p>يمكنك تصغير الغرفة والعودة إليها لاحقًا، أو الخروج منها نهائيًا.</p><div class="room-exit-actions"><button type="button" class="btn g" id="room-minimize">تصغير</button><button type="button" class="btn r" id="room-exit">خروج</button></div></div>';document.body.appendChild(d);d.querySelector('#room-minimize').onclick=()=>{d.remove();minimizeRoom()};d.querySelector('#room-exit').onclick=()=>{d.remove();exitRoomNow()};d.addEventListener('click',e=>{if(e.target===d)d.remove()});}
 function leaveRoom(silent){if(!room)return;roomMinimized=false;const leavingRoom=room,leavingUser=U();if(leavingUser){leavingRoom.chat=leavingRoom.chat||[];leavingRoom.chat.push({n:'النظام',m:`خرج ${leavingUser.name} من الغرفة`,system:true,t:Date.now()});leavingRoom.chat=leavingRoom.chat.slice(-60)}room.online=(room.online||[]).filter(x=>x!==me);const i=room.seats.indexOf(me);if(i>-1){room.seats[i]=null;if(i===0)closeHost()}if(room.hostUser===me){room.hostUser=null;room.hostTalk=false;closeHost()}talk=false;sel=null;showAdm=false;rsReset();room=null;save();if(!silent)render()}
 
-function rGames(m){
-  const draw=available=>{
-    const idMap={wheel:'wheel-animals',warrior:'big-warrior',fruit:'fruit-luck',rocket:'rocket-crash',pizza:'pizza'};
-    const list=Object.entries(GM).filter(([k])=>!available||available.has(idMap[k]));
-    m.innerHTML=`<b>🎮 ألعاب العملات</b><p class="mu">تلعب بنفس رصيد حسابك، ولا يوجد رصيد تلقائي.</p><div class="gg">${list.map(([k,g])=>`<button class="gt" data-g="${k}"><span class="gi">${gicon(k)}</span><b>${g.n}</b><small class="mu">${g.d}</small></button>`).join('')||'<p class="mu">لا توجد ألعاب متاحة حاليًا</p>'}</div><div class="sp"></div>`;
-    m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>openGame(b.dataset.g));
-  };
-  draw(null);
-  window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});
-}
 function rMsgs(m){
   const mine=DB.msgs.filter(x=>(x.to===me||x.from===me)&&!(U().blocked||[]).includes(x.from));
   const target=dmTo&&DB.users[dmTo]?DB.users[dmTo]:null;
@@ -2433,7 +2413,7 @@ function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
