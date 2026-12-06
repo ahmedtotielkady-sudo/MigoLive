@@ -765,16 +765,27 @@
     };
   }
 
-  // Restore server identity validation for remembered sessions.
-  if (token() && typeof me !== 'undefined' && me && DB.users[me]) {
-    api('/auth/me').then(async (data) => {
-      const key = await cacheUser(data.user);
-      if (key !== me) { me = key; try { localStorage.setItem('mygo_session', key); } catch (_) {} }
-      refreshWallet().catch(() => {});
-    }).catch(() => {
-      saveToken('');
-      if (typeof forceOut === 'function') forceOut('انتهت جلسة الدخول؛ سجّل الدخول مرة أخرى');
-    });
+  // Revalidate remembered sessions before exposing any authenticated screen.
+  // The saved username and the legacy DB cache are never authentication authority.
+  if (window.__migoSessionRestorePending) {
+    if (token()) {
+      api('/auth/me').then(async (data) => {
+        if (!data || !data.user) throw new Error('بيانات الحساب غير متاحة من الخادم');
+        const key = await cacheUser(data.user);
+        me = key;
+        try { localStorage.setItem('mygo_session', key); } catch (_) {}
+        window.__migoSessionRestorePending = false;
+        await refreshWallet();
+        if (typeof start === 'function') await start();
+      }).catch(() => {
+        window.__migoSessionRestorePending = false;
+        saveToken('');
+        if (typeof forceOut === 'function') forceOut('انتهت جلسة الدخول؛ سجّل الدخول مرة أخرى');
+      });
+    } else {
+      window.__migoSessionRestorePending = false;
+      if (typeof forceOut === 'function') forceOut('سجّل الدخول لمزامنة حسابك مع الخادم');
+    }
   }
 
 
