@@ -71,7 +71,7 @@ router.post("/rocket-crash/start", async (req, res) => {
           throw fail("معرّف الجولة مستخدم لطلب مختلف", 409);
         }
         const coins = await walletBalance(req.auth.sub, session);
-        result = { roundId: prior.roundId, coins, bet: prior.bet, startAt: prior.outcome.startAt, repeated: true };
+        result = { roundId: prior.roundId, coins, bet: prior.bet, startAt: prior.outcome.startAt, crashAt: Number(prior.outcome.crashAt), repeated: true };
         return;
       }
 
@@ -108,9 +108,9 @@ router.post("/rocket-crash/start", async (req, res) => {
         outcome: { startAt, crashAt: Number(globalRound.crashAt), requestedBet: bet },
         settledAt: null
       }], { session });
-      result = { roundId: round.roundId, coins: user.coins, bet, startAt, repeated: false };
+      result = { roundId: round.roundId, coins: user.coins, bet, startAt, crashAt: Number(globalRound.crashAt), repeated: false };
     });
-    return res.json({ ok: true, gameId: "rocket-crash", ...result });
+    return res.json({ ok: true, gameId: "rocket-crash", ...result, serverTime: Date.now() });
   } catch (error) {
     return res.status(error.status || 500).json({
       ok: false, message: error.status ? error.message : "تعذر بدء الجولة"
@@ -136,15 +136,16 @@ router.get("/rocket-crash/state", async (req, res) => {
         return;
       }
       const phase = now < startAt ? "wait" : "fly";
-      const multiplier = phase === "wait" ? 1 : engine.multiplierAt(startAt, now);
+      const crashAt = Number(globalRound.crashAt);
+      const multiplier = phase === "wait" ? 1 : Math.min(engine.multiplierAt(startAt, now), crashAt);
       const hasBet = !!(round && round.status === "accepted");
       const hasCashed = !!(round && round.status === "settled");
       result = {
-        active: true, phase, multiplier, startAt, roundId: globalRound.roundId,
+        active: true, phase, multiplier, startAt, crashAt, roundId: globalRound.roundId,
         bet: hasBet ? round.bet : 0, hasBet, hasCashed, coins: user.coins
       };
     });
-    return res.json({ ok: true, gameId: "rocket-crash", ...result });
+    return res.json({ ok: true, gameId: "rocket-crash", ...result, serverTime: Date.now() });
   } catch (error) {
     return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تحديث الجولة" });
   } finally { await session.endSession(); }

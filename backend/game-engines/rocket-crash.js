@@ -18,7 +18,7 @@ function generateCrashPoint() {
 
 function multiplierAt(startAt, now = Date.now()) {
   const elapsedSeconds = Math.max(0, (Number(now) - Number(startAt)) / 1000);
-  return Math.min(MAX_MULTIPLIER, Math.exp(GROWTH_RATE * elapsedSeconds));
+  return Math.min(MAX_MULTIPLIER, Math.round(Math.exp(GROWTH_RATE * elapsedSeconds) * 100) / 100);
 }
 
 function validateBet(bet) {
