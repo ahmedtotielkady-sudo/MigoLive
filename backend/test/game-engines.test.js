@@ -62,6 +62,6 @@ test("Rocket Crash crash point is bounded and rounded", () => {
   for (let i = 0; i < 100; i++) {
     const value = rocket.generateCrashPoint();
     assert.ok(value >= 1 && value <= rocket.MAX_MULTIPLIER);
-    assert.equal(Math.round(value * 100), value * 100);
+    assert.equal(Number(value.toFixed(2)), value);
   }
 });
