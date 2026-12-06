@@ -55,7 +55,9 @@ test("Rocket Crash validates supported server-side bets", () => {
 test("Rocket Crash multiplier is derived from server time and capped", () => {
   const start = 1_000_000;
   assert.equal(rocket.multiplierAt(start, start), 1);
-  assert.ok(rocket.multiplierAt(start, start + 1000) > 1);
+  const visibleValue = rocket.multiplierAt(start, start + 1000);
+  assert.ok(visibleValue > 1);
+  assert.equal(Number(visibleValue.toFixed(2)), visibleValue, "server multiplier must match the two-decimal display");
   assert.equal(rocket.multiplierAt(start, start + 1_000_000), rocket.MAX_MULTIPLIER);
 });
 test("Rocket Crash crash point is bounded and rounded", () => {
