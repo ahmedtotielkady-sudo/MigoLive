@@ -16,11 +16,10 @@ on:
       - fix/persist-staff-roles-on-server
       - fix/legacy-account-agency-lookup-complete
       - fix/owner-agency-create-server-user-lookup
+      - fix/server-authority-and-duplicate-audit
   pull_request:
     paths:
       - "backend/**"
-      - "index.html"
-      - "api-bridge.js"
       - "index.html"
       - "api-bridge.js"
       - ".github/workflows/backend-tests.yml"

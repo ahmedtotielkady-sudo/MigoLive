@@ -1,10 +1,16 @@
 /* MigoLive production API bridge.
- * Authentication, wallet reads, rooms and direct messages use the Railway API.
- * Local UI data is only a presentation cache; server remains authoritative.
+ * Cloudflare Pages browsers use the same-origin Pages Function proxy to Railway.
+ * Native Capacitor builds use Railway directly; local UI data is never authoritative.
  */
 (() => {
   'use strict';
-  const API = 'https://migolive-api-production.up.railway.app/api';
+  const RAILWAY_API = 'https://migolive-api-production.up.railway.app/api';
+  const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const host = String(window.location && window.location.hostname || '').toLowerCase();
+  const isPagesHost = host === 'migolive.pages.dev' || host.endsWith('.migolive.pages.dev');
+  // Use Pages proxy only on Pages-hosted web builds. APKs and local previews keep
+  // the known Railway origin so a missing Pages environment variable cannot break login.
+  const API = isPagesHost && !isNativeApp ? window.location.origin + '/api' : RAILWAY_API;
   const TOKEN_KEY = 'migolive_token';
   const DEVICE_KEY = 'migolive_device_id_v1';
   let deviceInfoPromise = null;
@@ -602,9 +608,10 @@
 
   // Load rooms from the API and make room creation/joining server-backed.
   if (typeof rRooms === 'function') {
-    const oldRooms = rRooms;
     rRooms = function (m) {
-      oldRooms(m);
+      // Never display seeded/local rooms while the server list is loading or offline.
+      DB.rooms = [];
+      m.innerHTML = '<div class="card" role="status">جار تحميل الغرف من الخادم…</div>';
       api('/rooms').then((data) => {
         const serverRooms = (data.rooms || []).map((r) => {
           const localId = Number(r.id);
@@ -616,7 +623,7 @@
           const prior = DB.rooms.find((x) => Number(x.id) === localId);
           const ownerKey = Object.keys(DB.users).find((k) => Number(DB.users[k].uid) === Number(r.ownerUid)) || '';
           const room = prior || { id: localId, seats: Array(25).fill(null), chat: [], online: [] };
-          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, micCapacity: r.micCapacity || 24, serverMember: r.isMember === true, pass: r.isPrivate ? true : false, isPrivate: r.isPrivate, mgr: !!(r.settings && r.settings.mgr), lucky: !!(r.settings && r.settings.lucky), free: !!(r.settings && r.settings.free), vipMin: Number(r.settings && r.settings.vipMin || 0), bg: r.settings && r.settings.background || '', img: r.settings && r.settings.image || '', hosts: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.hostUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), admins: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.adminUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), kicked: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.kickedUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), members: (r.memberUsers || []).map(member => String(member.username || member.uid).trim().toLowerCase()).filter(Boolean) });
+          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, ownerUid: Number(r.ownerUid), serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, micCapacity: r.micCapacity || 24, serverMember: r.isMember === true, pass: r.isPrivate ? true : false, isPrivate: r.isPrivate, mgr: !!(r.settings && r.settings.mgr), lucky: !!(r.settings && r.settings.lucky), free: !!(r.settings && r.settings.free), vipMin: Number(r.settings && r.settings.vipMin || 0), bg: r.settings && r.settings.background || '', img: r.settings && r.settings.image || '', hosts: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.hostUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), admins: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.adminUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), kicked: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.kickedUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), members: (r.memberUsers || []).map(member => String(member.username || member.uid).trim().toLowerCase()).filter(Boolean) });
           if (!Array.isArray(room.seats)) room.seats = Array(25).fill(null);
           return room;
         });
@@ -628,7 +635,12 @@
         if (createControl && hasPersonalRoom) createControl.style.display = 'none';
         const list = $id('rl');
         if (list) { list.innerHTML = roomListHTML(DB.rooms); bindRooms(); }
-      }).catch((e) => console.warn('Room list unavailable:', e.message));
+      }).catch((e) => {
+        DB.rooms = [];
+        const list = $id('rl');
+        if (list) list.innerHTML = '<div class="card" role="alert">تعذر تحميل الغرف من الخادم. تحقق من الاتصال ثم أعد المحاولة.</div>';
+        console.warn('Room list unavailable:', e.message);
+      });
       const create = $id('mk');
       if (create) create.onclick = async () => {
         const name = ($id('nr')?.value || '').trim();
@@ -659,18 +671,16 @@
     if (!localRoom || !localRoom.serverBacked) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    nav('room-' + roomId);
+    card.setAttribute('aria-busy', 'true');
     api('/rooms/' + encodeURIComponent(roomId) + '/join', { method: 'POST', body: JSON.stringify({}) })
-      .then(() => { localRoom.serverMember = true; })
+      .then(() => {
+        localRoom.serverMember = true;
+        nav('room-' + roomId);
+      })
       .catch((error) => {
         toast(error.message || 'تعذر تأكيد دخول الغرفة');
-        if (room && Number(room.id) === roomId) {
-          leaveRoom(true);
-          tab = 'rooms';
-          try { history.replaceState(null, '', '#rooms'); } catch (_) {}
-          render();
-        }
-      });
+      })
+      .finally(() => card.removeAttribute('aria-busy'));
   }, true);
 
   // Direct messages are persisted by the API rather than the browser's local cache.
@@ -765,16 +775,27 @@
     };
   }
 
-  // Restore server identity validation for remembered sessions.
-  if (token() && typeof me !== 'undefined' && me && DB.users[me]) {
-    api('/auth/me').then(async (data) => {
-      const key = await cacheUser(data.user);
-      if (key !== me) { me = key; try { localStorage.setItem('mygo_session', key); } catch (_) {} }
-      refreshWallet().catch(() => {});
-    }).catch(() => {
-      saveToken('');
-      if (typeof forceOut === 'function') forceOut('انتهت جلسة الدخول؛ سجّل الدخول مرة أخرى');
-    });
+  // Revalidate remembered sessions before exposing any authenticated screen.
+  // The saved username and the legacy DB cache are never authentication authority.
+  if (window.__migoSessionRestorePending) {
+    if (token()) {
+      api('/auth/me').then(async (data) => {
+        if (!data || !data.user) throw new Error('بيانات الحساب غير متاحة من الخادم');
+        const key = await cacheUser(data.user);
+        me = key;
+        try { localStorage.setItem('mygo_session', key); } catch (_) {}
+        window.__migoSessionRestorePending = false;
+        await refreshWallet();
+        if (typeof start === 'function') await start();
+      }).catch(() => {
+        window.__migoSessionRestorePending = false;
+        saveToken('');
+        if (typeof forceOut === 'function') forceOut('انتهت جلسة الدخول؛ سجّل الدخول مرة أخرى');
+      });
+    } else {
+      window.__migoSessionRestorePending = false;
+      if (typeof forceOut === 'function') forceOut('سجّل الدخول لمزامنة حسابك مع الخادم');
+    }
   }
 
 
@@ -1234,7 +1255,7 @@
           try{localStorage.setItem('migo_seen_announcement_ids_v1',JSON.stringify([...seenAnnouncementIds]));}catch(_){}
           window.dispatchEvent(new CustomEvent('migo:announcement-deleted',{detail:{id}}));
         });
-        socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
+
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
         socket.on('auth:session-replaced',payload=>{alert(String(payload&&payload.message||'تم إنهاء جلسة الحساب'));if(typeof logout==='function')logout();});
       };
