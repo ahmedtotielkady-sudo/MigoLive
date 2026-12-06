@@ -44,6 +44,7 @@ test("removed games are absent from app, room launcher, and server controls", ()
   const launcher = fs.readFileSync(path.resolve(root, "..", "scripts", "apply-game-room-launcher.py"), "utf8");
   const index = fs.readFileSync(path.resolve(root, "..", "index.html"), "utf8");
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  const bridge = fs.readFileSync(path.resolve(root, "..", "..", "api-bridge.js"), "utf8");
   const gameControl = fs.readFileSync(path.join(root, "routes", "game-control.js"), "utf8");
   const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
   for (const source of [launcher, index, server, gameControl, policy]) {
@@ -98,5 +99,7 @@ test("Rocket Crash rounds settle and broadcast while the player is outside the g
   assert.ok(settler.includes('userRoom.emit("wallet:updated"'));
   assert.ok(settler.includes('if (!claimed.modifiedCount) continue'));
   assert.ok(settler.includes('setInterval(settleDueRounds, intervalMs)'));
+  assert.ok(bridge.includes("payload.gameId==='rocket-crash'&&payload.crashed===true"));
+  assert.ok(bridge.includes("انتهت جولة الصاروخ تلقائيًا"));
   assert.ok(!settler.includes('"/rocket-crash/start"'));
 });
