@@ -602,9 +602,10 @@
 
   // Load rooms from the API and make room creation/joining server-backed.
   if (typeof rRooms === 'function') {
-    const oldRooms = rRooms;
     rRooms = function (m) {
-      oldRooms(m);
+      // Never display seeded/local rooms while the server list is loading or offline.
+      DB.rooms = [];
+      m.innerHTML = '<div class="card" role="status">جار تحميل الغرف من الخادم…</div>';
       api('/rooms').then((data) => {
         const serverRooms = (data.rooms || []).map((r) => {
           const localId = Number(r.id);
@@ -616,7 +617,7 @@
           const prior = DB.rooms.find((x) => Number(x.id) === localId);
           const ownerKey = Object.keys(DB.users).find((k) => Number(DB.users[k].uid) === Number(r.ownerUid)) || '';
           const room = prior || { id: localId, seats: Array(25).fill(null), chat: [], online: [] };
-          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, micCapacity: r.micCapacity || 24, serverMember: r.isMember === true, pass: r.isPrivate ? true : false, isPrivate: r.isPrivate, mgr: !!(r.settings && r.settings.mgr), lucky: !!(r.settings && r.settings.lucky), free: !!(r.settings && r.settings.free), vipMin: Number(r.settings && r.settings.vipMin || 0), bg: r.settings && r.settings.background || '', img: r.settings && r.settings.image || '', hosts: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.hostUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), admins: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.adminUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), kicked: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.kickedUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), members: (r.memberUsers || []).map(member => String(member.username || member.uid).trim().toLowerCase()).filter(Boolean) });
+          Object.assign(room, { id: localId, name: r.name, owner: ownerKey, ownerUid: Number(r.ownerUid), serverBacked: true, serverManaged: true, serverId: r.id, membersCount: r.membersCount, capacity: r.capacity, micCapacity: r.micCapacity || 24, serverMember: r.isMember === true, pass: r.isPrivate ? true : false, isPrivate: r.isPrivate, mgr: !!(r.settings && r.settings.mgr), lucky: !!(r.settings && r.settings.lucky), free: !!(r.settings && r.settings.free), vipMin: Number(r.settings && r.settings.vipMin || 0), bg: r.settings && r.settings.background || '', img: r.settings && r.settings.image || '', hosts: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.hostUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), admins: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.adminUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), kicked: Object.keys(DB.users||{}).filter(k => (r.settings && r.settings.kickedUids || []).includes(Number(DB.users[k]&&DB.users[k].uid))), members: (r.memberUsers || []).map(member => String(member.username || member.uid).trim().toLowerCase()).filter(Boolean) });
           if (!Array.isArray(room.seats)) room.seats = Array(25).fill(null);
           return room;
         });
@@ -628,7 +629,12 @@
         if (createControl && hasPersonalRoom) createControl.style.display = 'none';
         const list = $id('rl');
         if (list) { list.innerHTML = roomListHTML(DB.rooms); bindRooms(); }
-      }).catch((e) => console.warn('Room list unavailable:', e.message));
+      }).catch((e) => {
+        DB.rooms = [];
+        const list = $id('rl');
+        if (list) list.innerHTML = '<div class="card" role="alert">تعذر تحميل الغرف من الخادم. تحقق من الاتصال ثم أعد المحاولة.</div>';
+        console.warn('Room list unavailable:', e.message);
+      });
       const create = $id('mk');
       if (create) create.onclick = async () => {
         const name = ($id('nr')?.value || '').trim();
