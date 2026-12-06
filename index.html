@@ -977,6 +977,8 @@ addEventListener('message',e=>{const d=e.data;
     (async()=>{try{await window.migoApi('/game-control/reports',{method:'POST',body:JSON.stringify({gameId:String(d.gameId||''),message:String(d.message||'').slice(0,1000),category:String(d.category||'other'),severity:'medium',appVersion:String(d.appVersion||'')})});toast('تم إرسال بلاغ المشكلة إلى إدارة الألعاب')}catch(error){toast(error.message||'تعذر إرسال البلاغ')}})();
   }
   else if(d.t==='migo:game:request'){
+    // This handler owns game settlement requests; prevent the secondary bridge listener from issuing duplicate API calls.
+    e.stopImmediatePropagation();
     const requestId=String(d.requestId||''),gameId=String(d.gameId||''),action=String(d.action||''),payload=d.payload&&typeof d.payload==='object'&&!Array.isArray(d.payload)?d.payload:{};
     const reply=packet=>{try{e.source.postMessage(Object.assign({t:'migo:game:response',requestId},packet),'*')}catch(_){}};
     const gameActions={pizza:['state','bet','spin','refund'],'wheel-animals':['spin'],'fruit-luck':['spin'],'big-warrior':['fight'],'rocket-crash':['start','state','cashout','cancel']};
