@@ -159,6 +159,8 @@ function handleCrash(value){
  if(state==='crash')return;
  cp=Math.max(1,Number(value)||mult);mult=cp;state='crash';crashT=performance.now();hist.unshift(cp);hist=hist.slice(0,10);
  if(bet.st==='live'){res='💥 انفجر · خسرت '+fmt(bet.amt);bet={amt:0,st:'lost',win:0}}
+ else if(bet.st==='cashed'){res='✓ انسحبت عند ×'+cashAt.toFixed(2)+' · ثم انفجر الصاروخ عند ×'+cp.toFixed(2)}
+ else{res='💥 انفجر الصاروخ عند ×'+cp.toFixed(2)}
  roundId='';serverStartAt=0;ui();beep(170,.55,'sawtooth',.12,40);
  setTimeout(()=>{if(state==='crash'){state='wait';t0=0;ui()}},2600);
 }
