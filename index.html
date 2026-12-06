@@ -774,7 +774,7 @@ async function apiRequest(path, options={}) {
   }
   return data;
 }
-// Shared authenticated API bridge used by embedded games and app modules.
+// Shared authenticated API bridge used by app modules.
 window.migoApi=apiRequest;
 function applyServerUser(serverUser,passwordHash='') {
   const key=String(serverUser.username||'').toLowerCase(), old=DB.users[key]||{};
