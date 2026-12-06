@@ -1,0 +1,40 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..", "..");
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const bridge = fs.readFileSync(path.join(root, "api-bridge.js"), "utf8");
+
+test("client does not settle gifts or agency commission when the server gift request is unavailable", () => {
+  assert.match(html, /إرسال الهدايا متاح فقط عندما تكون الغرفة والحساب متصلين بالخادم/);
+  assert.doesNotMatch(html, /DB\.gifts\.unshift\(/);
+  assert.doesNotMatch(html, /u\.coins\s*-=\s*total/);
+  assert.doesNotMatch(html, /A\.earn\s*=\s*\(A\.earn\|\|0\)\s*\+\s*fee/);
+});
+
+test("client does not generate random lucky rewards or mutate wallet for lucky rolls", () => {
+  assert.match(html, /لعبة الحظ غير متاحة حتى يتم ربط نتيجتها وتسويتها بالخادم/);
+  assert.doesNotMatch(html, /const roll=Math\.random\(\)\*100/);
+});
+
+test("local host approval, referral credit and VIP plan mutation paths are disabled", () => {
+  assert.match(html, /function localHostAppsBind\(\)\{return false\}/);
+  assert.match(html, /function localReferralsBind\(\)\{return false\}/);
+  assert.match(html, /function localVipPlansBind\(\)\{return false\}/);
+  assert.doesNotMatch(html, /u\.coins=\(u\.coins\|\|0\)\+r\.reward/);
+  assert.doesNotMatch(html, /u\.role='host'/);
+});
+
+test("local account database export and import controls are not exposed", () => {
+  assert.doesNotMatch(html, /id="local-export"/);
+  assert.doesNotMatch(html, /id="local-import"/);
+  assert.match(html, /تم إيقاف أدوات النسخ والاستيراد المحلية/);
+});
+
+test("owner member realtime event has exactly one API bridge subscription", () => {
+  const count = (bridge.match(/socket\.on\('owner:member-updated'/g) || []).length;
+  assert.equal(count, 1);
+});
