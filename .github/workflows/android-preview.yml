@@ -30,7 +30,6 @@ on:
       - "index.html"
       - "api-bridge.js"
       - "index.html"
-      - "games/**"
       - "api-bridge.js"
       - "voice-room.js"
       - "scripts/**"
