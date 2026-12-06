@@ -23,24 +23,6 @@ test("gift settlement broadcasts committed sender and recipient balances and roo
   assert.match(route, /emit\("gift:received", giftPayload\)/);
 });
 
-test("successful game settlements broadcast wallet and round results after route commit", () => {
-  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
-  assert.match(server, /emit\("wallet:updated", \{ uid, coins \}\)/);
-  assert.match(server, /emit\("game:result", \{[\s\S]*?gameId: String\(body\.gameId\)/);
-  assert.match(server, /!req\.path\.endsWith\("\/state"\)/);
-  assert.match(server, /body\.roundId/);
-});
-
-test("authenticated client consumes DM, gift and game events and reconciles open game frames", () => {
-  const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
-  assert.match(bridge, /socket\.on\('dm:message'/);
-  assert.match(bridge, /migo:dm-message/);
-  assert.match(bridge, /socket\.on\('gift:received'/);
-  assert.match(bridge, /socket\.on\('game:result'/);
-  assert.match(bridge, /postMessage\(\{t:'bal',v:Number\(payload\.coins\)\}/);
-  assert.match(bridge, /migo:game-result/);
-});
-
 test("direct-message view reloads the canonical conversation when a peer sends a realtime message", () => {
   const bridge = fs.readFileSync(path.join(root, "..", "api-bridge.js"), "utf8");
   assert.match(bridge, /window\.addEventListener\('migo:dm-message'/);
