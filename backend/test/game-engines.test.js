@@ -45,3 +45,23 @@ test("Big Warrior winner and payout are determined by the engine", () => {
   assert.throws(() => warrior.play({ bet: 99, pick: "lion" }), /الرهان/);
 });
 
+
+const rocket = require("../game-engines/rocket-crash");
+test("Rocket Crash validates supported server-side bets", () => {
+  for (const bet of rocket.BETS) assert.doesNotThrow(() => rocket.validateBet(bet));
+  assert.throws(() => rocket.validateBet(99), /الرهان/);
+  assert.throws(() => rocket.validateBet(100.5), /الرهان/);
+});
+test("Rocket Crash multiplier is derived from server time and capped", () => {
+  const start = 1_000_000;
+  assert.equal(rocket.multiplierAt(start, start), 1);
+  assert.ok(rocket.multiplierAt(start, start + 1000) > 1);
+  assert.equal(rocket.multiplierAt(start, start + 1_000_000), rocket.MAX_MULTIPLIER);
+});
+test("Rocket Crash crash point is bounded and rounded", () => {
+  for (let i = 0; i < 100; i++) {
+    const value = rocket.generateCrashPoint();
+    assert.ok(value >= 1 && value <= rocket.MAX_MULTIPLIER);
+    assert.equal(Number(value.toFixed(2)), value);
+  }
+});

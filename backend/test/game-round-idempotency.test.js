@@ -72,3 +72,17 @@ test("pizza wagers debit the canonical wallet immediately and settle from ledger
   assert.ok(bridge.includes("'pizza:bet': '/games/pizza/bet'"));
   assert.ok(bridge.includes("'pizza:refund': '/games/pizza/refund'"));
 });
+
+test("Rocket Crash is policy-gated and uses server-side settlement", () => {
+  const policy = fs.readFileSync(path.join(root, "middleware", "requireGameEnabled.js"), "utf8");
+  const route = fs.readFileSync(path.join(root, "routes", "rocket-crash.js"), "utf8");
+  const html = fs.readFileSync(path.resolve(root, "..", "games", "rocket-crash.html"), "utf8");
+  assert.ok(policy.includes('  [/^\\/(?:rocket-crash)\\//, "rocket-crash"],'));
+  assert.ok(route.includes('router.get("/rocket-crash/state"'));
+  assert.ok(route.includes('router.post("/rocket-crash/start"'));
+  assert.ok(route.includes('router.post("/rocket-crash/cashout"'));
+  assert.ok(route.includes('router.post("/rocket-crash/cancel"'));
+  assert.ok(html.includes("migo:game:request"));
+  assert.ok(!html.includes("localStorage.getItem('cr-bal')"));
+  assert.ok(!html.includes("bal+=10000"));
+});

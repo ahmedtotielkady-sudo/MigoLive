@@ -6,6 +6,7 @@ const ROUTE_GAME = [
   [/^\/(?:wheel-animals)\//, "wheel-animals"],
   [/^\/(?:fruit-luck)\//, "fruit-luck"],
   [/^\/(?:big-warrior)\//, "big-warrior"],
+  [/^\/(?:rocket-crash)\//, "rocket-crash"],
   [/^\/(?:pizza)\//, "pizza"]
 ];
 
