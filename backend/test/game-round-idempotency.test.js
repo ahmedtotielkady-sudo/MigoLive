@@ -98,9 +98,31 @@ test("Rocket Crash rounds settle and broadcast while the player is outside the g
   assert.ok(settler.includes('status: "lost"'));
   assert.ok(settler.includes('userRoom.emit("game:result", payload)'));
   assert.ok(settler.includes('userRoom.emit("wallet:updated"'));
-  assert.ok(settler.includes('if (!claimed.modifiedCount) continue'));
+  assert.ok(settler.includes('RocketCrashRound.findById("global")'));
+  assert.ok(settler.includes('GameRound.updateMany('));
+  assert.ok(settler.includes('io.emit("rocket-crash:round"'));
   assert.ok(settler.includes('setInterval(settleDueRounds, intervalMs)'));
   assert.ok(bridge.includes("payload.gameId==='rocket-crash'&&payload.crashed===true"));
   assert.ok(bridge.includes("انتهت جولة الصاروخ تلقائيًا"));
   assert.ok(!settler.includes('"/rocket-crash/start"'));
+});
+
+
+test("Rocket Crash uses one automatic shared round even without a bet", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "rocket-crash.js"), "utf8");
+  const model = fs.readFileSync(path.join(root, "models", "RocketCrashRound.js"), "utf8");
+  const html = fs.readFileSync(path.resolve(root, "..", "games", "rocket-crash.html"), "utf8");
+  assert.ok(route.includes('currentGlobalRound(session)'));
+  assert.ok(route.includes('hasBet, hasCashed'));
+  assert.ok(model.includes('_id: { type: String, default: "global" }'));
+  assert.ok(html.includes("if(polling||busy)return;"));
+  assert.ok(html.includes("setInterval(()=>pollServer(),500)"));
+});
+
+test("Rocket Crash continues the shared flight after cashout", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "rocket-crash.js"), "utf8");
+  const html = fs.readFileSync(path.resolve(root, "..", "games", "rocket-crash.html"), "utf8");
+  assert.ok(route.includes('status: { $in: ["accepted", "settled"] }'));
+  assert.ok(html.includes("bet.st='cashed';bet.win=Number(r.payout)||0;res="));
+  assert.ok(html.includes("ثم انفجر الصاروخ عند ×"));
 });
