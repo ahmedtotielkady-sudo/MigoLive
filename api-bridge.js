@@ -777,138 +777,6 @@
     });
   }
 
-  // Server-authoritative settlement bridge for every game iframe.
-  // Iframes submit bets/choices only; balances and payouts are never client supplied.
-  const GAME_ACTIONS = {
-    'wheel-animals:spin': '/games/wheel-animals/spin',
-    'fruit-luck:spin': '/games/fruit-luck/spin',
-    'big-warrior:fight': '/games/big-warrior/fight',
-    'rocket-crash:start': '/games/rocket-crash/start',
-    'rocket-crash:state': '/games/rocket-crash/state',
-    'rocket-crash:cashout': '/games/rocket-crash/cashout',
-    'rocket-crash:cancel': '/games/rocket-crash/cancel',
-    'pizza:spin': '/games/pizza/spin',
-    'pizza:bet': '/games/pizza/bet',
-    'pizza:refund': '/games/pizza/refund',
-    'pizza:state': '/games/pizza/state'
-  };
-  function gameFrameFor(source) {
-    // Game launchers use more than one container across rooms and the full-screen
-    // overlay. Match the actual iframe window rather than assuming one fixed ID.
-    const frames = Array.from(document.querySelectorAll('iframe'));
-    const legacy = $id('gf');
-    if (legacy && !frames.includes(legacy)) frames.push(legacy);
-    return frames.find(frame => frame.contentWindow === source) || null;
-  }
-  function validateGameServerResult(gameId, action, result) {
-    if (!result || result.gameId !== gameId ||
-        !Number.isSafeInteger(Number(result.coins)) || Number(result.coins) < 0) {
-      throw new Error('رد الخادم غير مكتمل: لم يتم تأكيد رصيد الجولة');
-    }
-    if (action === 'state' || action === 'wallet') {
-      return result;
-    }
-    if (typeof result.roundId !== 'string' || !result.roundId) {
-      throw new Error('رد الخادم لا يحتوي على رقم الجولة');
-    }
-    if (action === 'start') {
-      if (!Number.isFinite(Number(result.startAt))) throw new Error('بيانات بدء الجولة غير مكتملة');
-      return result;
-    }
-    if (action === 'cancel' || action === 'refund') {
-      if (!Number.isFinite(Number(result.refunded))) throw new Error('بيانات استرداد الرهان غير مكتملة');
-      return result;
-    }
-    if (action === 'bet') {
-      if (!Number.isSafeInteger(Number(result.bet)) || Number(result.bet) < 1) throw new Error('لم يتم تأكيد خصم الرهان');
-      return result;
-    }
-    if (action === 'cashout') {
-      if (!Number.isFinite(Number(result.payout))) throw new Error('بيانات سحب الأرباح غير مكتملة');
-      return result;
-    }
-    if (!Number.isFinite(Number(result.payout)) || !result.outcome || typeof result.outcome !== 'object') {
-      throw new Error('نتيجة اللعبة أو قيمة الربح غير مكتملة من الخادم');
-    }
-    const o = result.outcome;
-    if (gameId === 'wheel-animals' &&
-        (!Number.isInteger(Number(o.index)) || Number(o.index) < 0 || Number(o.index) > 7 ||
-         typeof o.animal !== 'string' || !o.animal)) {
-      throw new Error('الحيوان الفائز غير محدد بشكل صحيح من الخادم');
-    }
-    if (gameId === 'fruit-luck' && !['m', '77', 'o'].includes(o.result)) {
-      throw new Error('رمز نتيجة الفواكه غير صحيح');
-    }
-    if (gameId === 'pizza' && (!Number.isInteger(Number(o.index)) || Number(o.index) < 0 || Number(o.index) > 7 || !Array.isArray(o.winners) || o.winners.some(i => !Number.isInteger(i) || i < 0 || i > 7))) {
-      throw new Error('نتيجة لعبة بيتزا غير صحيحة من الخادم');
-    }
-    if (gameId === 'big-warrior' && !['lion', 'tiger', 'draw'].includes(o.winner)) {
-      throw new Error('الفائز في المحارب الكبير غير محدد من الخادم');
-    }
-    return result;
-  }
-
-  window.addEventListener('message', async event => {
-    const request = event.data;
-    if (!request || request.t !== 'migo:game:request' || !gameFrameFor(event.source)) return;
-    const endpoint = GAME_ACTIONS[String(request.gameId || '') + ':' + String(request.action || '')];
-    const requestId = String(request.requestId || '');
-    const reply = payload => {
-      try { event.source.postMessage(Object.assign({ t: 'migo:game:response', requestId }, payload), event.origin || '*'); } catch (_) {}
-    };
-    if (!endpoint || !/^[A-Za-z0-9_-]{16,80}$/.test(requestId)) {
-      reply({ ok: false, message: 'طلب اللعبة غير صالح' });
-      return;
-    }
-    try {
-      const payload = request.payload && typeof request.payload === 'object' ? request.payload : {};
-      const readOnlyState = request.action === 'state' || request.action === 'wallet';
-      const options = (request.action === 'wallet' || request.action === 'state') ? { method: 'GET' } : {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      };
-      if (!readOnlyState) options.headers = { 'Idempotency-Key': requestId };
-      const rawResult = await api(endpoint, options);
-      const result = validateGameServerResult(String(request.gameId), readOnlyState ? 'state' : String(request.action), rawResult);
-      if (result && Number.isFinite(Number(result.coins))) {
-        const coins = applyServerWalletCoins(result.coins);
-        window.dispatchEvent(new CustomEvent('migo:wallet-updated', {
-          detail: { coins, source: 'server-game' }
-        }));
-      }
-      reply({ ok: true, result });
-      if (result && Number.isFinite(Number(result.coins))) refreshWalletSafely();
-    } catch (error) {
-      // Reconcile the canonical wallet after any rejected game action (e.g. insufficient
-      // funds), so the game HUD cannot keep showing a stale balance.
-      let coins = Number.isSafeInteger(Number(error && error.coins)) ? Number(error.coins) : null;
-      if (coins === null) {
-        try {
-          const wallet = await api('/wallet');
-          if (Number.isSafeInteger(Number(wallet && wallet.coins)) && Number(wallet.coins) >= 0) {
-            coins = applyServerWalletCoins(wallet.coins);
-          }
-        } catch (_) {}
-      } else {
-        coins = applyServerWalletCoins(coins);
-      }
-      const failure = {
-        ok: false,
-        status: Number(error && error.status) || 0,
-        code: error && error.code ? String(error.code) : '',
-        message: error && error.message ? error.message : 'تعذر تنفيذ الجولة على الخادم'
-      };
-      if (coins !== null) {
-        window.dispatchEvent(new CustomEvent('migo:wallet-updated', {
-          detail: { coins, source: 'server-game-rejected' }
-        }));
-        failure.coins = coins;
-      }
-      // Preserve HTTP status so game clients can distinguish final 4xx
-      // rejections from retryable network/server failures.
-      reply(failure);
-    }
-  });
 
 
   function openPasswordResetDialog(user) {
@@ -1284,11 +1152,6 @@
       applySharedSettings(data, 'owner-save');
       return data;
     },
-    getGames: async () => (await api('/game-control/policy')).games || [],
-    setGameEnabled: async (gameId, enabled) => {
-      if (typeof enabled !== 'boolean') throw new Error('حالة اللعبة غير صحيحة');
-      return api('/game-control/' + encodeURIComponent(gameId), { method: 'PUT', body: JSON.stringify({ enabled }) });
-    },
     getUpdatePolicy: async () => api('/app-update/status'),
     saveUpdatePolicy: async policy => api('/app-update/policy', { method: 'PUT', body: JSON.stringify(policy || {}) }),
     getAppVersions: async () => api('/app-update/versions'),
@@ -1299,11 +1162,11 @@
       return api('/admin/audit?' + query.toString());
     },
     refresh: async () => {
-      const [settings, games, update] = await Promise.all([
-        api('/app-settings/owner'), api('/game-control/policy'), api('/app-update/status')
+      const [settings, update] = await Promise.all([
+        api('/app-settings/owner'), api('/app-update/status')
       ]);
       applySharedSettings(settings, 'owner-refresh');
-      return { settings, games: games.games || [], update: update.policy || {} };
+      return { settings, update: update.policy || {} };
     }
   });
 
@@ -1336,19 +1199,6 @@
         });
         socket.on('gift:received',payload=>{
           if(payload)window.dispatchEvent(new CustomEvent('migo:gift-received',{detail:payload}));
-        });
-        socket.on('game:result',payload=>{
-          if(!payload||!payload.gameId)return;
-          window.dispatchEvent(new CustomEvent('migo:game-result',{detail:payload}));
-          if(payload.gameId==='rocket-crash'&&payload.crashed===true&&typeof toast==='function'){
-            toast('🚀 انتهت جولة الصاروخ تلقائيًا عند '+Number(payload.multiplier||1).toFixed(2)+'x');
-          }
-          // Keep any open game iframe's displayed balance aligned with the server result.
-          if(Number.isSafeInteger(Number(payload.coins))&&Number(payload.coins)>=0){
-            document.querySelectorAll('iframe').forEach(frame=>{
-              try{frame.contentWindow&&frame.contentWindow.postMessage({t:'bal',v:Number(payload.coins)},'*')}catch(_){}
-            });
-          }
         });
         socket.on('owner:settings-updated',payload=>applySharedSettings(payload,'realtime'));
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
@@ -1384,7 +1234,6 @@
           try{localStorage.setItem('migo_seen_announcement_ids_v1',JSON.stringify([...seenAnnouncementIds]));}catch(_){}
           window.dispatchEvent(new CustomEvent('migo:announcement-deleted',{detail:{id}}));
         });
-        socket.on('owner:policy-updated',payload=>{window.dispatchEvent(new CustomEvent('migo:policy-updated',{detail:payload||{}}));if(payload&&payload.kind==='app-update'&&typeof checkMandatoryUpdate==='function')checkMandatoryUpdate();if(payload&&payload.kind==='game-control')window.dispatchEvent(new Event('migo:games-updated'));});
         socket.on('owner:member-updated',payload=>window.dispatchEvent(new CustomEvent('migo:member-updated',{detail:payload||{}})));
         socket.on('auth:revoked',payload=>{alert(String(payload&&payload.message||'تم إيقاف هذا الحساب'));if(typeof logout==='function')logout();});
         socket.on('auth:session-replaced',payload=>{alert(String(payload&&payload.message||'تم إنهاء جلسة الحساب'));if(typeof logout==='function')logout();});

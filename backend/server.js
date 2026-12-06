@@ -5,7 +5,6 @@ const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 const mongoose = require("mongoose");
 const requireAuth = require("./middleware/requireAuth");
-const requireGameEnabled = require("./middleware/requireGameEnabled");
 const http = require("http");
 const { attachRealtime } = require("./realtime");
 
@@ -55,46 +54,6 @@ app.use("/api/wallet", require("./routes/wallet"));
 app.use("/api/app-update", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/app-update"));
 app.use("/api/app-settings", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/app-settings"));
 
-// Owner-managed game policy is persisted in MongoDB. All game API requests pass
-// through the policy gate before reaching individual game routers.
-app.use("/api/game-control", rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: true, legacyHeaders: false }), require("./routes/game-control"));
-app.use("/api/games", requireAuth, requireGameEnabled);
-
-// Broadcast committed server-wallet balances to the user's authenticated realtime
-// sessions after game actions settle. realtime.js joins each socket to user:<id>.
-app.use("/api/games", (req, res, next) => {
-  const sendJson = res.json.bind(res);
-  res.json = (body) => {
-    const coins = body && Number(body.coins);
-    const userId = req.auth && req.auth.sub;
-    // State polling is read-only; do not emit a wallet update on every poll.
-    if (Number.isSafeInteger(coins) && coins >= 0 && userId && !req.path.endsWith("/state") && !(req.body && req.body.state === true)) {
-      const io = req.app.get("io");
-      if (io) {
-        const uid = Number(req.auth && req.auth.uid) || null;
-        const userRoom = io.to("user:" + String(userId));
-        userRoom.emit("wallet:updated", { uid, coins });
-        // A game result is sent only after the route has committed its authoritative
-        // wallet/round transaction and is about to return the successful response.
-        if (body && body.ok === true && body.gameId && body.roundId) {
-          userRoom.emit("game:result", {
-            gameId: String(body.gameId), roundId: String(body.roundId),
-            coins, bet: Number(body.bet) || 0, payout: Number(body.payout) || 0,
-            refunded: Number(body.refunded) || 0, outcome: body.outcome || null,
-            repeated: body.repeated === true, action: String(req.path || "").split("/").pop(),
-            serverTime: new Date().toISOString()
-          });
-        }
-      }
-    }
-    return sendJson(body);
-  };
-  next();
-});
-
-app.use("/api/games/rocket-crash/state", rateLimit({ windowMs: 60_000, limit: 360, standardHeaders: true, legacyHeaders: false }));
-app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, skip: req => req.path === "/rocket-crash/state" }), require("./routes/games"));
-app.use("/api/games", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/rocket-crash"));
 app.use("/api/rooms/ice-config", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/ice-config"));
 app.use("/api/rooms/livekit", rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }), require("./routes/livekit"));
 
@@ -142,17 +101,13 @@ async function start() {
   const HostAgencyTransfer = require("./models/HostAgencyTransfer");
   const AdminAuditLog = require("./models/AdminAuditLog");
   const Announcement = require("./models/Announcement");
-  const GameRound = require("./models/GameRound");
-  const RocketCrashRound = require("./models/RocketCrashRound");
-  const GameState = require("./models/GameState");
   // Permanently remove old room documents; personal v2 rooms are preserved.
   const { deleteLegacyRooms } = require("./utils/archive-legacy-rooms");
   const deletionResult = await deleteLegacyRooms(Room);
   console.log(`Legacy rooms deleted: ${deletionResult.deleted}`);
-  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
+  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
-  require("./utils/rocket-crash-settler").startRocketCrashSettler(io);
   httpServer.listen(port, "0.0.0.0", () => console.log(`MigoLive API + realtime listening on port ${port}`));
 }
 start().catch((error) => {

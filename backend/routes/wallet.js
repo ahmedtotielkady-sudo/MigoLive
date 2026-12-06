@@ -5,7 +5,6 @@ const crypto = require("crypto");
 function requestFingerprint(value) { return crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 const User = require("../models/User");
 const Room = require("../models/Room");
-const GameRound = require("../models/GameRound");
 const RoomPresence = require("../models/RoomPresence");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
@@ -347,16 +346,11 @@ router.get("/admin/overview", async (req, res) => {
     }
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const now = new Date();
-    const staleSince = new Date(Date.now() - 10 * 60 * 1000);
-    const [users, newUsers24h, activeUsers5m, openRooms, activeRounds, staleRounds10m, roundStats, games24h, livePresence, coins, grouped, recent, health] = await Promise.all([
+    const [users, newUsers24h, activeUsers5m, openRooms, livePresence, coins, grouped, recent, health] = await Promise.all([
       User.countDocuments({}),
       User.countDocuments({ createdAt: { $gte: since } }),
       User.countDocuments({ lastLoginAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) }, status: "active" }),
       Room.countDocuments({ status: "open" }),
-      GameRound.countDocuments({ status: "accepted" }),
-      GameRound.countDocuments({ status: "accepted", createdAt: { $lt: staleSince } }),
-      GameRound.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: "$status", count: { $sum: 1 }, bet: { $sum: "$bet" }, payout: { $sum: "$payout" } } }]),
-      GameRound.aggregate([{ $match: { createdAt: { $gte: since } } }, { $group: { _id: "$gameId", rounds: { $sum: 1 }, bet: { $sum: "$bet" }, payout: { $sum: "$payout" }, pending: { $sum: { $cond: [{ $eq: ["$status", "accepted"] }, 1, 0] } } } }, { $sort: { rounds: -1, _id: 1 } }]),
       RoomPresence.aggregate([{ $match: { expiresAt: { $gt: now } } }, { $group: { _id: null, connections: { $sum: 1 }, users: { $addToSet: "$userId" }, rooms: { $addToSet: "$roomCode" } } }, { $project: { _id: 0, connections: 1, uniqueUsers: { $size: "$users" }, activeRooms: { $size: "$rooms" } } }]),
       User.aggregate([{ $group: { _id: null, total: { $sum: { $ifNull: ["$coins", 0] } } } }]),
       WalletTransaction.aggregate([{ $group: { _id: "$type", count: { $sum: 1 }, amount: { $sum: "$amount" } } }]),
@@ -366,7 +360,7 @@ router.get("/admin/overview", async (req, res) => {
     const byType = {};
     for (const row of grouped) byType[row._id] = { count: row.count, amount: row.amount };
     const presence = livePresence[0] || { connections: 0, uniqueUsers: 0, activeRooms: 0 };
-    return res.json({ ok: true, users, newUsers24h, activeUsers5m, openRooms, activeRounds, staleRounds10m, liveRoomUsers: presence.uniqueUsers, liveRoomConnections: presence.connections, livePresenceRooms: presence.activeRooms, games24h: games24h.map(row => ({ gameId: row._id, rounds: row.rounds, bet: row.bet, payout: row.payout, pending: row.pending })), rounds24h: roundStats, totalCoins: Number(coins[0] && coins[0].total) || 0, byType, recent, server: health });
+    return res.json({ ok: true, users, newUsers24h, activeUsers5m, openRooms, liveRoomUsers: presence.uniqueUsers, liveRoomConnections: presence.connections, livePresenceRooms: presence.activeRooms, totalCoins: Number(coins[0] && coins[0].total) || 0, byType, recent, server: health });
   } catch (error) {
     return res.status(500).json({ ok: false, message: "تعذر تحميل إحصائيات لوحة المالك" });
   }

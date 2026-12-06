@@ -22,7 +22,6 @@ on:
       - "index.html"
       - "api-bridge.js"
       - "index.html"
-      - "games/**"
       - "api-bridge.js"
       - ".github/workflows/backend-tests.yml"
   workflow_dispatch:
@@ -53,7 +52,6 @@ jobs:
           node --check backend/routes/admin-users.js
           node --check backend/models/User.js
           node --check backend/test/agency-owner-manager-lookup.test.js
-          node --check backend/routes/games.js
           node --check backend/routes/gifts.js
           node --check backend/routes/wallet.js
           node --check backend/models/WalletTransaction.js
