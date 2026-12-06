@@ -66,3 +66,15 @@ test("Only the maintained LiveKit room bridge is loaded by the app", () => {
   assert.ok(!html.includes('<script src="room-voice.js"></script>'));
   assert.ok(html.indexOf(liveKitTag) < html.indexOf(bridgeTag));
 });
+
+
+test("Room microphone button toggles on/off and exposes its visual state", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.ok(bridge.includes("await setLocalMicrophone(!talk)"));
+  assert.ok(bridge.includes('button.setAttribute("aria-pressed", enabled ? "true" : "false")'));
+  assert.ok(bridge.includes('button.dataset.micState = enabled ? "on" : "off"'));
+  assert.ok(bridge.includes('button.classList.toggle("migo-mic-on", enabled)'));
+  assert.ok(bridge.includes('button.classList.toggle("migo-mic-off", !enabled)'));
+  assert.ok(bridge.includes('if (mic.dataset.busy === "true") return'));
+  assert.ok(bridge.includes('mic.disabled = true'));
+});
