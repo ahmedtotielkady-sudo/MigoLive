@@ -625,28 +625,92 @@
     }
   };
 
+  function paintMicToggle(button) {
+    if (!button) return;
+    const enabled = talk === true;
+    button.classList.toggle("migo-mic-on", enabled);
+    button.classList.toggle("migo-mic-off", !enabled);
+    button.setAttribute("aria-pressed", enabled ? "true" : "false");
+    button.setAttribute("aria-label", enabled ? "إغلاق المايك" : "فتح المايك");
+    button.title = enabled ? "اضغط لإغلاق المايك" : "اضغط لفتح المايك";
+    button.dataset.micState = enabled ? "on" : "off";
+  }
+
+  function installMicToggleAppearance() {
+    if (document.getElementById("migo-mic-toggle-appearance")) return;
+    const style = document.createElement("style");
+    style.id = "migo-mic-toggle-appearance";
+    style.textContent = `
+      body.inroom .room-compose #mic.migo-mic-off {
+        background:linear-gradient(145deg,#4a245f,#24102f)!important;
+        border:1px solid rgba(255,255,255,.3)!important;
+        box-shadow:0 2px 9px rgba(0,0,0,.45)!important;
+      }
+      body.inroom .room-compose #mic.migo-mic-on {
+        background:linear-gradient(145deg,#d94a58,#8d172d)!important;
+        border:1px solid #ffb1b8!important;
+        box-shadow:0 0 0 3px rgba(255,75,94,.18),0 0 16px rgba(255,65,83,.55)!important;
+      }
+      body.inroom #hostMic.migo-mic-on .host-mic-state {
+        color:#ff777f!important;text-shadow:0 0 10px #ff334f!important;
+      }
+      body.inroom #hostMic.migo-mic-off .host-mic-state {color:#ffe58a!important}
+      body.inroom #mic:disabled {opacity:.65!important}
+    `;
+    document.head.appendChild(style);
+  }
+
   const originalRenderRoom = renderRoom;
   renderRoom = function (container) {
     originalRenderRoom(container);
     if (!container || !container.isConnected) return;
+    installMicToggleAppearance();
     const badge = voiceBadge();
     if (badge && voiceSession && voiceSession.liveRoom) setVoiceStatus("الصوت المباشر متصل", true);
     const mic = container.querySelector("#mic");
-    if (mic) mic.onclick = async () => {
-      if (!voiceSession || !voiceSession.liveRoom) return toast("انتظر اتصال الصوت أولاً");
-      if (!room || (!room.seats.includes(me) && room.owner !== me)) return toast("اجلس على مقعد متحدث أولاً");
-      const muted = room.muted || [];
-      if (muted.includes(me)) return toast("تم كتمك من مالك الغرفة");
-      try { await setLocalMicrophone(!talk); }
-      catch (error) { toast(error.message || "تعذر تشغيل الميكروفون"); }
-    };
+    if (mic) {
+      paintMicToggle(mic);
+      mic.onclick = async () => {
+        if (mic.dataset.busy === "true") return;
+        if (!voiceSession || !voiceSession.liveRoom) return toast("انتظر اتصال الصوت أولاً");
+        if (!room || (!room.seats.includes(me) && room.owner !== me)) return toast("اجلس على مقعد متحدث أولاً");
+        const muted = room.muted || [];
+        if (muted.includes(me)) return toast("تم كتمك من مالك الغرفة");
+        mic.dataset.busy = "true";
+        mic.disabled = true;
+        try { await setLocalMicrophone(!talk); }
+        catch (error) { toast(error.message || "تعذر تشغيل الميكروفون"); }
+        finally {
+          const current = container.querySelector("#mic");
+          if (current) {
+            current.dataset.busy = "false";
+            current.disabled = false;
+            paintMicToggle(current);
+          }
+        }
+      };
+    }
     const host = container.querySelector("#hostMic");
-    if (host) host.onclick = async () => {
-      if (!room || (room.owner !== me && room.host !== me)) return toast("مايك المضيف مخصص لصاحب الغرفة أو المضيف المعتمد");
-      if (!voiceSession || !voiceSession.liveRoom) return toast("انتظر اتصال الصوت أولاً");
-      try { await setLocalMicrophone(!talk); }
-      catch (error) { toast(error.message || "تعذر تشغيل مايك المضيف"); }
-    };
+    if (host) {
+      paintMicToggle(host);
+      host.onclick = async () => {
+        if (host.dataset.busy === "true") return;
+        if (!room || (room.owner !== me && room.host !== me)) return toast("مايك المضيف مخصص لصاحب الغرفة أو المضيف المعتمد");
+        if (!voiceSession || !voiceSession.liveRoom) return toast("انتظر اتصال الصوت أولاً");
+        host.dataset.busy = "true";
+        host.disabled = true;
+        try { await setLocalMicrophone(!talk); }
+        catch (error) { toast(error.message || "تعذر تشغيل مايك المضيف"); }
+        finally {
+          const current = container.querySelector("#hostMic");
+          if (current) {
+            current.dataset.busy = "false";
+            current.disabled = false;
+            paintMicToggle(current);
+          }
+        }
+      };
+    }
     container.querySelectorAll("[data-s]").forEach(button => {
       button.onclick = async () => {
         if (!voiceSession) return toast("اتصال الغرفة غير جاهز");
