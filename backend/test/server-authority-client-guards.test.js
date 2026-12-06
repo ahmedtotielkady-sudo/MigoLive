@@ -51,3 +51,9 @@ test("room list never renders seeded local rooms when the server is unavailable"
   assert.match(bridge, /DB\.rooms = \[\];\s*m\.innerHTML = '<div class="card" role="status">جار تحميل الغرف من الخادم/);
   assert.match(bridge, /تعذر تحميل الغرف من الخادم/);
 });
+
+test("room navigation waits for the server to confirm membership", () => {
+  assert.match(bridge, /api\('\/rooms\/' \+ encodeURIComponent\(roomId\) \+ '\/join'/);
+  assert.match(bridge, /\.then\(\(\) => \{\s*localRoom\.serverMember = true;\s*nav\('room-' \+ roomId\);/);
+  assert.doesNotMatch(bridge, /nav\('room-' \+ roomId\);\s*api\('\/rooms\/'/);
+});
