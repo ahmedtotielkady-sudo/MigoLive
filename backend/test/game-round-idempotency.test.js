@@ -86,3 +86,17 @@ test("Rocket Crash is policy-gated and uses server-side settlement", () => {
   assert.ok(!html.includes("localStorage.getItem('cr-bal')"));
   assert.ok(!html.includes("bal+=10000"));
 });
+
+
+test("Rocket Crash rounds settle and broadcast while the player is outside the game", () => {
+  const settler = fs.readFileSync(path.join(root, "utils", "rocket-crash-settler.js"), "utf8");
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  assert.ok(server.includes('require("./utils/rocket-crash-settler").startRocketCrashSettler(io)'));
+  assert.ok(settler.includes('status: "accepted"'));
+  assert.ok(settler.includes('status: "lost"'));
+  assert.ok(settler.includes('userRoom.emit("game:result", payload)'));
+  assert.ok(settler.includes('userRoom.emit("wallet:updated"'));
+  assert.ok(settler.includes('if (!claimed.modifiedCount) continue'));
+  assert.ok(settler.includes('setInterval(settleDueRounds, intervalMs)'));
+  assert.ok(!settler.includes('"/rocket-crash/start"'));
+});
