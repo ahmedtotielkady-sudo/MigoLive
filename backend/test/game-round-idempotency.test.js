@@ -92,6 +92,7 @@ test("Rocket Crash is policy-gated and uses server-side settlement", () => {
 test("Rocket Crash rounds settle and broadcast while the player is outside the game", () => {
   const settler = fs.readFileSync(path.join(root, "utils", "rocket-crash-settler.js"), "utf8");
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  const bridge = fs.readFileSync(path.resolve(root, "..", "api-bridge.js"), "utf8");
   assert.ok(server.includes('require("./utils/rocket-crash-settler").startRocketCrashSettler(io)'));
   assert.ok(settler.includes('status: "accepted"'));
   assert.ok(settler.includes('status: "lost"'));
