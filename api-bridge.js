@@ -665,18 +665,16 @@
     if (!localRoom || !localRoom.serverBacked) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    nav('room-' + roomId);
+    card.setAttribute('aria-busy', 'true');
     api('/rooms/' + encodeURIComponent(roomId) + '/join', { method: 'POST', body: JSON.stringify({}) })
-      .then(() => { localRoom.serverMember = true; })
+      .then(() => {
+        localRoom.serverMember = true;
+        nav('room-' + roomId);
+      })
       .catch((error) => {
         toast(error.message || 'تعذر تأكيد دخول الغرفة');
-        if (room && Number(room.id) === roomId) {
-          leaveRoom(true);
-          tab = 'rooms';
-          try { history.replaceState(null, '', '#rooms'); } catch (_) {}
-          render();
-        }
-      });
+      })
+      .finally(() => card.removeAttribute('aria-busy'));
   }, true);
 
   // Direct messages are persisted by the API rather than the browser's local cache.
