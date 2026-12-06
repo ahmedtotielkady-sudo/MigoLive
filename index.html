@@ -2839,16 +2839,20 @@ function localVipPlansBind(){return false}
 function localSecurityHTML(){return `<div class="card"><b>سجل الأمان والنسخ الاحتياطي</b><p class="mu">تم إيقاف أدوات النسخ والاستيراد المحلية؛ إدارة الحسابات والأجهزة وسجل التدقيق يجب أن تتم من الخادم فقط.</p></div>`}
 function localSecurityBind(){return false}
 
-// Restore the last signed-in account after closing/reopening the app.
+// A local account key is only a hint. Never open authenticated screens until
+// the API bridge has revalidated the bearer token with GET /api/auth/me.
 try{
   const savedAccount=localStorage.getItem('mygo_remember_login')==='1'?localStorage.getItem('mygo_session'):null;
-  if(savedAccount && DB.users && DB.users[savedAccount] && !isBanned(DB.users[savedAccount])){
-    me=savedAccount;
-    start();
-  }else if(savedAccount){
-    localStorage.removeItem('mygo_session');
+  if(savedAccount){
+    if(localStorage.getItem('migolive_token')){
+      me=savedAccount;
+      window.__migoSessionRestorePending=true;
+    }else{
+      localStorage.removeItem('mygo_session');
+      localStorage.removeItem('mygo_remember_login');
+    }
   }
-}catch(e){console.warn('session restore failed',e)}
+}catch(e){console.warn('session restore deferred',e)}
 
 </script>
 
