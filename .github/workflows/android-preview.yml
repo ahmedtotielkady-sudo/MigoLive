@@ -24,11 +24,10 @@ on:
       - fix/owner-agency-server-database-live
       - fix/persist-staff-roles-on-server
       - fix/owner-agency-create-server-user-lookup
+      - fix/server-authority-and-duplicate-audit
   pull_request:
     paths:
       - "android/**"
-      - "index.html"
-      - "api-bridge.js"
       - "index.html"
       - "api-bridge.js"
       - "voice-room.js"
