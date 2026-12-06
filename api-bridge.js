@@ -1,10 +1,16 @@
 /* MigoLive production API bridge.
- * Authentication, wallet reads, rooms and direct messages use the Railway API.
- * Local UI data is only a presentation cache; server remains authoritative.
+ * Cloudflare Pages browsers use the same-origin Pages Function proxy to Railway.
+ * Native Capacitor builds use Railway directly; local UI data is never authoritative.
  */
 (() => {
   'use strict';
-  const API = 'https://migolive-api-production.up.railway.app/api';
+  const RAILWAY_API = 'https://migolive-api-production.up.railway.app/api';
+  const isNativeApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+  const host = String(window.location && window.location.hostname || '').toLowerCase();
+  const isPagesHost = host === 'migolive.pages.dev' || host.endsWith('.migolive.pages.dev');
+  // Use Pages proxy only on Pages-hosted web builds. APKs and local previews keep
+  // the known Railway origin so a missing Pages environment variable cannot break login.
+  const API = isPagesHost && !isNativeApp ? window.location.origin + '/api' : RAILWAY_API;
   const TOKEN_KEY = 'migolive_token';
   const DEVICE_KEY = 'migolive_device_id_v1';
   let deviceInfoPromise = null;
