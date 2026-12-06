@@ -38,3 +38,16 @@ test("owner member realtime event has exactly one API bridge subscription", () =
   const count = (bridge.match(/socket\.on\('owner:member-updated'/g) || []).length;
   assert.equal(count, 1);
 });
+
+test("remembered sessions are revalidated by the server before start", () => {
+  assert.match(html, /window\.__migoSessionRestorePending=true/);
+  assert.doesNotMatch(html, /if\(savedAccount && DB\.users && DB\.users\[savedAccount\].*?start\(\)/s);
+  assert.match(bridge, /if \(window\.__migoSessionRestorePending\)/);
+  assert.match(bridge, /api\('\/auth\/me'\)/);
+  assert.match(bridge, /await start\(\)/);
+});
+
+test("room list never renders seeded local rooms when the server is unavailable", () => {
+  assert.match(bridge, /DB\.rooms = \[\];\s*m\.innerHTML = '<div class="card" role="status">جار تحميل الغرف من الخادم/);
+  assert.match(bridge, /تعذر تحميل الغرف من الخادم/);
+});
