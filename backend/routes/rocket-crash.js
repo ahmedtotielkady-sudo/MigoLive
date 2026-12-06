@@ -136,7 +136,8 @@ router.get("/rocket-crash/state", async (req, res) => {
         return;
       }
       const phase = now < startAt ? "wait" : "fly";
-      const crashAt = Number(globalRound.crashAt);\n      const multiplier = phase === "wait" ? 1 : Math.min(engine.multiplierAt(startAt, now), crashAt);
+      const crashAt = Number(globalRound.crashAt);
+      const multiplier = phase === "wait" ? 1 : Math.min(engine.multiplierAt(startAt, now), crashAt);
       const hasBet = !!(round && round.status === "accepted");
       const hasCashed = !!(round && round.status === "settled");
       result = {
