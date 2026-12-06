@@ -36,7 +36,7 @@ async function currentGlobalRound(session) {
       if (error.code !== 11000) throw error;
       round = await RocketCrashRound.findById("global").session(session);
     }
-  } else if (round.status === "crashed") {
+  } else if (round.status === "crashed" && Date.now() - Number(round.crashedAt || 0) >= 2600) {
     const now = Date.now();
     round.roundId = crypto.randomUUID();
     round.startAt = now + engine.START_DELAY_MS;
