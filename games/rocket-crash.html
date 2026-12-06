@@ -136,8 +136,8 @@ async function go(){
  try{
   const r=await requestServer('start',{bet:amount});
   bal=Number(r.coins);syncServerClock(r.serverTime);roundId=String(r.roundId);serverStartAt=Number(r.startAt);roundCrashAt=Number(r.crashAt)||21.99;
-  bet={amt:Number(r.bet),st:'live',win:0};state=Date.now()<serverStartAt?'wait':'fly';
-  t0=performance.now()+(serverStartAt-Date.now());mult=1;cp=1;res='';
+  bet={amt:Number(r.bet),st:'live',win:0};state=serverNow()<serverStartAt?'wait':'fly';
+  t0=performance.now()+(serverStartAt-serverNow());mult=1;cp=1;res='';
   beep(520,.08,'triangle');ui();
  }catch(e){if(Number.isSafeInteger(Number(e.coins)))bal=Number(e.coins);charge(true);$('#np').textContent=e.message||'تعذر بدء الجولة'}finally{busy=false;ui()}
 }
@@ -194,7 +194,7 @@ async function pollServer(force=false){
    const nextRound=String(r.roundId||roundId);
    const nextPhase=r.phase==='wait'?'wait':'fly';
    serverStartAt=Number(r.startAt)||serverStartAt;roundCrashAt=Number(r.crashAt)||roundCrashAt;
-   if(nextRound!==roundId||nextPhase!==state){t0=performance.now()+(serverStartAt-Date.now());}
+   if(nextRound!==roundId||nextPhase!==state){t0=performance.now()+(serverStartAt-serverNow());}
    roundId=nextRound;state=nextPhase;mult=Number(r.multiplier)||1;
   }else if(r.crashed){handleCrash(Number(r.multiplier)||mult)}
   ui();
@@ -204,7 +204,7 @@ async function pollServer(force=false){
 function ov(){
  const m=$('#mult'),s=$('#sub');$('#stage').className='stage'+(state==='crash'?' crashed':'');let sub='';
  if(state==='wait'){
-  m.className='w';m.textContent=roundId&&serverStartAt>Date.now()?'الإقلاع بعد '+Math.max(0,(serverStartAt-Date.now())/1000).toFixed(1):'جاهز للجولة';
+  m.className='w';m.textContent=roundId&&serverStartAt>Date.now()?'الإقلاع بعد '+Math.max(0,(serverStartAt-serverNow())/1000).toFixed(1):'جاهز للجولة';
   sub=bet.st==='live'?'رهانك جاهز: '+fmt(bet.amt):bet.st==='cashed'?res:res||'ضع رهانك لبدء الجولة';
  }else{
   m.className='';m.textContent=(state==='crash'?cp:mult).toFixed(2)+'×';
@@ -295,7 +295,7 @@ $('#charge').onclick=()=>{nf.close();try{parent.postMessage({t:'wallet'},'*')}ca
 try{parent.postMessage({t:'get'},'*')}catch(e){}
 size();requestServer('state').then(r=>{
  if(Number.isSafeInteger(Number(r.coins)))bal=Number(r.coins);
- if(r.active){syncServerClock(r.serverTime);roundId=String(r.roundId||'');serverStartAt=Number(r.startAt)||0;roundCrashAt=Number(r.crashAt)||21.99;if(r.hasBet)bet={amt:Number(r.bet)||0,st:'live',win:0};else if(r.hasCashed)bet={amt:0,st:'cashed',win:0};else bet={amt:0,st:'none',win:0};state=r.phase==='wait'?'wait':'fly';mult=Number(r.multiplier)||1;t0=performance.now()+(serverStartAt-Date.now())}
+ if(r.active){syncServerClock(r.serverTime);roundId=String(r.roundId||'');serverStartAt=Number(r.startAt)||0;roundCrashAt=Number(r.crashAt)||21.99;if(r.hasBet)bet={amt:Number(r.bet)||0,st:'live',win:0};else if(r.hasCashed)bet={amt:0,st:'cashed',win:0};else bet={amt:0,st:'none',win:0};state=r.phase==='wait'?'wait':'fly';mult=Number(r.multiplier)||1;t0=performance.now()+(serverStartAt-serverNow())}
  else if(r.crashed)handleCrash(Number(r.multiplier)||1);
  ui();
 }).catch(e=>{res='تعذر تحميل رصيدك من المحفظة';ui()});
