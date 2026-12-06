@@ -110,7 +110,7 @@ router.post("/rocket-crash/start", async (req, res) => {
       }], { session });
       result = { roundId: round.roundId, coins: user.coins, bet, startAt, crashAt: Number(globalRound.crashAt), repeated: false };
     });
-    return res.json({ ok: true, gameId: "rocket-crash", ...result });
+    return res.json({ ok: true, gameId: "rocket-crash", ...result, serverTime: Date.now() });
   } catch (error) {
     return res.status(error.status || 500).json({
       ok: false, message: error.status ? error.message : "تعذر بدء الجولة"
