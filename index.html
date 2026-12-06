@@ -2273,8 +2273,7 @@ function rOwner(m){
   if(ot==='maintenance')body=maintenanceOwnerHTML();
   if(ot==='events')body=eventsOwnerHTML();
   if(ot==='tp')body=DB.topups.length?DB.topups.map((t,i)=>`<div class="card"><div class="row"><div class="grow"><b>${esc(DB.users[t.user]?DB.users[t.user].name:t.user)}</b> — ${t.amount} عملة<div class="mu">من: <span dir="ltr">${esc(t.from)}</span> · ${t.t}${t.pack?` · باقة ${fmt(t.pack.price)} ${esc(DB.settings.cur)}`:''}</div></div><span class="badge">${{pending:'جديد',ok:'مقبول',no:'مرفوض'}[t.status]}</span></div><img class="thumb" src="${esc(t.img)}" alt="إيصال">${t.status==='pending'?`<div class="row" style="margin-top:8px"><button class="btn s grow" data-tok="${i}">قبول وشحن</button><button class="btn r s grow" data-tno="${i}">رفض</button></div>`:''}</div>`).join(''):'<p class="mu">لا توجد طلبات شحن</p>';
-  if(ot==='set')body=`<div class="card"><b>رقم محفظة الشحن</b><div class="sp"></div><input class="in" id="sw" dir="ltr" inputmode="tel" value="${esc(DB.settings.wallet||'')}" placeholder="رقم المحفظة"><button class="btn g w" id="ssw">حفظ</button></div>
-
+  if(ot==='set')body=`<div class="card"><b>رقم محفظة الشحن</b><div class="sp"></div><input class="in" id="sw" dir="ltr" inputmode="tel" value="${esc(DB.settings.wallet||'')}" placeholder="رقم المحفظة"><button class="btn g w" id="ssw">حفظ</button></div>`;
   if(ot==='finance')body=ownerFinancialHTML();
   if(ot==='coins')body=`<div class="card"><b>منح عملات</b><div class="sp"></div><input class="in" id="tu" placeholder="اسم المستخدم"><input class="in" id="am" type="number" placeholder="العدد (سالب للخصم)"><div class="err" id="er"></div><button class="btn g w" id="go">تنفيذ</button></div>
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
