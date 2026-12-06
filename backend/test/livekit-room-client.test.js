@@ -56,3 +56,13 @@ test("LiveKit must be configured before the server grants a real microphone", ()
   assert.ok(realtime.includes('if (enabled && payload.transport === "livekit" && !livekit)'));
   assert.ok(route.includes('return res.status(503).json({ ok: false, message: "خدمة الصوت الجديدة غير مهيأة بعد" })'));
 });
+
+test("Only the maintained LiveKit room bridge is loaded by the app", () => {
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const liveKitTag = '<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"></script>';
+  const bridgeTag = '<script src="voice-room.js"></script>';
+  assert.ok(html.includes(liveKitTag));
+  assert.ok(html.includes(bridgeTag));
+  assert.ok(!html.includes('<script src="room-voice.js"></script>'));
+  assert.ok(html.indexOf(liveKitTag) < html.indexOf(bridgeTag));
+});
