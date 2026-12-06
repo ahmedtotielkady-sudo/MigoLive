@@ -1152,9 +1152,6 @@
       applySharedSettings(data, 'owner-save');
       return data;
     },
-      if (typeof enabled !== 'boolean') throw new Error('حالة اللعبة غير صحيحة');
-      return api('/game-control/' + encodeURIComponent(gameId), { method: 'PUT', body: JSON.stringify({ enabled }) });
-    },
     getUpdatePolicy: async () => api('/app-update/status'),
     saveUpdatePolicy: async policy => api('/app-update/policy', { method: 'PUT', body: JSON.stringify(policy || {}) }),
     getAppVersions: async () => api('/app-update/versions'),
