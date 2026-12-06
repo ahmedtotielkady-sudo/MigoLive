@@ -12,6 +12,11 @@ test("Android room UI loads the LiveKit and Socket.IO audio bridge", () => {
   assert.ok(workflow.includes("cp voice-room.js www/voice-room.js"));
   assert.ok(workflow.includes("android.permission.RECORD_AUDIO"));
   assert.ok(workflow.includes("android.permission.MODIFY_AUDIO_SETTINGS"));
+  const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  assert.ok(index.includes('<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"></script>'));
+  assert.ok(index.includes('<script src="voice-room.js"></script>'));
+  assert.ok(!index.includes('<script src="room-voice.js"></script>'));
+  assert.ok(index.indexOf("livekit-client@2.25.0") < index.indexOf('src="voice-room.js"'));
   assert.ok(bridge.includes("window.io(origin"));
   assert.ok(bridge.includes('"/rooms/livekit/" + session.roomCode + "/token"'));
   assert.ok(!bridge.includes('apiRequest("/rooms/" + roomCode + "/join"'));
