@@ -1340,6 +1340,9 @@
         socket.on('game:result',payload=>{
           if(!payload||!payload.gameId)return;
           window.dispatchEvent(new CustomEvent('migo:game-result',{detail:payload}));
+          if(payload.gameId==='rocket-crash'&&payload.crashed===true&&typeof toast==='function'){
+            toast('🚀 انتهت جولة الصاروخ تلقائيًا عند '+Number(payload.multiplier||1).toFixed(2)+'x');
+          }
           // Keep any open game iframe's displayed balance aligned with the server result.
           if(Number.isSafeInteger(Number(payload.coins))&&Number(payload.coins)>=0){
             document.querySelectorAll('iframe').forEach(frame=>{
