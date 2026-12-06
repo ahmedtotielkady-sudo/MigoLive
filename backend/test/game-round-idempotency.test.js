@@ -137,3 +137,17 @@ test("Rocket Crash debits, cashouts, and refunds are recorded against the same s
   assert.ok(route.includes("beforeBalance: user.coins - round.bet, afterBalance: user.coins"));
   assert.ok(route.includes('Wallet.updateOne(\n        { userId: user._id }, { $set: { balance: user.coins } }'));
 });
+
+
+test("Rocket Crash uses a fresh random crash point strictly below 22x", () => {
+  const engine = require("../game-engines/rocket-crash");
+  const outcomes = new Set();
+  for (let i = 0; i < 5000; i++) {
+    const crashPoint = engine.generateCrashPoint();
+    assert.ok(crashPoint >= 1 && crashPoint < 22, "crash point must stay in [1x, 22x)");
+    outcomes.add(crashPoint);
+  }
+  assert.equal(engine.MAX_MULTIPLIER, 21.99);
+  assert.ok(outcomes.size > 100, "crash points should vary randomly between rounds");
+  assert.ok(engine.multiplierAt(0, 10 ** 9) < 22, "flight multiplier must never reach 22x");
+});
