@@ -57,3 +57,22 @@ The existence of a route is not proof that every UI action uses it or that produ
 - No duplicate route handlers or repeated long-lived socket subscriptions.
 - Cross-device tests verify identical balances, roles, room presence, gifts and statistics.
 - Do not merge or deploy until backend checks and Android build pass.
+
+
+## Additional hardening applied in PR #209
+
+- Removed the client-side gift fallback that debited the sender, credited local recipient statistics, calculated agency commission, and wrote local gift history when the room was not server-backed. Gift sends now fail closed with a clear message unless the server-backed flow succeeds.
+- Disabled the local random Lucky Gift payout path. The client no longer generates a random multiplier or changes a user's balance for that feature. It remains unavailable until a server-owned, idempotent game settlement endpoint is implemented and tested.
+- Disabled local host-application approval and role mutation.
+- Disabled local referral approval/reward crediting. Referral rewards must be approved and credited by a single server-side idempotent transaction.
+- Disabled local VIP plan price/term/perk writes. VIP administration and subscriptions remain blocked until their MongoDB models and owner/user APIs are implemented.
+- Removed local account database export/import controls from the security screen so a device backup cannot be mistaken for a server backup or imported as account authority.
+
+## Remaining blockers — not completed by this PR
+
+- The legacy `mygo` localStorage database is still initialized and written by the UI for presentation and legacy screen state. It has not been removed because many screens still read from it and a complete migration/import path has not been built.
+- Session startup still has legacy local account restoration code. The API bridge revalidates a stored token against `/auth/me`, but the bootstrap path should be consolidated so no screen becomes authenticated solely from the local `mygo_session` key.
+- Room membership, seats, chat, host state, and profile/preferences still need a systematic pass to ensure every mutation waits for a successful server response. Offline behavior must fail closed for business actions.
+- The agency gift update event is subscribed from two screen contexts; this PR removed the exact duplicate owner-member listener, but a shared socket dispatcher with screen-scoped cleanup is still needed for agency gift updates.
+- Recharge request submission/receipt storage, approval, and the resulting credit path need end-to-end verification on the live API and MongoDB transaction semantics.
+- No automated workflow run was attached to the PR head at the time of this update. This PR remains draft and must not be merged or deployed until CI, backend tests, Android build, and cross-device tests pass.
