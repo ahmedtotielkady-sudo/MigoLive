@@ -78,7 +78,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:start}
 .tbw{overflow-x:auto}
 .badge{background:var(--gd);color:#1a0a00;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:700}
-.wheel{width:180px;height:180px;border-radius:50%;margin:16px auto;border:4px solid var(--gd);background:conic-gradient(#7c3aed 0 60deg,#ffc24a 0 120deg,#a855f7 0 180deg,#f59e0b 0 240deg,#4c1d95 0 300deg,#a3e635 0 360deg);transition:transform 3s cubic-bezier(.2,.8,.2,1)}
+
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--pu2);padding:10px 18px;border-radius:12px;z-index:9;max-width:90%}
 .sec{display:flex;gap:8px;flex-wrap:wrap}.thumb{display:block;max-width:100%;max-height:260px;border-radius:12px;margin-top:8px}.btn:disabled{opacity:.5}
 
@@ -1047,7 +1047,7 @@ const VBADGE=['','🔰','🥈','🥇','💠','👑','💎','🔥','⚡','🌟','
 const VCOL=['','','#cfd8e3','#ffc24a','#22d3ee','#ff4d8d','#a78bfa','#fb923c','#facc15','#34d399','#f472b6','#60a5fa','#f87171','#ffffff'];
 const VFRAME=VCOL.map((c,i)=>i<2?'':`border:3px solid ${c};box-shadow:0 0 ${8+i}px ${c}${i>=4?`,0 0 ${14+i*2}px ${VCOL[Math.min(13,i+2)]}`:''}`);
 const VDISC=[0,0,0,0,0,0,0,5,7,9,12,15,18,20];
-const VPERKS=['المميزات الأساسية: الغرف والدردشة والألعاب','شارة بجانب الاسم','+ إطار فضي حول الصورة','+ إطار ذهبي · مؤثر دخول وإشعار في الغرفة','+ أولوية الصعود على المايك · اسم بلون ذهبي','+ حماية من الطرد والكتم من أدمن الغرفة','+ إطار متوهج مميز','+ خصم 5% على الهدايا','+ خصم 7% على الهدايا','+ خصم 9% على الهدايا','+ خصم 12% على الهدايا','+ خصم 15% على الهدايا','+ خصم 18% على الهدايا','+ خصم 20% على الهدايا · أعلى مستوى'];
+const VPERKS=['المميزات الأساسية: الغرف والدردشة','شارة بجانب الاسم','+ إطار فضي حول الصورة','+ إطار ذهبي · مؤثر دخول وإشعار في الغرفة','+ أولوية الصعود على المايك · اسم بلون ذهبي','+ حماية من الطرد والكتم من أدمن الغرفة','+ إطار متوهج مميز','+ خصم 5% على الهدايا','+ خصم 7% على الهدايا','+ خصم 9% على الهدايا','+ خصم 12% على الهدايا','+ خصم 15% على الهدايا','+ خصم 18% على الهدايا','+ خصم 20% على الهدايا · أعلى مستوى'];
 function vipNeedDef(l){if(l<=3)return[0,1e6,3e6,6e6][l];const t=Math.floor((l-4)/3),i=(l-4)%3;return Math.round(1e7*Math.pow(5,t)*Math.pow(1+.3+.2*t,i))}
 const vipRewDef=l=>Math.max(1000,Math.round(vipNeedDef(l)*.02/1000)*1000);
 const vipDayDef=l=>Math.max(100,Math.round(vipRewDef(l)/100/100)*100);
@@ -2713,23 +2713,15 @@ function ownerDashboardBind(m){
         const data=await window.migoApi('/wallet/admin/overview');
         recent.textContent=fmt(data.activeUsers5m||0);
         rooms.textContent=fmt(data.openRooms||0);
-        rounds.textContent=fmt(data.activeRounds||0);
         db.textContent=data.server?.database==='connected'?'متصلة':'غير متصلة';
         if(liveUsers)liveUsers.textContent=fmt(data.liveRoomUsers||0);
         if(liveConnections)liveConnections.textContent=fmt(data.liveRoomConnections||0);
         if(liveRooms)liveRooms.textContent=fmt(data.livePresenceRooms||0);
-        if(stale)stale.textContent=fmt(data.staleRounds10m||0);
-        if(games){
-          const rows=Array.isArray(data.games24h)?data.games24h:[];
-          games.innerHTML=rows.map(x=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(x.gameId)} · ${fmt(x.rounds)} جولة</span><span>رهانات ${fmt(x.bet)} · جوائز ${fmt(x.payout)} · معلقة ${fmt(x.pending)}</span></div>`).join('')||'لا توجد جولات ألعاب خلال آخر 24 ساعة';
-        }
       }catch(error){
-        recent.textContent=rooms.textContent=rounds.textContent=db.textContent='تعذر التحميل';
+        recent.textContent=rooms.textContent=db.textContent='تعذر التحميل';
         if(liveUsers)liveUsers.textContent='تعذر التحميل';
         if(liveConnections)liveConnections.textContent='تعذر التحميل';
         if(liveRooms)liveRooms.textContent='تعذر التحميل';
-        if(stale)stale.textContent='تعذر التحميل';
-        if(games)games.textContent='تعذر تحميل نشاط الألعاب';
       }
     };
     refreshOverview();
