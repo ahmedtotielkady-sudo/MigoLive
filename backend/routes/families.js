@@ -62,7 +62,7 @@ router.get("/mine", async (req, res, next) => {
     const family = await Family.findOne({ members: user._id })
       .populate("leader", "uid displayName avatar")
       .populate("members", "uid displayName avatar").lean();
-    res.json({ ok: true, family: family ? publicFamily(family) : null });
+    res.json({ ok: true, isLeader: !!(family && String(family.leader && family.leader._id || family.leader) === String(user._id)), family: family ? publicFamily(family) : null });
   } catch (e) { next(e); }
 });
 
