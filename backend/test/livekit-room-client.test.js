@@ -83,3 +83,18 @@ test("Room microphone button toggles on/off and exposes its visual state", () =>
   assert.ok(bridge.includes('if (mic.dataset.busy === "true") return'));
   assert.ok(bridge.includes('mic.disabled = true'));
 });
+
+
+test("LiveKit disconnect revokes the server mic lease while retaining reconnect intent", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.ok(bridge.includes('emitAck(session.socket, "mic:state", { enabled: false, transport: "livekit" }).catch(() => {})'));
+  assert.ok(bridge.includes("if (session.wantMic === true)"));
+  assert.ok(bridge.includes("if (session.wantMic) await setLocalMicrophone(true)"));
+});
+
+test("The mic can be muted through the server while LiveKit media is disconnected", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  assert.ok(bridge.includes('if (enabled && !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد")'));
+  assert.ok(bridge.includes('if (session.liveRoom) {\n        try { await session.liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}'));
+  assert.ok(bridge.includes('const response = await emitAck(session.socket, "mic:state", { enabled: enabled === true, transport: "livekit" })'));
+});
