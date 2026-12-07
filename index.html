@@ -1870,7 +1870,10 @@ async function rFamily(m){
       const d=await window.migoApi('/families/mine'),x=d.family;
       if(!x){box.innerHTML='<p class="mu">أنت لست عضواً في عائلة حالياً.</p>';return}
       const leader=typeof x.leader==='object'?(x.leader.displayName||x.leader.uid):'قائد العائلة';
-      box.innerHTML='<div class="card"><b>عائلتي: '+safe(x.name)+'</b><div class="mu">القائد: '+safe(leader)+' · الأعضاء: '+(Number(x.memberCount)||0)+'</div><div id="family-requests"></div></div>';
+      const members=Array.isArray(x.members)?x.members:[];
+      const memberHtml=members.map(u=>'<div class="row" style="gap:8px;padding:5px 0">'+(u.avatar?'<img src="'+safe(u.avatar)+'" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover">':'')+'<span class="grow">'+safe(u.displayName||u.uid||'عضو')+'</span>'+(String(u._id||u)===String(x.leader&&x.leader._id||x.leader)?'<span class="badge">القائد</span>':'')+'</div>').join('');
+      box.innerHTML='<div class="card"><b>عائلتي: '+safe(x.name)+'</b><div class="mu">القائد: '+safe(leader)+' · الأعضاء: '+(Number(x.memberCount)||0)+'</div><div class="sp"></div><b>أعضاء العائلة</b>'+ (memberHtml||'<div class="mu">لا يوجد أعضاء</div>') + (d.isLeader?'':'<button class="btn o s" id="family-leave">مغادرة العائلة</button>') + '<div id="family-requests"></div></div>';
+      if(!d.isLeader){const leave=$('#family-leave');if(leave)leave.onclick=async()=>{if(!confirm('هل تريد مغادرة العائلة؟'))return;leave.disabled=true;try{await window.migoApi('/families/'+encodeURIComponent(x.id)+'/leave',{method:'POST',body:JSON.stringify({})});toast('غادرت العائلة');await loadMine();await loadDirectory()}catch(e){toast(e.message);leave.disabled=false}}}
       if(d.isLeader){
         const r=await window.migoApi('/families/'+encodeURIComponent(x.id)+'/requests'),el=$('#family-requests');
         el.innerHTML=(r.requests||[]).map(z=>'<div class="row"><span class="grow">'+safe(z.user&&(z.user.displayName||z.user.uid)||'مستخدم')+'</span><button class="btn g s" data-family-decision="accept" data-user="'+safe(z.user&&z.user._id||'')+'">قبول</button><button class="btn o s" data-family-decision="reject" data-user="'+safe(z.user&&z.user._id||'')+'">رفض</button></div>').join('')||'<div class="mu">لا توجد طلبات انضمام جديدة</div>';
