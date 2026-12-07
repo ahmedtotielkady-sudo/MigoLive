@@ -153,6 +153,20 @@
       lk.on(events.Disconnected, () => {
         if (session.closing || voiceSession !== session) return;
         session.liveRoom = null;
+        // Revoke the server-side mic lease immediately while preserving the
+        // user's intent so publishing can resume after LiveKit reconnects.
+        if (session.wantMic === true) {
+          emitAck(session.socket, "mic:state", { enabled: false, transport: "livekit" }).catch(() => {});
+          talk = false;
+          if (room) {
+            room.talkingUsers = (room.talkingUsers || []).filter(key => key !== me);
+            if (room.owner === me) {
+              room.hostTalk = false;
+              room.hostUser = null;
+            }
+            renderRoom(document.querySelector("#room-float-panel"));
+          }
+        }
         setVoiceStatus("انقطع الصوت — جارٍ إعادة الاتصال تلقائيًا", false);
         if (session.liveKitRetryTimer) clearTimeout(session.liveKitRetryTimer);
         const attempt = session.liveKitRetryCount || 0;
@@ -416,10 +430,15 @@
 
   async function setLocalMicrophone(enabled) {
     const session = voiceSession;
-    if (!session || !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد");
+    if (!session) throw new Error("اتصال الغرفة غير جاهز");
+    // Turning the mic off is a server action too; it must still work when
+    // LiveKit media has disconnected so the lease/publish permission is revoked.
+    if (enabled && !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد");
     if (!enabled) {
       session.wantMic = false;
-      try { await session.liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
+      if (session.liveRoom) {
+        try { await session.liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}
+      }
     }
     const response = await emitAck(session.socket, "mic:state", { enabled: enabled === true, transport: "livekit" });
     if (enabled && response.enabled !== true) throw new Error("المايك مكتوم أو لا تملك مقعد متحدث صالحًا");
