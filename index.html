@@ -1857,7 +1857,7 @@ async function rFamily(m){
       if(!x){box.innerHTML='<p class="mu">أنت لست عضواً في عائلة حالياً.</p>';return}
       const leader=typeof x.leader==='object'?(x.leader.displayName||x.leader.uid):'قائد العائلة';
       box.innerHTML='<div class="card"><b>عائلتي: '+safe(x.name)+'</b><div class="mu">القائد: '+safe(leader)+' · الأعضاء: '+(Number(x.memberCount)||0)+'</div><div id="family-requests"></div></div>';
-      if(x.leader&&String(x.leader._id||x.leader.id)===String((window.migoCurrentServerUser||{}).id||'')){
+      if(d.isLeader){
         const r=await window.migoApi('/families/'+encodeURIComponent(x.id)+'/requests'),el=$('#family-requests');
         el.innerHTML=(r.requests||[]).map(z=>'<div class="row"><span class="grow">'+safe(z.user&&(z.user.displayName||z.user.uid)||'مستخدم')+'</span><button class="btn g s" data-family-decision="accept" data-user="'+safe(z.user&&z.user._id||'')+'">قبول</button><button class="btn o s" data-family-decision="reject" data-user="'+safe(z.user&&z.user._id||'')+'">رفض</button></div>').join('')||'<div class="mu">لا توجد طلبات انضمام جديدة</div>';
         el.querySelectorAll('[data-family-decision]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await window.migoApi('/families/'+encodeURIComponent(x.id)+'/requests/'+encodeURIComponent(b.dataset.user),{method:'PATCH',body:JSON.stringify({decision:b.dataset.familyDecision})});toast('تم تحديث الطلب');await loadMine()}catch(e){toast(e.message);b.disabled=false}});
