@@ -1833,7 +1833,7 @@ function rMsgs(m){
   m.querySelectorAll('[data-shortcut]').forEach(b=>b.onclick=()=>nav(b.dataset.shortcut));
   window.migoApi('/families/notifications').then(d=>{
     const n=Number(d.unread)||0;
-    ['family','notes'].forEach(k=>{const b=m.querySelector('[data-shortcut="'+k+'"]');if(!b)return;let badge=b.querySelector('.family-unread');if(n>0){if(!badge){badge=document.createElement('i');badge.className='family-unread nb';b.appendChild(badge)}badge.textContent=n>99?'99+':String(n);badge.style.display='flex'}else if(badge)badge.remove()});
+    ['family'].forEach(k=>{const b=m.querySelector('[data-shortcut="'+k+'"]');if(!b)return;let badge=b.querySelector('.family-unread');if(n>0){if(!badge){badge=document.createElement('i');badge.className='family-unread nb';b.appendChild(badge)}badge.textContent=n>99?'99+':String(n);badge.style.display='flex'}else if(badge)badge.remove()});
   }).catch(()=>{});
   $('#msg-find').onclick=()=>{const id=String($('#msg-id').value||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(!id)return toast('اكتب ID المستخدم');const found=Object.entries(DB.users).find(([key,user])=>String(user.uid)===id&&key!==me);if(!found)return toast('لم يتم العثور على مستخدم بهذا الـ ID');dmTo=found[0];render()};
   if($('#sm'))$('#sm').onclick=()=>{const v=$('#tx').value.trim(),to=dmTo;if(!to||!DB.users[to]||to===me)return toast('ابحث عن المستخدم أولاً');if((U().blocked||[]).includes(to)||(DB.users[to].blocked||[]).includes(me))return toast('لا يمكن إرسال رسالة لهذا المستخدم');if(!v)return toast('اكتب الرسالة');DB.msgs.push({from:me,to,m:v,t:now()});notify(to,`رسالة جديدة من ${U().name}`,'msg');sfx('msg');save();render()};
