@@ -35,8 +35,10 @@ test("family notifications persist and support unread counts and read receipts",
   assert.match(route, /FamilyNotification\.create/);
 });
 
-test("message shortcuts open the family screen and family UI uses server API", () => {
-  for (const target of ["agency", "hostperf", "family", "notes"]) assert.ok(html.includes('data-shortcut="' + target + '"'));
+test("duplicate message-page shortcuts are removed while family UI remains server-backed", () => {
+  assert.doesNotMatch(html, /data-shortcut=/);
+  assert.match(html, /id="msg-nb"/);
+  assert.match(html, /function rMsgs\(m\)[\s\S]*?msgBadge\.style\.display='none'/);
   assert.match(html, /async function rFamily\(m\)/);
   assert.match(html, /window\.migoApi\('\/families/);
   assert.match(html, /أعضاء العائلة/);
