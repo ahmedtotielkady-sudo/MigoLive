@@ -39,4 +39,6 @@ test("message shortcuts open the family screen and family UI uses server API", (
   for (const target of ["agency", "hostperf", "family", "notes"]) assert.ok(html.includes('data-shortcut="' + target + '"'));
   assert.match(html, /async function rFamily\(m\)/);
   assert.match(html, /window\.migoApi\('\/families/);
+  assert.match(html, /أعضاء العائلة/);
+  assert.match(html, /\/leave/);
 });
