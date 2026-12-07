@@ -10,7 +10,7 @@ router.use(requireAuth);
 
 async function actor(req) {
   const user = await User.findById(req.auth.sub).select("_id uid displayName avatar status").lean();
-  if (!user || user.status !== "active") throw Object.assign(new Error("الحساب غير نشط"), { status: 401 });
+  if (!user || user.status === "banned") throw Object.assign(new Error("الحساب غير نشط"), { status: 401 });
   return user;
 }
 function publicFamily(row) {
