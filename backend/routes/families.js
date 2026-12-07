@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const requireAuth = require("../middleware/requireAuth");
 const Family = require("../models/Family");
 const User = require("../models/User");
+const FamilyNotification = require("../models/FamilyNotification");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -20,6 +21,28 @@ function publicFamily(row) {
     requestCount: row.requests.length, createdAt: row.createdAt
   };
 }
+
+// Durable family notification inbox.
+router.get("/notifications", async (req, res, next) => {
+  try {
+    const user = await actor(req);
+    const unread = await FamilyNotification.countDocuments({ user: user._id, readAt: null });
+    const rows = await FamilyNotification.find({ user: user._id }).sort({ createdAt: -1 }).limit(50)
+      .populate("actor", "uid displayName avatar").lean();
+    res.json({ ok: true, unread, notifications: rows });
+  } catch (e) { next(e); }
+});
+
+router.patch("/notifications/read", async (req, res, next) => {
+  try {
+    const user = await actor(req);
+    const ids = Array.isArray(req.body.ids) ? req.body.ids.filter(mongoose.isValidObjectId).slice(0, 50) : [];
+    const filter = { user: user._id, readAt: null };
+    if (ids.length) filter._id = { $in: ids };
+    const result = await FamilyNotification.updateMany(filter, { $set: { readAt: new Date() } });
+    res.json({ ok: true, modified: result.modifiedCount, unread: await FamilyNotification.countDocuments({ user: user._id, readAt: null }) });
+  } catch (e) { next(e); }
+});
 
 // Public directory (authenticated users only).
 router.get("/", async (req, res, next) => {
@@ -79,6 +102,7 @@ router.post("/:id/requests", async (req, res, next) => {
     if (family.requests.some(x => String(x.user) === String(user._id))) return res.status(409).json({ ok: false, message: "طلبك قيد المراجعة بالفعل" });
     family.requests.push({ user: user._id });
     await family.save();
+    await FamilyNotification.create({ user: family.leader, family: family._id, type: "join_request", title: "طلب انضمام جديد", message: user.displayName + " طلب الانضمام إلى " + family.name, actor: user._id });
     const io = req.app.get("io");
     if (io) io.to("user:" + String(family.leader)).emit("family:request", { familyId: String(family._id), familyName: family.name, userId: String(user._id), displayName: user.displayName });
     res.status(201).json({ ok: true, requested: true });
@@ -105,6 +129,7 @@ router.patch("/:id/requests/:userId", async (req, res, next) => {
     }
     family.requests.splice(index, 1);
     await family.save();
+    await FamilyNotification.create({ user: userId, family: family._id, type: decision === "accept" ? "request_accepted" : "request_rejected", title: decision === "accept" ? "تم قبول طلبك" : "تم رفض طلبك", message: decision === "accept" ? "تم قبول انضمامك إلى " + family.name : "لم تتم الموافقة على انضمامك إلى " + family.name, actor: user._id });
     const io = req.app.get("io");
     if (io) io.to("user:" + userId).emit("family:request-result", { familyId: String(family._id), familyName: family.name, decision });
     res.json({ ok: true, decision, family: publicFamily(family.toObject()) });
