@@ -1818,7 +1818,7 @@ function rGames(m){
   window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});
 }
 function rMsgs(m){
-  let readChanged=false;DB.notes.forEach(n=>{if(n.to===me&&n.type==='msg'&&!n.read){n.read=true;readChanged=true}});if(readChanged)save();
+  let readChanged=false;DB.notes.forEach(n=>{if(n.to===me&&n.type==='msg'&&!n.read){n.read=true;readChanged=true}});if(readChanged)save();const msgBadge=$('#msg-nb');if(msgBadge){msgBadge.textContent='';msgBadge.style.display='none'}
   const mine=DB.msgs.filter(x=>(x.to===me||x.from===me)&&!(U().blocked||[]).includes(x.from));
   const target=dmTo&&DB.users[dmTo]?DB.users[dmTo]:null;
   m.innerHTML=`<div class="card"><b>🔎 البحث عن مستخدم بالـ ID</b><div class="sp"></div><div class="row"><input class="in grow" id="msg-id" inputmode="numeric" dir="ltr" placeholder="اكتب ID المستخدم"><button class="btn s" id="msg-find">بحث</button></div><div id="msg-found" class="mu" style="margin-top:8px">${target?'المحادثة مع: '+esc(target.name)+' · ID: '+esc(target.uid):'ابحث عن المستخدم لبدء محادثة مباشرة'}</div></div>
