@@ -1818,23 +1818,12 @@ function rGames(m){
   window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});
 }
 function rMsgs(m){
-  const shortcuts='<div class="gg" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px">'+
-    '<button class="gt" data-shortcut="agency"><span class="gi">🏢</span><b style="font-size:12px">مساعد الوكالة</b></button>'+
-    '<button class="gt" data-shortcut="hostperf"><span class="gi">📈</span><b style="font-size:12px">مساعد النشاط</b></button>'+
-    '<button class="gt" data-shortcut="family"><span class="gi">👨‍👩‍👧</span><b style="font-size:12px">العائلة</b></button>'+
-    '<button class="gt" data-shortcut="notes"><span class="gi">📢</span><b style="font-size:12px">إشعارات النظام</b></button></div>';
-
   const mine=DB.msgs.filter(x=>(x.to===me||x.from===me)&&!(U().blocked||[]).includes(x.from));
   const target=dmTo&&DB.users[dmTo]?DB.users[dmTo]:null;
-  m.innerHTML=shortcuts+`<div class="card"><b>🔎 البحث عن مستخدم بالـ ID</b><div class="sp"></div><div class="row"><input class="in grow" id="msg-id" inputmode="numeric" dir="ltr" placeholder="اكتب ID المستخدم"><button class="btn s" id="msg-find">بحث</button></div><div id="msg-found" class="mu" style="margin-top:8px">${target?'المحادثة مع: '+esc(target.name)+' · ID: '+esc(target.uid):'ابحث عن المستخدم لبدء محادثة مباشرة'}</div></div>
+  m.innerHTML=`<div class="card"><b>🔎 البحث عن مستخدم بالـ ID</b><div class="sp"></div><div class="row"><input class="in grow" id="msg-id" inputmode="numeric" dir="ltr" placeholder="اكتب ID المستخدم"><button class="btn s" id="msg-find">بحث</button></div><div id="msg-found" class="mu" style="margin-top:8px">${target?'المحادثة مع: '+esc(target.name)+' · ID: '+esc(target.uid):'ابحث عن المستخدم لبدء محادثة مباشرة'}</div></div>
   ${target?`<div class="card"><b>إرسال رسالة إلى ${esc(target.name)} · ID: ${esc(target.uid)}</b><div class="sp"></div><div class="row"><input class="in grow" id="tx" placeholder="اكتب رسالتك" maxlength="300"><button class="btn s" id="sm">إرسال</button></div></div>`:''}
   <b>المحادثات</b><div class="sp"></div>
   ${mine.length?mine.slice().reverse().map(x=>{const other=x.from===me?x.to:x.from;const person=DB.users[other];return `<div class="card"><b>${x.from===me?'إلى: ':'من: '}${esc(person?person.name:other)}</b> <span class="mu">${esc(x.t||'')}</span><div>${esc(x.m||'')}</div></div>`}).join(''):'<p class="mu" style="text-align:center;padding:30px">لا توجد رسائل</p>'}`;
-  m.querySelectorAll('[data-shortcut]').forEach(b=>b.onclick=()=>nav(b.dataset.shortcut));
-  window.migoApi('/families/notifications').then(d=>{
-    const n=Number(d.unread)||0;
-    ['family'].forEach(k=>{const b=m.querySelector('[data-shortcut="'+k+'"]');if(!b)return;let badge=b.querySelector('.family-unread');if(n>0){if(!badge){badge=document.createElement('i');badge.className='family-unread nb';b.appendChild(badge)}badge.textContent=n>99?'99+':String(n);badge.style.display='flex'}else if(badge)badge.remove()});
-  }).catch(()=>{});
   $('#msg-find').onclick=()=>{const id=String($('#msg-id').value||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(!id)return toast('اكتب ID المستخدم');const found=Object.entries(DB.users).find(([key,user])=>String(user.uid)===id&&key!==me);if(!found)return toast('لم يتم العثور على مستخدم بهذا الـ ID');dmTo=found[0];render()};
   if($('#sm'))$('#sm').onclick=()=>{const v=$('#tx').value.trim(),to=dmTo;if(!to||!DB.users[to]||to===me)return toast('ابحث عن المستخدم أولاً');if((U().blocked||[]).includes(to)||(DB.users[to].blocked||[]).includes(me))return toast('لا يمكن إرسال رسالة لهذا المستخدم');if(!v)return toast('اكتب الرسالة');DB.msgs.push({from:me,to,m:v,t:now()});notify(to,`رسالة جديدة من ${U().name}`,'msg');sfx('msg');save();render()};
 }
