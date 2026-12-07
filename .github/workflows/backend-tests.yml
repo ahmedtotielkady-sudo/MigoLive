@@ -61,6 +61,10 @@ jobs:
           node --check backend/test/owner-live-monitoring.test.js
           node --check backend/routes/announcements.js
           node --check backend/models/Announcement.js
+          node --check backend/models/Family.js
+          node --check backend/models/FamilyNotification.js
+          node --check backend/routes/families.js
+          node --check backend/test/family-system.test.js
       - name: Run backend tests
         working-directory: backend
         run: npm test

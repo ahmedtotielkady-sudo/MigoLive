@@ -106,6 +106,7 @@ app.use("/api/announcements", rateLimit({ windowMs: 60_000, limit: 30, standardH
 app.use("/api/admin/devices", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/admin-devices"));
 app.use("/api/admin/audit", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/admin-audit"));
 app.use("/api/agencies", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/agencies"));
+app.use("/api/families", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/families"));
 
 app.use("/api/users", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), require("./routes/users"));
 
@@ -142,6 +143,8 @@ async function start() {
   const HostAgencyTransfer = require("./models/HostAgencyTransfer");
   const AdminAuditLog = require("./models/AdminAuditLog");
   const Announcement = require("./models/Announcement");
+  const Family = require("./models/Family");
+  const FamilyNotification = require("./models/FamilyNotification");
   const GameRound = require("./models/GameRound");
   const RocketCrashRound = require("./models/RocketCrashRound");
   const GameState = require("./models/GameState");
@@ -149,7 +152,7 @@ async function start() {
   const { deleteLegacyRooms } = require("./utils/archive-legacy-rooms");
   const deletionResult = await deleteLegacyRooms(Room);
   console.log(`Legacy rooms deleted: ${deletionResult.deleted}`);
-  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init()]);
+  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init(), Family.init(), FamilyNotification.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
   require("./utils/rocket-crash-settler").startRocketCrashSettler(io);

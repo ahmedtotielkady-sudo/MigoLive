@@ -1009,7 +1009,7 @@ addEventListener('message',e=>{const d=e.data;
   }
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
 function rImg(f,mx,cb){if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};im.onerror=()=>toast('الملف ليس صورة');im.src=rd.result};rd.readAsDataURL(f)}
-const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security'];
+const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security','family'];
 function nav(h){const roomRoute=typeof h==='string'&&/^room-\d+$/.test(h);if(roomRoute){if(location.hash.slice(1)!==h){try{history.pushState({migoRoom:true},'','#'+h)}catch(e){location.hash=h}}route();return}if(!TABS.includes(h)||h===tab)return;if(room){tab=h;render();return}tab=h;try{if(location.hash.slice(1)!==h)history.pushState(null,'','#'+h)}catch(e){}render()}
 function route(){if(!me)return;if(gameOn)return;const h=location.hash.slice(1),r=h.startsWith('room-')&&DB.rooms.find(x=>x.id==h.slice(5));
   if(r){roomMinimized=false;normRoom(r);const g=gate(r);if(g){toast(({kicked:'تم طردك من هذه الغرفة',vip:`غرفة VIP تتطلب مستوى ${r.vipMin} أو أعلى`,pass:'الغرفة مقفلة بكلمة مرور'})[g]);if(room)leaveRoom(true);tab='rooms';try{history.replaceState(null,'','#rooms')}catch(e){}return render()}
@@ -1071,8 +1071,8 @@ function render(){
   $('#mycoins').textContent=u.coins;
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const nn=DB.notes.filter(n=>n.to===me&&!n.read).length,nb=$('#nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security'].includes(tab)?'me':tab)&&!room));
-  const m=$('#main');document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping'].includes(tab));
-  ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity})[tab](m);
+  const m=$('#main');document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
+  ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity,family:rFamily})[tab](m);
   let roomFloat=$('#room-float');
   if(room){
     if(!roomFloat){roomFloat=document.createElement('div');roomFloat.id='room-float';roomFloat.innerHTML='<div id="room-float-panel" role="dialog" aria-modal="true" aria-label="الغرفة الصوتية"></div><button id="room-float-mini" type="button" aria-label="العودة إلى الغرفة">🎙️ العودة إلى الغرفة</button>';document.body.appendChild(roomFloat);}
@@ -1818,14 +1818,72 @@ function rGames(m){
   window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});
 }
 function rMsgs(m){
+  const shortcuts='<div class="gg" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px">'+
+    '<button class="gt" data-shortcut="agency"><span class="gi">🏢</span><b style="font-size:12px">مساعد الوكالة</b></button>'+
+    '<button class="gt" data-shortcut="hostperf"><span class="gi">📈</span><b style="font-size:12px">مساعد النشاط</b></button>'+
+    '<button class="gt" data-shortcut="family"><span class="gi">👨‍👩‍👧</span><b style="font-size:12px">العائلة</b></button>'+
+    '<button class="gt" data-shortcut="notes"><span class="gi">📢</span><b style="font-size:12px">إشعارات النظام</b></button></div>';
+
   const mine=DB.msgs.filter(x=>(x.to===me||x.from===me)&&!(U().blocked||[]).includes(x.from));
   const target=dmTo&&DB.users[dmTo]?DB.users[dmTo]:null;
-  m.innerHTML=`<div class="card"><b>🔎 البحث عن مستخدم بالـ ID</b><div class="sp"></div><div class="row"><input class="in grow" id="msg-id" inputmode="numeric" dir="ltr" placeholder="اكتب ID المستخدم"><button class="btn s" id="msg-find">بحث</button></div><div id="msg-found" class="mu" style="margin-top:8px">${target?'المحادثة مع: '+esc(target.name)+' · ID: '+esc(target.uid):'ابحث عن المستخدم لبدء محادثة مباشرة'}</div></div>
+  m.innerHTML=shortcuts+`<div class="card"><b>🔎 البحث عن مستخدم بالـ ID</b><div class="sp"></div><div class="row"><input class="in grow" id="msg-id" inputmode="numeric" dir="ltr" placeholder="اكتب ID المستخدم"><button class="btn s" id="msg-find">بحث</button></div><div id="msg-found" class="mu" style="margin-top:8px">${target?'المحادثة مع: '+esc(target.name)+' · ID: '+esc(target.uid):'ابحث عن المستخدم لبدء محادثة مباشرة'}</div></div>
   ${target?`<div class="card"><b>إرسال رسالة إلى ${esc(target.name)} · ID: ${esc(target.uid)}</b><div class="sp"></div><div class="row"><input class="in grow" id="tx" placeholder="اكتب رسالتك" maxlength="300"><button class="btn s" id="sm">إرسال</button></div></div>`:''}
   <b>المحادثات</b><div class="sp"></div>
   ${mine.length?mine.slice().reverse().map(x=>{const other=x.from===me?x.to:x.from;const person=DB.users[other];return `<div class="card"><b>${x.from===me?'إلى: ':'من: '}${esc(person?person.name:other)}</b> <span class="mu">${esc(x.t||'')}</span><div>${esc(x.m||'')}</div></div>`}).join(''):'<p class="mu" style="text-align:center;padding:30px">لا توجد رسائل</p>'}`;
+  m.querySelectorAll('[data-shortcut]').forEach(b=>b.onclick=()=>nav(b.dataset.shortcut));
+  window.migoApi('/families/notifications').then(d=>{
+    const n=Number(d.unread)||0;
+    ['family'].forEach(k=>{const b=m.querySelector('[data-shortcut="'+k+'"]');if(!b)return;let badge=b.querySelector('.family-unread');if(n>0){if(!badge){badge=document.createElement('i');badge.className='family-unread nb';b.appendChild(badge)}badge.textContent=n>99?'99+':String(n);badge.style.display='flex'}else if(badge)badge.remove()});
+  }).catch(()=>{});
   $('#msg-find').onclick=()=>{const id=String($('#msg-id').value||'').trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(!id)return toast('اكتب ID المستخدم');const found=Object.entries(DB.users).find(([key,user])=>String(user.uid)===id&&key!==me);if(!found)return toast('لم يتم العثور على مستخدم بهذا الـ ID');dmTo=found[0];render()};
   if($('#sm'))$('#sm').onclick=()=>{const v=$('#tx').value.trim(),to=dmTo;if(!to||!DB.users[to]||to===me)return toast('ابحث عن المستخدم أولاً');if((U().blocked||[]).includes(to)||(DB.users[to].blocked||[]).includes(me))return toast('لا يمكن إرسال رسالة لهذا المستخدم');if(!v)return toast('اكتب الرسالة');DB.msgs.push({from:me,to,m:v,t:now()});notify(to,`رسالة جديدة من ${U().name}`,'msg');sfx('msg');save();render()};
+}
+
+async function rFamily(m){
+  m.innerHTML='<button class="btn o s" id="family-back">← رجوع</button><h3>👨‍👩‍👧 العائلات</h3>'+
+  '<div class="card"><b>إنشاء عائلة</b><input class="in" id="family-name" maxlength="32" placeholder="اسم العائلة (2 إلى 32 حرفاً)"><input class="in" id="family-desc" maxlength="240" placeholder="وصف مختصر (اختياري)"><button class="btn g w" id="family-create">إنشاء العائلة</button></div>'+
+  '<div class="card"><b>دليل العائلات</b><div class="row"><input class="in grow" id="family-search" maxlength="50" placeholder="ابحث عن عائلة"><button class="btn s" id="family-search-btn">بحث</button></div><div id="family-list" class="mu">جارٍ تحميل العائلات...</div></div><div id="family-mine"></div><div class="card" id="family-notices">جارٍ تحميل إشعارات العائلة...</div>';
+  $('#family-back').onclick=()=>nav('msgs');
+  const safe=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const loadFamilyNotices=async()=>{
+    const box=$('#family-notices');if(!box)return;
+    try{
+      const d=await window.migoApi('/families/notifications'),rows=d.notifications||[];
+      box.innerHTML='<b>إشعارات العائلة ('+(Number(d.unread)||0)+')</b>'+
+        (rows.map(n=>'<div class="card"><b>'+safe(n.title)+'</b><div>'+safe(n.message)+'</div><div class="mu">'+new Date(n.createdAt).toLocaleString('ar-EG')+'</div></div>').join('')||'<p class="mu">لا توجد إشعارات</p>');
+      if((Number(d.unread)||0)>0) await window.migoApi('/families/notifications/read',{method:'PATCH',body:JSON.stringify({ids:rows.filter(n=>!n.readAt).map(n=>n._id)})});
+    }catch(e){box.textContent=e.message}
+  };
+
+  const loadDirectory=async()=>{
+    const list=$('#family-list');if(!list)return;list.textContent='جارٍ التحميل...';
+    try{
+      const q=encodeURIComponent($('#family-search').value.trim());
+      const d=await window.migoApi('/families'+(q?'?q='+q:''));
+      list.innerHTML=(d.families||[]).map(x=>'<div class="card"><b>'+safe(x.name)+'</b><div class="mu">'+safe(x.description||'')+' · الأعضاء: '+(Number(x.memberCount)||0)+'</div><button class="btn o s" data-family-join="'+safe(x.id)+'">طلب انضمام</button></div>').join('')||'<p class="mu">لا توجد عائلات مطابقة</p>';
+      list.querySelectorAll('[data-family-join]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await window.migoApi('/families/'+encodeURIComponent(b.dataset.familyJoin)+'/requests',{method:'POST',body:JSON.stringify({})});toast('تم إرسال طلب الانضمام');b.textContent='تم إرسال الطلب'}catch(e){toast(e.message);b.disabled=false}});
+    }catch(e){list.textContent=e.message}
+  };
+  const loadMine=async()=>{
+    const box=$('#family-mine');if(!box)return;
+    try{
+      const d=await window.migoApi('/families/mine'),x=d.family;
+      if(!x){box.innerHTML='<p class="mu">أنت لست عضواً في عائلة حالياً.</p>';return}
+      const leader=typeof x.leader==='object'?(x.leader.displayName||x.leader.uid):'قائد العائلة';
+      const members=Array.isArray(x.members)?x.members:[];
+      const memberHtml=members.map(u=>'<div class="row" style="gap:8px;padding:5px 0">'+(u.avatar?'<img src="'+safe(u.avatar)+'" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover">':'')+'<span class="grow">'+safe(u.displayName||u.uid||'عضو')+'</span>'+(String(u._id||u)===String(x.leader&&x.leader._id||x.leader)?'<span class="badge">القائد</span>':'')+'</div>').join('');
+      box.innerHTML='<div class="card"><b>عائلتي: '+safe(x.name)+'</b><div class="mu">القائد: '+safe(leader)+' · الأعضاء: '+(Number(x.memberCount)||0)+'</div><div class="sp"></div><b>أعضاء العائلة</b>'+ (memberHtml||'<div class="mu">لا يوجد أعضاء</div>') + (d.isLeader?'':'<button class="btn o s" id="family-leave">مغادرة العائلة</button>') + '<div id="family-requests"></div></div>';
+      if(!d.isLeader){const leave=$('#family-leave');if(leave)leave.onclick=async()=>{if(!confirm('هل تريد مغادرة العائلة؟'))return;leave.disabled=true;try{await window.migoApi('/families/'+encodeURIComponent(x.id)+'/leave',{method:'POST',body:JSON.stringify({})});toast('غادرت العائلة');await loadMine();await loadDirectory()}catch(e){toast(e.message);leave.disabled=false}}}
+      if(d.isLeader){
+        const r=await window.migoApi('/families/'+encodeURIComponent(x.id)+'/requests'),el=$('#family-requests');
+        el.innerHTML=(r.requests||[]).map(z=>'<div class="row"><span class="grow">'+safe(z.user&&(z.user.displayName||z.user.uid)||'مستخدم')+'</span><button class="btn g s" data-family-decision="accept" data-user="'+safe(z.user&&z.user._id||'')+'">قبول</button><button class="btn o s" data-family-decision="reject" data-user="'+safe(z.user&&z.user._id||'')+'">رفض</button></div>').join('')||'<div class="mu">لا توجد طلبات انضمام جديدة</div>';
+        el.querySelectorAll('[data-family-decision]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await window.migoApi('/families/'+encodeURIComponent(x.id)+'/requests/'+encodeURIComponent(b.dataset.user),{method:'PATCH',body:JSON.stringify({decision:b.dataset.familyDecision})});toast('تم تحديث الطلب');await loadMine()}catch(e){toast(e.message);b.disabled=false}});
+      }
+    }catch(e){box.textContent=e.message}
+  };
+  $('#family-create').onclick=async()=>{const name=$('#family-name').value.trim(),description=$('#family-desc').value.trim();if(name.length<2)return toast('اكتب اسم العائلة');const b=$('#family-create');b.disabled=true;try{await window.migoApi('/families',{method:'POST',body:JSON.stringify({name,description})});toast('تم إنشاء العائلة');await loadMine();await loadDirectory()}catch(e){toast(e.message)}finally{b.disabled=false}};
+  $('#family-search-btn').onclick=loadDirectory;$('#family-search').onkeydown=e=>{if(e.key==='Enter')loadDirectory()};
+  await Promise.all([loadDirectory(),loadMine(),loadFamilyNotices()]);
 }
 function topupCard(){const w=DB.settings.wallet,mine=DB.topups.filter(t=>t.user===me);
   return `${packsHTML()}<div class="card"><b>شحن العملات بالتحويل</b><p class="mu" style="margin:6px 0">حوّل إلى رقم المحفظة التالي، ثم ارفع صورة الإيصال واكتب الرقم الذي حوّلت منه.</p>
