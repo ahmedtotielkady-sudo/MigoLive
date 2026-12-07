@@ -722,7 +722,7 @@ body.inroom #room-float-panel #ch.expanded .chat-drag-handle small{font-size:11p
     <div class="av" id="myav"></div>
     <div><b id="myname"></b><div class="mu" id="myrole"></div></div>
     <div class="coin">🪙 <span id="mycoins">0</span> <button class="plus" id="plus" aria-label="شحن العملات">+</button></div>
-    <button class="ic" id="ic3" aria-label="الإشعارات">🔔<i class="nb" id="nb"></i></button><button class="ic" id="ic1" aria-label="الرسائل">✉️</button><button class="ic" id="ic2" aria-label="الإعدادات">⚙️</button>
+    <button class="ic" id="ic3" aria-label="الإشعارات">🔔<i class="nb" id="nb"></i></button><button class="ic" id="ic1" aria-label="الرسائل">✉️<i class="nb" id="msg-nb"></i></button><button class="ic" id="ic2" aria-label="الإعدادات">⚙️</button>
   </div>
   <div class="main" id="main"></div>
   <nav class="tabs" id="tabs">
@@ -1069,7 +1069,7 @@ function render(){
   if(isBanned(u)){forceOut('هذا الحساب '+banTxt(u));return}
   const mav=$('#myav');mav.textContent=okAv(u)?'':u.name[0].toUpperCase();mav.style.cssText=(okAv(u)?`background:url('${u.avatar}') center/cover no-repeat;`:'')+(VFRAME[vipLv(u)]||'');$('#myname').innerHTML=uName(u);
   $('#mycoins').textContent=u.coins;
-  $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const nn=DB.notes.filter(n=>n.to===me&&!n.read).length,nb=$('#nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none'}
+  $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const unread=DB.notes.filter(n=>n.to===me&&!n.read),nn=unread.filter(n=>n.type!=='msg').length,mn=unread.filter(n=>n.type==='msg').length,nb=$('#nb'),mb=$('#msg-nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none';mb.textContent=mn||'';mb.style.display=mn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security'].includes(tab)?'me':tab)&&!room));
   const m=$('#main');document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
   ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity,family:rFamily})[tab](m);
@@ -1818,6 +1818,7 @@ function rGames(m){
   window.migoApi('/game-control/status').then(p=>draw(new Set((p.games||[]).filter(x=>x.enabled!==false).map(x=>x.id)))).catch(()=>{});
 }
 function rMsgs(m){
+  let readChanged=false;DB.notes.forEach(n=>{if(n.to===me&&n.type==='msg'&&!n.read){n.read=true;readChanged=true}});if(readChanged)save();
   const mine=DB.msgs.filter(x=>(x.to===me||x.from===me)&&!(U().blocked||[]).includes(x.from));
   const target=dmTo&&DB.users[dmTo]?DB.users[dmTo]:null;
   m.innerHTML=`<div class="card"><b>🔎 البحث عن مستخدم بالـ ID</b><div class="sp"></div><div class="row"><input class="in grow" id="msg-id" inputmode="numeric" dir="ltr" placeholder="اكتب ID المستخدم"><button class="btn s" id="msg-find">بحث</button></div><div id="msg-found" class="mu" style="margin-top:8px">${target?'المحادثة مع: '+esc(target.name)+' · ID: '+esc(target.uid):'ابحث عن المستخدم لبدء محادثة مباشرة'}</div></div>
