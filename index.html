@@ -2158,30 +2158,22 @@ function rAgency(m){
 }
 function rHostPerformance(m){
   const u=U(),api=window.migoApi;
-  m.innerHTML='<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">📊 أداء المضيف</h3><section id="host-server-performance"><p class="mu">جارٍ تحميل إحصائياتك…</p></section>';
+  const now=new Date(),month=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  m.innerHTML='<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">📊 الأداء الشهري</h3><div class="card"><label class="mu" for="host-performance-month">اختر الشهر</label><input class="in" id="host-performance-month" type="month" value="'+month+'"><section id="host-server-performance"><p class="mu">جارٍ تحميل الأداء الفعلي…</p></section></div>';
   m.querySelector('#bk').onclick=()=>goBack('me');
-  const box=m.querySelector('#host-server-performance');
-  if(!api||!u){box.innerHTML='<p class="err">تعذر تحميل الإحصائيات.</p>';return}
-  let activeAgencyId='';
+  const box=m.querySelector('#host-server-performance'),picker=m.querySelector('#host-performance-month');
+  if(!api||!u){box.innerHTML='<p class="err">تعذر تحميل الأداء.</p>';return}
   const load=async()=>{
+    box.innerHTML='<p class="mu">جارٍ تحميل بيانات الشهر من الخادم…</p>';
     try{
-      const mine=await api('/agencies/mine'),memberships=Array.isArray(mine.agencies)?mine.agencies:[];
-      const item=memberships.find(x=>x.agency&&x.agency.type==='host'&&x.membership&&x.membership.type==='host');
-      if(!item){box.innerHTML='<p class="mu">لا توجد وكالة مضيفين مرتبطة بحسابك حاليًا.</p>';return}
-      const agency=item.agency,uid=u.uid||u.id;activeAgencyId=String(agency.id||'');
-      if(!uid)throw new Error('تعذر تحديد رقم حساب المضيف');
-      const result=await api('/agencies/'+encodeURIComponent(agency.id)+'/hosts/'+encodeURIComponent(uid)+'/gifts?limit=50');
-      const h=result.host||{},gifts=result.gifts||[],daily=result.dailyGifts||[];
-      const dailyHtml=daily.length?daily.map(day=>'<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow">'+esc(day.date)+'</span><b>🎁 '+fmt(day.total)+'</b></div>').join(''):'<p class="mu">لا توجد هدايا مسجلة.</p>';
-      const giftsHtml=gifts.length?gifts.map(g=>'<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span class="grow">'+esc(g.fromName||'مستخدم')+' · '+esc(g.createdAt?new Date(g.createdAt).toLocaleString('ar-EG'):'—')+'</span><b>🎁 '+fmt(g.amount||0)+'</b></div>').join(''):'<p class="mu">لا توجد هدايا مستلمة مسجلة.</p>';
-      box.innerHTML='<div class="card"><b>'+esc(h.displayName||h.username||u.name||'المضيف')+'</b><div class="mu">وكالة المضيفين: '+esc(agency.name||'—')+'</div><div class="mu">تاريخ الانضمام: '+esc(result.joinedAt?new Date(result.joinedAt).toLocaleDateString('ar-EG'):'—')+' · أيام العضوية: '+esc(result.daysActive||0)+'</div><div class="sp"></div><div class="row"><div class="grow"><div class="mu">إجمالي الهدايا</div><b style="font-size:22px">🎁 '+fmt(result.totalGifts||0)+'</b></div><div class="grow"><div class="mu">عدد الهدايا</div><b style="font-size:22px">'+fmt(result.giftCount||0)+'</b></div></div></div><div class="card"><b>الهدايا اليومية</b>'+dailyHtml+'</div><div class="card"><b>آخر الهدايا المستلمة</b>'+giftsHtml+'</div>';
-    }catch(e){box.innerHTML='<p class="err">'+esc(e.message||'تعذر تحميل إحصائيات المضيف')+'</p>'}
+      const result=await api('/host-performance/me?month='+encodeURIComponent(picker.value||month));
+      const totals=result.totals||{},host=result.host||{},agency=result.agency||{},days=result.days||[];
+      const rows=days.length?days.map(day=>'<tr><td>'+esc(day.date.slice(5))+'</td><td>'+fmt(day.active?1:0)+'</td><td>'+fmt(day.hours||0)+'</td><td>'+fmt(day.receivedGiftCoins||0)+'</td></tr>').join(''):'<tr><td colspan="4" class="mu">لا يوجد نشاط استضافة مسجل في هذا الشهر.</td></tr>';
+      box.innerHTML='<div style="text-align:center;padding:10px 0"><b style="font-size:19px">'+esc(host.name||u.name||'المضيف')+'</b><div class="mu">ID - '+esc(host.uid||u.uid||'—')+'</div><div class="mu">الوكالة: '+esc(agency.name||'غير مرتبط بوكالة مضيفين')+(agency.code?' · '+esc(agency.code):'')+'</div></div><div class="sec"><div class="card grow"><div class="mu">الأيام السارية</div><b style="font-size:22px">'+fmt(totals.activeDays||0)+'</b></div><div class="card grow"><div class="mu">ساعات الاستضافة الفعلية</div><b style="font-size:22px">'+fmt(totals.hours||0)+'</b></div></div><div class="sec"><div class="card grow"><div class="mu">العملات المستلمة من الهدايا</div><b style="font-size:22px">🎁 '+fmt(totals.receivedGiftCoins||0)+'</b></div><div class="card grow"><div class="mu">عدد الهدايا</div><b style="font-size:22px">'+fmt(totals.receivedGiftCount||0)+'</b></div></div><div class="tbw"><table><thead><tr><th>التاريخ</th><th>الأيام السارية</th><th>ساعات الغرفة</th><th>العملات المستلمة</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="mu" style="margin-top:8px">يُحسب الوقت من جلسات التواجد الفعلية داخل الغرف كمضيف، ويُغلق تلقائياً بعد انتهاء نبض الاتصال.</div>';
+    }catch(e){box.innerHTML='<p class="err">'+esc(e.message||'تعذر تحميل الأداء الشهري')+'</p>'}
   };
+  picker.addEventListener('change',load);
   load();
-  const socket=window.migoLiveSocket;
-  if(socket)socket.on('agency:gifts-updated',payload=>{
-    if(payload&&String(payload.agencyId||'')===activeAgencyId&&box.isConnected)load();
-  });
 }
 
 function rAgent(m){ return rAgency(m); }
@@ -2480,7 +2472,7 @@ function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['rooms','🏠 إدارة الغرف'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
@@ -2496,6 +2488,7 @@ function rOwner(m){
   <div class="card mu">إجمالي العملات: ${users.reduce((s,[,x])=>s+x.coins,0)} · الأعضاء: ${users.length}</div>`+packsOwnerHTML();
   if(ot==='agents')body=agencyOwnerHTML();
    if(ot==='users')body=ownerUsersHTML();
+  if(ot==='rooms')body=ownerRoomsHTML();
   if(ot==='hosts')body=DB.hosts.length?`<div class="tbw"><table><tr><th>المضيف</th><th>الغرفة</th><th>البدء</th><th>الانتهاء</th></tr>${DB.hosts.map(h=>`<tr><td>${esc(h.user)}</td><td>${esc(h.room)}</td><td>${h.t}</td><td>${h.end||'نشط'}</td></tr>`).join('')}</table></div>`:'<p class="mu">لا يوجد سجل</p>';
   if(ot==='alog')body=logTable(DB.log.filter(l=>l.type!=='حساب'));
   if(ot==='ag')body=agencyOwnerHTML();
@@ -2534,6 +2527,7 @@ function rOwner(m){
   if(ot==='games')ownerGamesBind(m);
   if(ot==='devices')ownerDevicesBind(m);
   if(ot==='users')ownerUsersBind(m);
+  if(ot==='rooms')ownerRoomsBind(m);
   if(ot==='audit')ownerAuditBind(m);
   m.querySelectorAll('[data-country-ok]').forEach(b=>b.onclick=()=>{if(!U()||U().role!=='owner')return toast('الموافقة للمالك فقط');const q=(DB.countryRequests||[]).find(x=>x.id==b.dataset.countryOk&&x.status==='pending'),u=q&&DB.users[q.user];if(!q||!u)return toast('الطلب غير موجود');if((+u.coins||0)<100000)return toast('رصيد المستخدم لم يعد كافياً');u.coins-=100000;u.country=q.country;u.countrySetOnce=true;q.status='approved';q.reviewed=Date.now();q.reviewedBy=me;logIt('المالك',`وافق على تغيير بلد ${u.name} إلى ${q.country} وخصم 100,000 عملة`);notifyUserResult(q.user,`تمت الموافقة على تغيير بلدك إلى ${q.country} وخصم 100,000 عملة`);save();toast('تمت الموافقة وتغيير البلد');render()});
   m.querySelectorAll('[data-country-no]').forEach(b=>b.onclick=()=>{if(!U()||U().role!=='owner')return toast('الرفض للمالك فقط');const q=(DB.countryRequests||[]).find(x=>x.id==b.dataset.countryNo&&x.status==='pending');if(!q)return;q.status='rejected';q.reviewed=Date.now();q.reviewedBy=me;logIt('المالك',`رفض طلب تغيير بلد الحساب ${q.user}`);notifyUserResult(q.user,`تم رفض طلب تغيير البلد إلى ${q.country}`);save();toast('تم رفض الطلب');render()});
@@ -2903,6 +2897,38 @@ function ownerDashboardHTML(tabsO=[]){
  <div><span>مستخدمون داخل الغرف الآن</span><b id="owner-live-room-users">جارٍ التحميل…</b></div><div><span>اتصالات الغرف النشطة</span><b id="owner-live-room-connections">جارٍ التحميل…</b></div><div><span>الغرف ذات الحضور الفعلي</span><b id="owner-live-presence-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب متأخرة +10 دقائق</span><b id="owner-stale-rounds">جارٍ التحميل…</b></div>
  </div><div class="owner-live-games" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🎮 نشاط الألعاب خلال آخر 24 ساعة</b><div id="owner-games-health" class="mu" style="margin-top:8px">جارٍ تحميل بيانات الألعاب…</div></div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
+}
+function ownerRoomsHTML(){
+ return '<div class="card"><b>إدارة غرف المستخدمين</b><div class="mu">بحث برقم الغرفة أو اسمها، مع إمكانية إيقاف الغرفة أو إعادة فتحها أو حذفها نهائياً.</div><div class="sec"><input class="in grow" id="owner-room-search" placeholder="رقم الغرفة أو اسمها"><button class="btn o s" id="owner-room-find">بحث</button></div><div class="sec"><select class="in grow" id="owner-room-status"><option value="">كل الحالات</option><option value="open">مفتوحة</option><option value="closed">موقوفة</option></select><button class="btn s" id="owner-room-refresh">تحديث</button></div><div id="owner-room-results" class="mu">جارٍ تحميل الغرف…</div></div>';
+}
+function ownerRoomsBind(m){
+ const api=window.migoApi,box=m.querySelector('#owner-room-results'),q=m.querySelector('#owner-room-search'),status=m.querySelector('#owner-room-status');
+ if(!api||!box){if(box)box.textContent='خدمة النظام غير متاحة';return}
+ const load=async()=>{
+  box.textContent='جارٍ تحميل الغرف من قاعدة البيانات…';
+  try{
+   const data=await api('/admin/rooms?limit=100&q='+encodeURIComponent(q.value.trim())+'&status='+encodeURIComponent(status.value));
+   const rooms=Array.isArray(data.rooms)?data.rooms:[];
+   box.innerHTML=rooms.map(room=>'<article class="card"><b>'+esc(room.name||'غرفة')+'</b><div class="mu">رقم الغرفة: '+esc(room.roomCode)+' · المالك: '+esc(room.owner&&room.owner.name||'—')+' · ID '+esc(room.owner&&room.owner.uid||'—')+'</div><div class="mu">الأعضاء: '+fmt(room.membersCount||0)+' · الحالة: '+(room.status==='open'?'مفتوحة':'موقوفة')+'</div><div class="sec"><button class="btn o s" data-room-toggle="'+esc(room.roomCode)+'" data-next="'+(room.status==='open'?'closed':'open')+'">'+(room.status==='open'?'إيقاف الغرفة':'إعادة فتح الغرفة')+'</button><button class="btn r s" data-room-delete="'+esc(room.roomCode)+'">حذف الغرفة</button></div></article>').join('')||'<p class="mu">لا توجد غرف مطابقة.</p>';
+   box.querySelectorAll('[data-room-toggle]').forEach(button=>button.onclick=async()=>{
+    button.disabled=true;
+    try{await api('/admin/rooms/'+encodeURIComponent(button.dataset.roomToggle)+'/status',{method:'PATCH',body:JSON.stringify({status:button.dataset.next,reason:'إجراء من لوحة المالك'})});toast(button.dataset.next==='closed'?'تم إيقاف الغرفة':'تمت إعادة فتح الغرفة');await load()}
+    catch(error){toast(error.message||'تعذر تعديل الغرفة');button.disabled=false}
+   });
+   box.querySelectorAll('[data-room-delete]').forEach(button=>button.onclick=async()=>{
+    const code=button.dataset.roomDelete;
+    if(!confirm('تأكيد حذف الغرفة '+code+' نهائياً؟ سيتم حذف سجل رسائلها وتواجدها.'))return;
+    button.disabled=true;
+    try{await api('/admin/rooms/'+encodeURIComponent(code),{method:'DELETE',body:JSON.stringify({reason:'حذف من لوحة المالك'})});toast('تم حذف الغرفة');await load()}
+    catch(error){toast(error.message||'تعذر حذف الغرفة');button.disabled=false}
+   });
+  }catch(error){box.innerHTML='<p class="err">'+esc(error.message||'تعذر تحميل الغرف')+'</p>'}
+ };
+ m.querySelector('#owner-room-find').onclick=load;
+ m.querySelector('#owner-room-refresh').onclick=load;
+ status.addEventListener('change',load);
+ q.addEventListener('keydown',event=>{if(event.key==='Enter')load()});
+ load();
 }
 function ownerDashboardBind(m){
   m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ot=b.dataset.jump;banFor=null;render()});
