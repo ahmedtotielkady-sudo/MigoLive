@@ -163,3 +163,24 @@ test("active host membership uniqueness uses a compound index compatible with le
   assert.ok(indexes.some(([keys]) => keys.userId === 1 && Object.keys(keys).length === 1),
     "legacy userId lookup index should remain available");
 });
+
+test("recharge agency cannot charge its manager, another agency account, or the charging actor", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
+  assert.match(route, /String\(target\._id\) === String\(actor\._id\)/);
+  assert.match(route, /type: "recharge", status: \{ \$in: \["active", "pending", "suspended"\] \},\s*managerUserId: target\._id/);
+  assert.match(route, /memberType: \{ \$in: \["manager", "distributor"\] \}/);
+  assert.match(route, /الشحن متاح للمستخدمين العاديين فقط/);
+});
+
+test("agency charge debits the agency coin balance and credits the regular user's wallet atomically", () => {
+  const route = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
+  const start = route.indexOf('router.post("/:agencyId/charge"');
+  const end = route.indexOf('router.', start + 10);
+  const charge = route.slice(start, end > start ? end : undefined);
+  assert.match(charge, /balanceCoins: \{ \$gte: pkg\.coins \}/);
+  assert.match(charge, /\$inc: \{ balanceCoins: -pkg\.coins \}/);
+  assert.match(charge, /\$inc: \{ coins: pkg\.coins \}/);
+  assert.match(charge, /Wallet\.updateOne/);
+  assert.match(charge, /AgencyLedger\.create/);
+  assert.match(charge, /session\.withTransaction/);
+});
