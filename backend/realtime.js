@@ -235,7 +235,7 @@ async function seatSnapshot(room) {
             .select("owner hostUser").lean();
           const isHost = !!(room && (String(room.owner) === String(socket.auth.sub) || String(room.hostUser || "") === String(socket.auth.sub)));
           await RoomActivity.updateOne(
-            { socketId: socket.id, userId: socket.auth.sub, endedAt: null },
+            { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null },
             { $set: { lastHeartbeatAt: now, isHost } }
           );
         }
@@ -279,7 +279,7 @@ async function seatSnapshot(room) {
           socket.leave("room:" + previous);
           await RoomPresence.deleteOne({ roomCode: Number(previous), userId: socket.auth.sub, socketId: socket.id });
           await RoomActivity.updateOne(
-            { socketId: socket.id, userId: socket.auth.sub, endedAt: null },
+            { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null },
             { $set: { endedAt: new Date(), lastHeartbeatAt: new Date() } }
           );
           try {
@@ -326,7 +326,7 @@ async function seatSnapshot(room) {
         );
         const activityNow = new Date();
         await RoomActivity.updateOne(
-          { socketId: socket.id, endedAt: null },
+          { socketId: socket.id, roomCode: Number(roomCode), endedAt: null },
           { $setOnInsert: {
             roomCode: Number(roomCode), userId: ctx.user._id, socketId: socket.id,
             uid: ctx.user.uid, displayName: ctx.user.displayName || "",
