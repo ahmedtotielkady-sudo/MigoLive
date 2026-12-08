@@ -10,7 +10,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 function monthWindow(value) {
-  const match = /^(\\d{4})-(\\d{2})$/.exec(String(value || ""));
+  const match = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
   const now = new Date();
   const year = match ? Number(match[1]) : now.getUTCFullYear();
   const month = match ? Number(match[2]) : now.getUTCMonth() + 1;
