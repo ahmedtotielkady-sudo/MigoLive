@@ -1582,6 +1582,16 @@ socket.on('room:kicked',payload=>{
  const myUid=Number(DB.users[me]&&DB.users[me].uid);
  if(myUid&&myUid===Number(payload.uid)){toast('تم إخراجك من الغرفة');leaveRoom(true)}
 });
+    socket.on('room:closed-by-owner',payload=>{
+      if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      toast('تم إيقاف هذه الغرفة بواسطة إدارة التطبيق');
+      leaveRoom(true);
+    });
+    socket.on('room:deleted-by-owner',payload=>{
+      if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      toast('تم حذف هذه الغرفة بواسطة إدارة التطبيق');
+      leaveRoom(true);
+    });
 socket.on('room:mic-lock-state',payload=>{
       if(!payload||Number(payload.roomCode)!==Number(socket.__migoJoinedRoomCode))return;
       const active=room&&normRoom(room);
