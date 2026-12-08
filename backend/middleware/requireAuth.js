@@ -4,20 +4,48 @@ const User = require("../models/User");
 const Device = require("../models/Device");
 const { getDeviceIdentity } = require("../utils/device");
 
+function rejectAuth(req, res, reason, status, code, message) {
+  // Never log credentials, JWTs, device IDs, or personal identifiers.
+  console.warn("[AUTH_REJECT]", JSON.stringify({
+    reason,
+    method: req.method,
+    path: req.originalUrl,
+    hasBearer: String(req.headers.authorization || "").startsWith("Bearer "),
+    hasDeviceHeader: Boolean(req.headers["x-migo-device-id"]),
+    at: new Date().toISOString()
+  }));
+  return res.status(status).json({ ok: false, ...(code ? { code } : {}), message });
+}
+
 module.exports = async function requireAuth(req, res, next) {
   const header = String(req.headers.authorization || "");
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!token) return res.status(401).json({ ok: false, message: "سجّل الدخول أولاً" });
+  if (!token) {
+    return rejectAuth(req, res, "MISSING_BEARER", 401, "AUTH_REQUIRED", "سجّل الدخول أولاً");
+  }
+
+  let claims;
   try {
-    const claims = jwt.verify(token, process.env.JWT_SECRET, {
+    claims = jwt.verify(token, process.env.JWT_SECRET, {
       issuer: "migolive-api",
       audience: "migolive-app"
     });
-    if (!claims.sid) return res.status(401).json({ ok: false, code: "SESSION_REPLACED", message: "انتهت الجلسة، سجّل الدخول مرة أخرى" });
+  } catch (error) {
+    const reason = error && error.name === "TokenExpiredError"
+      ? "TOKEN_EXPIRED"
+      : error && error.name === "NotBeforeError"
+        ? "TOKEN_NOT_ACTIVE"
+        : "TOKEN_INVALID";
+    return rejectAuth(req, res, reason, 401, "AUTH_INVALID", "انتهت الجلسة أو لم تعد صالحة، سجّل الدخول مرة أخرى");
+  }
+
+  if (!claims.sid) {
+    return rejectAuth(req, res, "SESSION_ID_MISSING", 401, "SESSION_REPLACED", "انتهت الجلسة، سجّل الدخول مرة أخرى");
+  }
+
+  try {
     const device = getDeviceIdentity(req);
-    // Compatibility: older app sessions may have derived their device hash
-    // from JWT_SECRET before DEVICE_HASH_SECRET was configured. Accept that
-    // legacy hash only when the request still presents the same raw device ID.
+    // Compatibility for sessions created before DEVICE_HASH_SECRET was configured.
     const rawDeviceId = String(req.headers["x-migo-device-id"] || "").trim().slice(0, 256);
     const jwtSecret = String(process.env.JWT_SECRET || "");
     const legacyDeviceKey = rawDeviceId && jwtSecret.length >= 32
@@ -27,22 +55,29 @@ module.exports = async function requireAuth(req, res, next) {
       device && device.deviceKey,
       legacyDeviceKey
     ].filter(Boolean));
+
     if (claims.did && !acceptedDeviceKeys.has(claims.did)) {
-      return res.status(401).json({ ok: false, code: "DEVICE_MISMATCH", message: "تعذر التحقق من الجهاز المسجل لهذا الحساب" });
+      return rejectAuth(req, res, "DEVICE_MISMATCH", 401, "DEVICE_MISMATCH", "تعذر التحقق من الجهاز المسجل لهذا الحساب");
     }
+
     if (acceptedDeviceKeys.size && await Device.exists({ deviceKey: { $in: [...acceptedDeviceKeys] }, blocked: true })) {
-      return res.status(403).json({ ok: false, code: "DEVICE_BANNED", message: "هذا الجهاز محظور من استخدام ميجو لايف" });
+      return rejectAuth(req, res, "DEVICE_BLOCKED", 403, "DEVICE_BANNED", "هذا الجهاز محظور من استخدام ميجو لايف");
     }
+
     const active = await User.exists({
       _id: claims.sub,
       status: { $ne: "banned" },
       activeSessionId: claims.sid,
       activeSessionExpiresAt: { $gt: new Date() }
     });
-    if (!active) return res.status(401).json({ ok: false, code: "SESSION_REPLACED", message: "تم تسجيل الدخول من جهاز آخر" });
+    if (!active) {
+      return rejectAuth(req, res, "SESSION_NOT_ACTIVE", 401, "SESSION_REPLACED", "تم تسجيل الدخول من جهاز آخر أو انتهت الجلسة");
+    }
+
     req.auth = claims;
     return next();
-  } catch (_error) {
-    return res.status(401).json({ ok: false, message: "انتهت الجلسة، سجّل الدخول مرة أخرى" });
+  } catch (error) {
+    // Database/runtime errors are server failures, not authentication failures.
+    return next(error);
   }
 };
