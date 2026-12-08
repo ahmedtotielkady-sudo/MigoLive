@@ -64,6 +64,12 @@ router.get("/me", async (req, res) => {
         cursor = sliceEnd;
       }
     }
+    const reportEnd = new Date(Math.min(window.to.getTime(), now.getTime()));
+    for (let cursor = new Date(window.from); cursor < reportEnd;) {
+      const dayKey = cursor.toISOString().slice(0, 10);
+      if (!dailyMs.has(dayKey)) dailyMs.set(dayKey, 0);
+      cursor = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth(), cursor.getUTCDate() + 1));
+    }
     const days = [...dailyMs.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, ms]) => ({
       date, active: ms > 0, minutes: Math.floor(ms / 60_000), hours: Number((ms / 3_600_000).toFixed(2))
     }));
