@@ -240,10 +240,21 @@ async function seatSnapshot(room) {
             String(room.hostUser || "") === String(socket.auth.sub) ||
             appointedHosts.includes(Number(user.uid))
           ));
-          await RoomActivity.updateOne(
-            { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null },
-            { $set: { lastHeartbeatAt: now, isHost } }
-          );
+          if (isHost) {
+            await RoomActivity.updateOne(
+              { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null, isHost: true },
+              { $setOnInsert: {
+                roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id,
+                uid: user.uid, displayName: "", startedAt: now
+              }, $set: { lastHeartbeatAt: now, isHost: true } },
+              { upsert: true, setDefaultsOnInsert: true }
+            );
+          } else {
+            await RoomActivity.updateOne(
+              { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null, isHost: true },
+              { $set: { endedAt: now, lastHeartbeatAt: now } }
+            );
+          }
         }
         return ack({ ok: result.matchedCount > 0 });
       } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
@@ -330,19 +341,18 @@ async function seatSnapshot(room) {
           } },
           { upsert: true, new: true, setDefaultsOnInsert: true }
         );
-        const activityNow = new Date();
-        await RoomActivity.updateOne(
-          { socketId: socket.id, roomCode: Number(roomCode), endedAt: null },
-          { $setOnInsert: {
-            roomCode: Number(roomCode), userId: ctx.user._id, socketId: socket.id,
-            uid: ctx.user.uid, displayName: ctx.user.displayName || "",
-            startedAt: activityNow
-          }, $set: {
-            lastHeartbeatAt: activityNow,
-            isHost: Boolean(ctx.isHost || ctx.isOwner)
-          } },
-          { upsert: true, setDefaultsOnInsert: true }
-        );
+        if (ctx.isHost || ctx.isOwner) {
+          const activityNow = new Date();
+          await RoomActivity.updateOne(
+            { socketId: socket.id, roomCode: Number(roomCode), userId: ctx.user._id, endedAt: null, isHost: true },
+            { $setOnInsert: {
+              roomCode: Number(roomCode), userId: ctx.user._id, socketId: socket.id,
+              uid: ctx.user.uid, displayName: ctx.user.displayName || "",
+              startedAt: activityNow
+            }, $set: { lastHeartbeatAt: activityNow, isHost: true } },
+            { upsert: true, setDefaultsOnInsert: true }
+          );
+        }
         const activePresence = await RoomPresence.find({
           roomCode: Number(roomCode),
           expiresAt: { $gt: new Date() },
