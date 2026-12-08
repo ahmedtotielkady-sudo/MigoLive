@@ -6,6 +6,7 @@ const MaintenancePolicy = require("./models/MaintenancePolicy");
 const User = require("./models/User");
 const MicLease = require("./models/MicLease");
 const RoomPresence = require("./models/RoomPresence");
+const RoomActivity = require("./models/RoomActivity");
 const RoomMessage = require("./models/RoomMessage");
 const { RoomServiceClient, TrackSource } = require("livekit-server-sdk");
 
@@ -224,10 +225,20 @@ async function seatSnapshot(room) {
       try {
         const roomCode = socket.data.roomCode;
         if (!roomCode) return ack({ ok: false, error: "NOT_IN_ROOM" });
+        const now = new Date();
         const result = await RoomPresence.updateOne(
           { roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id },
-          { $set: { expiresAt: new Date(Date.now() + 60_000) } }
+          { $set: { expiresAt: new Date(now.getTime() + 60_000) } }
         );
+        if (result.matchedCount) {
+          const room = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
+            .select("owner hostUser").lean();
+          const isHost = !!(room && (String(room.owner) === String(socket.auth.sub) || String(room.hostUser || "") === String(socket.auth.sub)));
+          await RoomActivity.updateOne(
+            { socketId: socket.id, userId: socket.auth.sub, endedAt: null },
+            { $set: { lastHeartbeatAt: now, isHost } }
+          );
+        }
         return ack({ ok: result.matchedCount > 0 });
       } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
     });
@@ -267,6 +278,10 @@ async function seatSnapshot(room) {
           await releaseMic(previous, socket.auth.sub, socket.id);
           socket.leave("room:" + previous);
           await RoomPresence.deleteOne({ roomCode: Number(previous), userId: socket.auth.sub, socketId: socket.id });
+          await RoomActivity.updateOne(
+            { socketId: socket.id, userId: socket.auth.sub, endedAt: null },
+            { $set: { endedAt: new Date(), lastHeartbeatAt: new Date() } }
+          );
           try {
             // Another device/tab for this account may still be in the old room.
             // Do not revoke its LiveKit participant or remove its shared speaker seat.
@@ -308,6 +323,19 @@ async function seatSnapshot(room) {
             expiresAt: presenceExpiry
           } },
           { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        const activityNow = new Date();
+        await RoomActivity.updateOne(
+          { socketId: socket.id, endedAt: null },
+          { $setOnInsert: {
+            roomCode: Number(roomCode), userId: ctx.user._id, socketId: socket.id,
+            uid: ctx.user.uid, displayName: ctx.user.displayName || "",
+            startedAt: activityNow
+          }, $set: {
+            lastHeartbeatAt: activityNow,
+            isHost: Boolean(ctx.isHost || ctx.isOwner)
+          } },
+          { upsert: true, setDefaultsOnInsert: true }
         );
         const activePresence = await RoomPresence.find({
           roomCode: Number(roomCode),
@@ -749,6 +777,10 @@ async function seatSnapshot(room) {
       if (roomCode) {
         await releaseMic(roomCode, socket.auth.sub, socket.id);
         await RoomPresence.deleteOne({ roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id });
+        await RoomActivity.updateOne(
+          { socketId: socket.id, userId: socket.auth.sub, endedAt: null },
+          { $set: { endedAt: new Date(), lastHeartbeatAt: new Date() } }
+        );
         try {
           const currentRoom = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
             .select("members owner hostUser").lean();
