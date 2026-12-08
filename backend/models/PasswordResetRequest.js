@@ -4,7 +4,7 @@ const schema = new mongoose.Schema({
   uid: { type: Number, required: true, index: true },
   username: { type: String, required: true },
   displayName: { type: String, required: true },
-  status: { type: String, enum: ["pending", "approved", "rejected", "completed", "expired"], default: "pending", index: true },
+  status: { type: String, enum: ["pending", "approved", "processing", "rejected", "completed", "expired"], default: "pending", index: true },
   requestKeyHash: { type: String, required: true, select: false },
   resetTokenHash: { type: String, required: true, select: false },
   requestedAt: { type: Date, default: Date.now, index: true },
