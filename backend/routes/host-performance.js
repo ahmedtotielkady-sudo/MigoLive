@@ -24,7 +24,7 @@ router.get("/me", async (req, res) => {
   try {
     const window = monthWindow(req.query.month);
     if (!window) return res.status(400).json({ ok: false, message: "الشهر غير صحيح، استخدم YYYY-MM" });
-    const user = await User.findById(req.auth.sub).select("_id uid displayName username").lean();
+    const user = await User.findById(req.auth.sub).select("_id uid displayName username avatar").lean();
     if (!user) return res.status(404).json({ ok: false, message: "الحساب غير موجود" });
     const membership = await AgencyMembership.findOne({ userId: user._id, memberType: "host", status: "active" }).sort({ joinedAt: -1 }).lean();
     const agency = membership ? await Agency.findById(membership.agencyId).select("name agencyCode").lean() : null;
@@ -70,7 +70,7 @@ router.get("/me", async (req, res) => {
     return res.json({
       ok: true,
       month: window.key,
-      host: { uid: user.uid, name: user.displayName || user.username || String(user.uid) },
+      host: { uid: user.uid, name: user.displayName || user.username || String(user.uid), avatar: user.avatar || "" },
       agency: agency ? { name: agency.name, code: agency.agencyCode, joinedAt: membership.joinedAt || null } : null,
       totals: {
         activeDays: days.filter(day => day.active).length,
