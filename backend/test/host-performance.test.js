@@ -46,6 +46,8 @@ test("owner room controls list, suspend, reopen, and delete server rooms", () =>
   assert.match(route, /router\.patch\("\/:roomCode\/status"/);
   assert.match(route, /router\.delete\("\/:roomCode"/);
   assert.match(route, /actor\.role !== "owner"/);
+  assert.match(route, /service\.deleteRoom\("migo-room-" \+ Number\(roomCode\)\)/);
+  assert.match(route, /RoomActivity\.updateMany\(\{ roomCode, endedAt: null \}/);
   assert.match(client, /api\('\/admin\/rooms\?limit=100/);
   assert.match(client, /data-room-toggle/);
   assert.match(client, /data-room-delete/);
