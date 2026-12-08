@@ -1289,6 +1289,19 @@ router.post("/:agencyId/charge", async (req, res) => {
       if (!pkg) throw httpError(404, "باقة الشحن غير متاحة");
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid coins username displayName");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
+      if (String(target._id) === String(actor._id)) {
+        throw httpError(409, "لا يمكن لوكالة الشحن شحن حساب مديرها أو حساب المنفذ نفسه");
+      }
+      const targetRechargeAgency = await Agency.findOne({
+        type: "recharge", status: { $in: ["active", "pending", "suspended"] },
+        managerUserId: target._id
+      }).select("_id").session(session).lean();
+      const targetAgencyMembership = await AgencyMembership.findOne({
+        userId: target._id, status: "active", memberType: { $in: ["manager", "distributor"] }
+      }).select("_id").session(session).lean();
+      if (targetRechargeAgency || targetAgencyMembership) {
+        throw httpError(409, "الشحن متاح للمستخدمين العاديين فقط، ولا يمكن شحن حسابات الوكالات");
+      }
       const existing = await AgencyLedger.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
         if (String(existing.agencyId) !== String(agency._id) || String(existing.targetUserId) !== String(target._id) ||
