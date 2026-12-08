@@ -98,4 +98,5 @@ router.get("/me", async (req, res) => {
   }
 });
 
+router.monthWindow = monthWindow;
 module.exports = router;
