@@ -25,7 +25,7 @@ router.post("/request", requestLimiter, async (req, res, next) => {
     if (!user || user.status !== "active" || user.role === "owner") {
       return res.status(404).json({ ok: false, message: "تعذر إنشاء طلب لهذا الحساب. راجع بيانات ID أو تواصل مع الإدارة." });
     }
-    const existing = await PasswordResetRequest.findOne({ userId: user._id, status: "pending", expiresAt: { $gt: new Date() } }).select("+requestKeyHash +resetTokenHash");
+    const existing = await PasswordResetRequest.findOne({ userId: user._id, status: { $in: ["pending", "approved", "processing"] }, expiresAt: { $gt: new Date() } }).select("+requestKeyHash +resetTokenHash");
     if (existing) return res.status(409).json({ ok: false, message: "يوجد طلب استعادة قيد المراجعة بالفعل. تابع الطلب من نفس الجهاز." });
     const requestKey = crypto.randomBytes(32).toString("hex");
     const resetToken = crypto.randomBytes(32).toString("hex");
@@ -60,12 +60,35 @@ router.post("/complete", completionLimiter, async (req, res, next) => {
     const password = String(req.body && req.body.newPassword || "");
     if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(400).json({ ok: false, message: "رمز الاستعادة غير صالح" });
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) return res.status(400).json({ ok: false, message: "كلمة المرور يجب أن تكون 8 أحرف على الأقل وألا تتجاوز 72 بايتاً" });
-    const item = await PasswordResetRequest.findOne({ resetTokenHash: hash(token), status: "approved", expiresAt: { $gt: new Date() }, usedAt: null }).select("+resetTokenHash");
+    // Atomically claim the approved token so concurrent submissions cannot
+    // change the password more than once.
+    const item = await PasswordResetRequest.findOneAndUpdate(
+      { resetTokenHash: hash(token), status: "approved", expiresAt: { $gt: new Date() }, usedAt: null },
+      { $set: { status: "processing" } },
+      { new: true }
+    ).select("+resetTokenHash");
     if (!item) return res.status(403).json({ ok: false, message: "رمز الاستعادة غير صالح أو منتهي أو مستخدم من قبل" });
-    const passwordHash = await bcrypt.hash(password, 12);
-    const user = await User.findOneAndUpdate({ _id: item.userId, status: "active", role: { $ne: "owner" } }, { $set: { passwordHash, activeSessionId: null, activeSessionExpiresAt: null } }, { new: true }).select("_id");
-    if (!user) return res.status(404).json({ ok: false, message: "الحساب غير متاح" });
-    item.status = "completed"; item.usedAt = new Date(); item.resetTokenHash = hash(crypto.randomBytes(32).toString("hex")); await item.save();
+    try {
+      const passwordHash = await bcrypt.hash(password, 12);
+      const user = await User.findOneAndUpdate(
+        { _id: item.userId, status: "active", role: { $ne: "owner" } },
+        { $set: { passwordHash, activeSessionId: null, activeSessionExpiresAt: null } },
+        { new: true }
+      ).select("_id");
+      if (!user) {
+        item.status = "rejected";
+        item.resetTokenHash = hash(crypto.randomBytes(32).toString("hex"));
+        await item.save();
+        return res.status(404).json({ ok: false, message: "الحساب غير متاح" });
+      }
+      item.status = "completed";
+      item.usedAt = new Date();
+      item.resetTokenHash = hash(crypto.randomBytes(32).toString("hex"));
+      await item.save();
+    } catch (error) {
+      await PasswordResetRequest.updateOne({ _id: item._id, status: "processing" }, { $set: { status: "approved" } }).catch(() => {});
+      throw error;
+    }
     const io = req.app.get("io");
     if (io) {
       const room = "user:" + String(user._id);
@@ -87,7 +110,7 @@ router.use(async (req, res, next) => {
 
 router.get("/admin", async (_req, res, next) => {
   try {
-    const requests = await PasswordResetRequest.find({ status: { $in: ["pending", "approved", "rejected"] } }).sort({ requestedAt: -1 }).limit(100).lean();
+    const requests = await PasswordResetRequest.find({ status: { $in: ["pending", "approved", "processing", "rejected", "completed", "expired"] } }).sort({ requestedAt: -1 }).limit(100).lean();
     return res.json({ ok: true, requests: requests.map(x => ({ id: String(x._id), uid: x.uid, username: x.username, displayName: x.displayName, status: x.status, requestedAt: x.requestedAt, approvedAt: x.approvedAt, rejectedAt: x.rejectedAt })) });
   } catch (error) { return next(error); }
 });
