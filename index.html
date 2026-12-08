@@ -2640,7 +2640,7 @@ function ownerUsersHTML(){
  if(!U()||U().role!=='owner')return '<div class="card">إدارة جميع الحسابات متاحة لمالك التطبيق فقط.</div>';
  return `<section class="owner-control-hero"><span class="owner-control-icon">👥</span><div class="owner-control-title"><span class="owner-eyebrow">GLOBAL MEMBER CONTROL</span><h4>إدارة جميع المستخدمين</h4><p>قائمة مباشرة من قاعدة بيانات النظام تشمل الحسابات القديمة والجديدة، مع صلاحيات وإجراءات فورية.</p></div></section>
  <section class="card owner-control-card"><b>التحكم في التسجيل</b><p class="mu">فتح أو إغلاق إنشاء الحسابات الجديدة. لن يؤثر ذلك على الحسابات الموجودة.</p><div id="ou-policy-state" class="owner-inline-state">جارٍ تحميل حالة التسجيل…</div><button class="btn o s" id="ou-policy-toggle" disabled>تحميل…</button></section>
- <section class="card owner-control-card"><div class="row" style="justify-content:space-between"><b>🔐 طلبات استعادة كلمة المرور</b><button class="btn o s" id="ou-reset-refresh">↻ تحديث</button></div><p class="mu">طلبات المستخدمين المرسلة من شاشة الدخول. الموافقة تمنح المستخدم فرصة واحدة ولمدة 30 دقيقة لإنشاء كلمة مرور جديدة.</p><div id="ou-reset-state" class="owner-inline-state">جارٍ تحميل الطلبات…</div><div id="ou-reset-list"></div></section>
+ <section class="card owner-control-card"><div class="row" style="justify-content:space-between"><b>🔐 طلبات استعادة كلمة المرور</b><button class="btn o s" id="ou-reset-refresh">↻ تحديث</button></div><p class="mu">طلبات المستخدمين المرسلة من شاشة الدخول. الموافقة تمنح المستخدم فرصة واحدة ولمدة 30 دقيقة لإنشاء كلمة مرور جديدة.</p><div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><span class="mu" id="ou-reset-pending">بانتظار المراجعة: —</span><span class="mu" id="ou-reset-total">إجمالي الطلبات: —</span></div><div id="ou-reset-state" class="owner-inline-state">جارٍ تحميل الطلبات…</div><div id="ou-reset-list"></div></section>
  <div class="owner-control-stats"><div class="owner-control-stat"><span>كل الحسابات</span><b id="ou-total">—</b></div><div class="owner-control-stat"><span>النشطة</span><b id="ou-active">—</b></div><div class="owner-control-stat"><span>الموقوفة</span><b id="ou-banned">—</b></div><div class="owner-control-stat"><span>جدد آخر 24 ساعة</span><b id="ou-new">—</b></div></div>
  <section class="card owner-control-card"><div class="row"><input class="in grow" id="ou-q" placeholder="ابحث بالاسم أو اسم المستخدم أو ID" style="margin:0"><button class="btn o s" id="ou-search">بحث</button></div>
  <div class="row" style="margin-top:8px"><select class="in grow" id="ou-status" style="margin:0"><option value="all">كل الحالات</option><option value="active">الحسابات النشطة</option><option value="banned">الحسابات الموقوفة</option></select><select class="in grow" id="ou-role" style="margin:0"><option value="">كل الأدوار</option><option value="user">المستخدمون</option><option value="admin">المشرفون</option></select><button class="btn o s" id="ou-refresh">↻ تحديث</button></div>
@@ -2681,9 +2681,15 @@ async function ownerUsersBind(m){
   resetState.classList.remove('is-error');resetState.textContent='جارٍ تحميل طلبات الاستعادة من MongoDB…';
   try{
    const data=await window.migoApi('/password-reset-requests/admin');
-   resetList.innerHTML=(data.requests||[]).map(x=>{
+   const requests=data.requests||[];
+   const pendingCount=requests.filter(x=>x.status==='pending').length;
+   const pendingLabel=m.querySelector('#ou-reset-pending'),totalLabel=m.querySelector('#ou-reset-total');
+   if(pendingLabel)pendingLabel.textContent='بانتظار المراجعة: '+pendingCount;
+   if(totalLabel)totalLabel.textContent='إجمالي الطلبات: '+requests.length;
+   resetList.innerHTML=requests.map(x=>{
     const date=x.requestedAt?new Date(x.requestedAt).toLocaleString('ar-EG'):'—';
-    const status=x.status==='pending'?'بانتظار الموافقة':x.status==='approved'?'تمت الموافقة':x.status==='rejected'?'مرفوض':'مكتمل';
+    const statusLabels={pending:'بانتظار الموافقة',approved:'تمت الموافقة',processing:'جارٍ تغيير كلمة المرور',rejected:'مرفوض',completed:'مكتمل',expired:'منتهي الصلاحية'};
+    const status=statusLabels[x.status]||'غير معروف';
     const actions=x.status==='pending'?'<button class="btn g s" data-pr-action="approve" data-pr-id="'+esc(x.id)+'">موافقة</button><button class="btn r s" data-pr-action="reject" data-pr-id="'+esc(x.id)+'">رفض</button>':'';
     return '<article class="card"><div class="row"><div class="grow"><b>'+esc(x.displayName||x.username)+'</b><div class="mu">ID '+esc(x.uid)+' · @'+esc(x.username)+'</div><div class="mu">تاريخ الطلب: '+esc(date)+'</div><div class="mu">الحالة: '+status+'</div></div></div><div class="sec" style="margin-top:8px">'+actions+'</div></article>';
    }).join('')||'<div class="owner-empty-state"><b>لا توجد طلبات استعادة حالياً</b></div>';
