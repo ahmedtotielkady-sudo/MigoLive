@@ -1,0 +1,35 @@
+name: Validate MigoLive Cloudflare Worker
+
+on:
+  push:
+    branches:
+      - feature/monthly-host-performance-room-controls
+      - main
+  pull_request:
+    paths:
+      - "package.json"
+      - "scripts/build-cloudflare.js"
+      - "cloudflare-worker.js"
+      - "wrangler.jsonc"
+      - "index.html"
+      - "games/**"
+      - "assets/**"
+      - ".github/workflows/cloudflare-worker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cloudflare-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build static assets
+        run: npm run build:cloudflare
+      - name: Validate Worker and assets configuration
+        run: npx --yes wrangler@4 deploy --dry-run
