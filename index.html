@@ -830,7 +830,19 @@ addEventListener('focusin',e=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagN
 addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))document.body.classList.remove('kb')},150));
 
 $('#eye').onclick=()=>{const p=$('#p');p.type=p.type==='password'?'text':'password'};
-$('#fg').onclick=()=>toast('تواصل مع مالك التطبيق لإعادة تعيين كلمة المرور');
+async function showPasswordRecoveryDialog(){
+  const overlay=document.createElement('div');overlay.id='password-recovery-overlay';overlay.style.cssText='position:fixed;inset:0;z-index:1000000;background:#090414eF;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl';
+  overlay.innerHTML=`<div class="card" style="width:min(100%,390px);background:#1a1030;border:1px solid #a855f7"><h3 style="text-align:center">استعادة كلمة المرور</h3><p class="mu">اكتب رقم ID الخاص بحسابك لإرسال طلب إلى مسؤول التطبيق.</p><input id="pr-uid" class="in" inputmode="numeric" dir="ltr" placeholder="رقم ID"><div id="pr-msg" class="err" role="status"></div><div class="row"><button id="pr-close" class="btn o grow">إغلاق</button><button id="pr-send" class="btn g grow">إرسال الطلب</button></div><div id="pr-new-wrap" class="hide"><div class="sp"></div><input id="pr-new" class="in" type="password" autocomplete="new-password" placeholder="كلمة المرور الجديدة"><input id="pr-confirm" class="in" type="password" autocomplete="new-password" placeholder="تأكيد كلمة المرور"><button id="pr-save" class="btn g w">حفظ كلمة المرور</button></div></div>`;
+  document.body.appendChild(overlay);let challenge='',poll=null;
+  const close=()=>{if(poll)clearInterval(poll);overlay.remove()};
+  overlay.querySelector('#pr-close').onclick=close;
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+  const msg=overlay.querySelector('#pr-msg'),send=overlay.querySelector('#pr-send');
+  send.onclick=async()=>{const uid=overlay.querySelector('#pr-uid').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim();if(!/^\d{5,10}$/.test(uid)){msg.textContent='اكتب رقم ID صحيحًا';return}send.disabled=true;msg.textContent='جارٍ إرسال الطلب…';try{const result=await apiRequest('/password-recovery',{method:'POST',body:JSON.stringify({uid})});if(result.challenge){challenge=result.challenge;try{sessionStorage.setItem('migo_password_recovery_challenge',challenge)}catch(_){}msg.textContent=result.message||'تم إرسال الطلب. انتظر موافقة المسؤول.';send.classList.add('hide');poll=setInterval(checkStatus,5000)}else{msg.textContent=result.message||'إذا كان الحساب مؤهلًا، فسيصل طلب الاستعادة إلى الإدارة.';}}catch(e){msg.textContent=e.message||'تعذر إرسال الطلب'}finally{send.disabled=false}};
+  async function checkStatus(){if(!challenge)return;try{const state=await apiRequest('/password-recovery/'+challenge+'/status');if(state.status==='approved'){clearInterval(poll);poll=null;msg.textContent='تمت الموافقة! أنشئ كلمة مرور جديدة خلال 15 دقيقة.';overlay.querySelector('#pr-new-wrap').classList.remove('hide')}else if(state.status==='rejected'||state.status==='expired'){clearInterval(poll);poll=null;msg.textContent=state.status==='rejected'?'تم رفض الطلب. تواصل مع الإدارة.':'انتهت صلاحية الطلب. أرسل طلبًا جديدًا.'}}catch(_){}}
+  overlay.querySelector('#pr-save').onclick=async()=>{const a=overlay.querySelector('#pr-new').value,b=overlay.querySelector('#pr-confirm').value,save=overlay.querySelector('#pr-save');if(a.length<8)return msg.textContent='كلمة المرور يجب ألا تقل عن 8 أحرف';if(a!==b)return msg.textContent='كلمتا المرور غير متطابقتين';save.disabled=true;try{const result=await apiRequest('/password-recovery/'+challenge+'/complete',{method:'POST',body:JSON.stringify({newPassword:a})});msg.textContent=result.message||'تم تغيير كلمة المرور';try{sessionStorage.removeItem('migo_password_recovery_challenge')}catch(_){}overlay.querySelector('#pr-new-wrap').classList.add('hide');overlay.querySelector('#pr-uid').value='';}catch(e){msg.textContent=e.message||'تعذر تغيير كلمة المرور'}finally{save.disabled=false}};
+}
+$('#fg').onclick=showPasswordRecoveryDialog;
 $('#plus').onclick=()=>nav('wallet');$('#ic1').onclick=()=>nav('msgs');$('#ic3').onclick=()=>nav('notes');$('#ic2').onclick=()=>nav('me');
 const normC=t=>String(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s\u200b-\u200f\u202a-\u202e]+/g,'').toUpperCase();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2482,11 +2494,14 @@ async function ownerFinancialBind(m){
  $f('of-next').onclick=()=>{if(page*30<total){page++;load()}};
  await Promise.all([loadOverview(),load()]);
 }
+async function passwordRecoveryOwnerBind(m){
+ const list=m.querySelector('#password-recovery-list');if(!list)return;
+ const load=async()=>{try{const data=await apiRequest('/admin/users/password-recovery/requests');const rows=data.requests||[];list.innerHTML=rows.length?rows.map(r=>`<div class="card"><b>طلب استعادة كلمة المرور</b><div class="mu">ID المستخدم: <b dir="ltr">${esc(r.uid)}</b></div><div class="mu">وقت الطلب: ${new Date(r.requestedAt).toLocaleString('ar-EG')}</div><div class="row" style="margin-top:10px"><button class="btn g grow" data-pr-approve="${esc(r.id)}">موافقة</button><button class="btn r grow" data-pr-reject="${esc(r.id)}">رفض</button></div></div>`).join(''):'<p class="mu">لا توجد طلبات استعادة معلقة.</p>';list.querySelectorAll('[data-pr-approve],[data-pr-reject]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.prApprove||btn.dataset.prReject,decision=btn.hasAttribute('data-pr-approve')?'approve':'reject';if(!confirm(decision==='approve'?'الموافقة على طلب استعادة كلمة المرور لهذا المستخدم؟':'رفض طلب الاستعادة؟'))return;btn.disabled=true;try{await apiRequest('/admin/users/password-recovery/'+id+'/'+decision,{method:'POST',body:'{}'});toast(decision==='approve'?'تمت الموافقة؛ لدى المستخدم 15 دقيقة لإنشاء كلمة مرور جديدة':'تم رفض الطلب');await load()}catch(e){toast(e.message||'تعذر تنفيذ القرار');btn.disabled=false}})}catch(e){list.textContent=e.message||'تعذر تحميل الطلبات'}};await load();
 function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['rooms','🏠 إدارة الغرف'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['rooms','🏠 إدارة الغرف'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['password-recovery','🔐 استعادة كلمات المرور'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
@@ -2510,6 +2525,7 @@ function rOwner(m){
   if(ot==='gifts')body=giftsOwnerHTML();
   if(ot==='staff')body=staffOwnerHTML();
   if(ot==='countries')body=(U().role==='owner'?(DB.countryRequests||[]).filter(x=>x.status==='pending').map(x=>{const u=DB.users[x.user];return `<div class="card"><b>${esc(u?u.name:x.user)}</b><div class="mu">ID: ${u?u.uid:'-'} · البلد المطلوب: ${esc(x.country)} · الرسوم: 100,000 عملة</div><div class="row" style="margin-top:8px"><button class="btn g s grow" data-country-ok="${x.id}">موافقة وخصم الرسوم</button><button class="btn r s grow" data-country-no="${x.id}">رفض</button></div></div>`}).join('')||'<p class="mu">لا توجد طلبات تغيير بلد معلقة.</p>':'<p class="mu">طلبات تغيير البلد متاحة للمالك فقط.</p>');
+  if(ot==='password-recovery')body='<div id="password-recovery-list"><p class="mu">جارٍ تحميل الطلبات…</p></div>';
   if(ot==='support')body=supportOwnerHTML();
   if(ot==='appupdate')body=appUpdateOwnerHTML();
   if(ot==='games')body=ownerGamesHTML();
@@ -2534,6 +2550,7 @@ function rOwner(m){
   if(ot==='ag')agencyOwnerBind(m);
   if(ot==='gifts')giftsOwnerBind(m);
   if(ot==='staff')staffOwnerBind(m);
+  if(ot==='password-recovery')passwordRecoveryOwnerBind(m);
   if(ot==='support')supportOwnerBind(m);
   if(ot==='appupdate')appUpdateOwnerBind(m);
   if(ot==='maintenance')maintenanceOwnerBind(m);
