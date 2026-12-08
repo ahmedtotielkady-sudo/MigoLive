@@ -382,6 +382,54 @@ async function seatSnapshot(room) {
       } catch (_error) { ack({ ok: false, error: "SERVER_ERROR" }); }
     });
 
+    socket.on("room:leave", async (_payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = socketRooms.get(socket.id);
+        if (!roomCode) { socket.data.roomCode = null; return ack({ ok: true }); }
+        await releaseMic(roomCode, socket.auth.sub, socket.id);
+        await RoomPresence.deleteOne({ roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id });
+        await RoomActivity.updateOne(
+          { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null },
+          { $set: { endedAt: new Date(), lastHeartbeatAt: new Date() } }
+        );
+        socket.leave("room:" + roomCode);
+        socketRooms.delete(socket.id);
+        socket.data.roomCode = null;
+        const anotherSession = await RoomPresence.exists({
+          roomCode: Number(roomCode), userId: socket.auth.sub, expiresAt: { $gt: new Date() }
+        });
+        if (!anotherSession) {
+          await livekitRemove(roomCode, socket.auth.sub);
+          emitRoom(roomCode, "room:peer-left", { socketId: socket.id, uid: socket.auth.uid });
+          emitRoom(roomCode, "mic:state", { uid: socket.auth.uid, enabled: false });
+          emitRoom(roomCode, "hand:state", { uid: socket.auth.uid, raised: false });
+          const user = await User.findById(socket.auth.sub).select("_id").lean();
+          if (user) {
+            const updatedRoom = await Room.findOneAndUpdate(
+              { roomCode: Number(roomCode), status: "open", systemVersion: 2 },
+              { $pull: { speakerSeats: { userId: user._id } } }, { new: true }
+            ).select("speakerSeats").lean();
+            if (updatedRoom) emitRoom(roomCode, "seats:state", { seats: await seatSnapshot(updatedRoom) });
+          }
+        }
+        const currentRoom = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
+          .select("members owner hostUser").lean();
+        if (currentRoom) {
+          const rows = await RoomPresence.find({
+            roomCode: Number(roomCode), expiresAt: { $gt: new Date() }, userId: { $in: currentRoom.members }
+          }).select("userId uid displayName").lean();
+          const byUser = new Map();
+          for (const row of rows) byUser.set(String(row.userId), {
+            uid: row.uid, displayName: String(row.displayName || ""),
+            isOwner: String(row.userId) === String(currentRoom.owner),
+            isHost: String(row.userId) === String(currentRoom.hostUser || "")
+          });
+          emitRoom(roomCode, "room:roster", { roomCode: Number(roomCode), online: [...byUser.values()] });
+        }
+        ack({ ok: true });
+      } catch (_error) { ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
     socket.on("room:mic:bulk", async (payload = {}, ack = () => {}) => {
       try {
         const roomCode = Number(socket.data.roomCode);
