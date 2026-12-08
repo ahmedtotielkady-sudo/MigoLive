@@ -1706,7 +1706,7 @@ socket.on('room:mic-lock-state',payload=>{
     socket.__migoJoinedRoomCode=roomCode;
     const active=room&&normRoom(room);
     if(!active||Number(active.serverId||active.id)!==roomCode)return;
-    active.chat=(ack.chat||[]).map(item=>({serverId:item.id,n:item.name||'مستخدم',uid:Number(item.uid)||0,u:'',m:String(item.text||''),t:item.createdAt}));
+    active.chat=[];
     active.lock=(ack.lockedSeats||[]).map(seat=>Number(seat)-1);
     active.muted=(ack.mutedUids||[]).map(uid=>Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(uid))||('remote-'+Number(uid)));
     active.chat=active.chat.slice(-60);
