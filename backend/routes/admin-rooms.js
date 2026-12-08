@@ -7,6 +7,18 @@ const RoomActivity = require("../models/RoomActivity");
 const MicLease = require("../models/MicLease");
 const RoomMessage = require("../models/RoomMessage");
 const AdminAuditLog = require("../models/AdminAuditLog");
+const { RoomServiceClient } = require("livekit-server-sdk");
+
+async function removeLiveKitRoom(roomCode) {
+  if (!process.env.LIVEKIT_URL || !process.env.LIVEKIT_API_KEY || !process.env.LIVEKIT_API_SECRET) return;
+  const service = new RoomServiceClient(
+    process.env.LIVEKIT_URL.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:"),
+    process.env.LIVEKIT_API_KEY,
+    process.env.LIVEKIT_API_SECRET
+  );
+  try { await service.deleteRoom("migo-room-" + Number(roomCode)); }
+  catch (error) { console.warn("LiveKit room cleanup failed:", error && error.message ? error.message : error); }
+}
 
 const router = express.Router();
 router.use(requireAuth);
@@ -79,6 +91,14 @@ router.patch("/:roomCode/status", async (req, res, next) => {
       io.to("room:" + roomCode).emit(status === "closed" ? "room:closed-by-owner" : "room:reopened-by-owner", { roomCode });
       io.emit("owner:rooms-updated", { roomCode, status, changedAt: new Date().toISOString() });
     }
+    if (status === "closed") {
+      await Promise.all([
+        RoomPresence.deleteMany({ roomCode }),
+        RoomActivity.updateMany({ roomCode, endedAt: null }, { $set: { endedAt: new Date() } }),
+        MicLease.deleteMany({ roomCode }),
+        removeLiveKitRoom(roomCode)
+      ]);
+    }
     res.json({ ok: true, room: roomSummary(room) });
   } catch (error) { next(error); }
 });
@@ -99,7 +119,8 @@ router.delete("/:roomCode", async (req, res, next) => {
       RoomPresence.deleteMany({ roomCode }),
       RoomActivity.updateMany({ roomCode, endedAt: null }, { $set: { endedAt: new Date() } }),
       MicLease.deleteMany({ roomCode }),
-      RoomMessage.deleteMany({ roomCode })
+      RoomMessage.deleteMany({ roomCode }),
+      removeLiveKitRoom(roomCode)
     ]);
     await AdminAuditLog.create({
       actorUserId: req.auth.sub, action: "room.deleted", targetType: "room",
