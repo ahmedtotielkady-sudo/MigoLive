@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const requireAuth = require("../middleware/requireAuth");
 const AdminAuditLog = require("../models/AdminAuditLog");
+const PasswordRecoveryRequest = require("../models/PasswordRecoveryRequest");
 async function audit(req, action, target, reason, metadata={}) { await AdminAuditLog.create({actorUserId:req.auth.sub,action,targetType:"user",targetId:String(target.uid),reason:String(reason||"").slice(0,500),metadata}); }
 
 const router = express.Router();
@@ -44,6 +45,39 @@ function memberView(user) {
     lastLoginAt: user.lastLoginAt || null
   };
 }
+
+
+const recoveryDecisionLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+
+// Owner inbox: password recovery requests persist in MongoDB across restarts.
+router.get("/password-recovery/requests", async (_req, res, next) => {
+  try {
+    const requests = await PasswordRecoveryRequest.find({ status: "pending" }).sort({ requestedAt: 1 }).limit(100).lean();
+    return res.json({ ok: true, requests: requests.map(item => ({ id: String(item._id), uid: item.uid, requestedAt: item.requestedAt })) });
+  } catch (error) { return next(error); }
+});
+
+router.post("/password-recovery/:requestId/:decision", recoveryDecisionLimiter, async (req, res, next) => {
+  try {
+    const { requestId, decision } = req.params;
+    if (!/^[a-f0-9]{24}$/i.test(requestId) || !["approve", "reject"].includes(decision)) {
+      return res.status(400).json({ ok: false, message: "طلب أو قرار غير صالح" });
+    }
+    const status = decision === "approve" ? "approved" : "rejected";
+    const update = {
+      status, reviewedAt: new Date(), reviewedBy: req.auth.sub,
+      ...(decision === "approve" ? { expiresAt: new Date(Date.now() + 15 * 60 * 1000) } : { expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) })
+    };
+    const request = await PasswordRecoveryRequest.findOneAndUpdate(
+      { _id: requestId, status: "pending" }, { $set: update }, { new: true }
+    ).lean();
+    if (!request) return res.status(404).json({ ok: false, message: "الطلب غير موجود أو تمت مراجعته بالفعل" });
+    await audit(req, "user.password_recovery_" + decision, { uid: request.uid }, decision === "approve" ? "الموافقة على طلب استعادة كلمة المرور" : "رفض طلب استعادة كلمة المرور");
+    const io = req.app.get("io");
+    if (io) io.to("owners").emit("owner:password-recovery-reviewed", { uid: request.uid, status });
+    return res.json({ ok: true, status, uid: request.uid, expiresAt: request.expiresAt });
+  } catch (error) { return next(error); }
+});
 
 // Owner-controlled signup policy. Existing accounts and their balances are unaffected.
 router.get("/policy", async (_req, res, next) => {
