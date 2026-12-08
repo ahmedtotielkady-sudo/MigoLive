@@ -279,7 +279,7 @@ async function seatSnapshot(room) {
           socket.leave("room:" + previous);
           await RoomPresence.deleteOne({ roomCode: Number(previous), userId: socket.auth.sub, socketId: socket.id });
           await RoomActivity.updateOne(
-            { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null },
+            { socketId: socket.id, roomCode: Number(previous), userId: socket.auth.sub, endedAt: null },
             { $set: { endedAt: new Date(), lastHeartbeatAt: new Date() } }
           );
           try {
@@ -778,7 +778,7 @@ async function seatSnapshot(room) {
         await releaseMic(roomCode, socket.auth.sub, socket.id);
         await RoomPresence.deleteOne({ roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id });
         await RoomActivity.updateOne(
-          { socketId: socket.id, userId: socket.auth.sub, endedAt: null },
+          { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null },
           { $set: { endedAt: new Date(), lastHeartbeatAt: new Date() } }
         );
         try {
