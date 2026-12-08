@@ -233,7 +233,7 @@ async function seatSnapshot(room) {
         if (result.matchedCount) {
           const room = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
             .select("owner hostUser settings").lean();
-          const user = await User.findById(socket.auth.sub).select("uid").lean();
+          const user = await User.findById(socket.auth.sub).select("uid displayName").lean();
           const appointedHosts = Array.isArray(room && room.settings && room.settings.hostUids) ? room.settings.hostUids.map(Number) : [];
           const isHost = !!(room && user && (
             String(room.owner) === String(socket.auth.sub) ||
@@ -245,7 +245,7 @@ async function seatSnapshot(room) {
               { socketId: socket.id, roomCode: Number(roomCode), userId: socket.auth.sub, endedAt: null, isHost: true },
               { $setOnInsert: {
                 roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id,
-                uid: user.uid, displayName: "", startedAt: now
+                uid: user.uid, displayName: user.displayName || "", startedAt: now
               }, $set: { lastHeartbeatAt: now, isHost: true } },
               { upsert: true, setDefaultsOnInsert: true }
             );
