@@ -1675,6 +1675,29 @@ socket.on('room:mic-lock-state',payload=>{
       if(location.hash==='#room-'+active.id||(!roomMinimized&&$('#room-float-panel #ch')))render();
     });
   }
+  // Poll the MongoDB-backed room history as a cross-Railway-replica fallback.
+  if(socket.__migoChatSyncTimer)clearInterval(socket.__migoChatSyncTimer);
+  socket.__migoChatSyncTimer=setInterval(()=>{
+    const active=room&&normRoom(room);
+    if(!socket.connected||!active||!active.serverBacked||
+       Number(active.serverId||active.id)!==roomCode||
+       Number(socket.__migoJoinedRoomCode)!==roomCode)return;
+    const latest=[...(active.chat||[])].reverse().find(item=>item.serverId);
+    socket.emit('room:chat:sync',{afterId:latest&&latest.serverId||''},ack=>{
+      if(!ack||!ack.ok||!Array.isArray(ack.messages)||!ack.messages.length)return;
+      let changed=false;
+      active.chat=active.chat||[];
+      for(const item of ack.messages){
+        if(item.id&&active.chat.some(old=>old.serverId===item.id))continue;
+        active.chat.push({serverId:item.id,n:item.name||'مستخدم',uid:Number(item.uid)||0,u:'',m:String(item.text||''),t:item.createdAt});
+        changed=true;
+      }
+      if(changed){
+        active.chat=active.chat.slice(-100);
+        if(location.hash==='#room-'+active.id||(!roomMinimized&&$('#room-float-panel #ch')))render();
+      }
+    });
+  },2500);
   if(!socket.connected||Number(socket.__migoJoinedRoomCode)===roomCode||Number(socket.__migoJoiningRoomCode)===roomCode)return;
   socket.__migoJoiningRoomCode=roomCode;
   socket.emit('room:join',{roomCode},ack=>{
