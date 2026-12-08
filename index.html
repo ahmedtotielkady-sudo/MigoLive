@@ -1713,7 +1713,7 @@ socket.on('room:mic-lock-state',payload=>{
     if(location.hash==='#room-'+active.id)render();
   });
 }
-function sendRoomChat(r,text){
+function sendRoomChat(r,text,onSent){
   const message=String(text||'').trim();if(!message)return false;
   if(r.serverBacked){
     const socket=window.migoLiveSocket;
@@ -1724,11 +1724,11 @@ function sendRoomChat(r,text){
       if(!ack||!ack.ok){
         const errors={NOT_IN_ROOM:'أعد دخول الغرفة لإرسال الرسائل',NOT_ROOM_MEMBER:'أنت لست عضوًا في هذه الغرفة',INVALID_MESSAGE:'الرسالة فارغة أو أطول من 200 حرف',RATE_LIMIT:'انتظر لحظة قبل إرسال رسالة أخرى'};
         toast(errors[ack&&ack.error]||'تعذر إرسال الرسالة');
-      }else{sfx('msg')}
+      }else{sfx('msg');if(typeof onSent==='function')onSent()}
     });
     return true;
   }
-  r.chat.push({n:U().name,u:me,m:message});r.chat=r.chat.slice(-60);save();render();return true;
+  r.chat.push({n:U().name,u:me,m:message});r.chat=r.chat.slice(-60);save();render();if(typeof onSent==='function')onSent();return true;
 }
 window.addEventListener('migo:live-sync',()=>{if(room)roomRealtimeBind(normRoom(room))});
 function renderRoom(m){
@@ -1805,7 +1805,7 @@ function renderRoom(m){
     save();render()});
   const resizeComposer=()=>{const input=$('#mi');if(!input)return;input.style.height='54px';input.style.height=Math.min(108,Math.max(54,input.scrollHeight))+'px'};
   roomRealtimeBind(r);
-  const send=()=>{const input=$('#mi'),v=input.value.trim();if(!v)return;if(sendRoomChat(r,v)){input.value='';resizeComposer();if(!r.serverBacked)$('#mi').focus()}};
+  const send=()=>{const input=$('#mi'),v=input.value.trim();if(!v||input.dataset.sending==='1')return;const sent=()=>{if(input.value.trim()===v)input.value='';input.dataset.sending='0';input.disabled=false;resizeComposer();input.focus()};if(r.serverBacked){input.dataset.sending='1';input.disabled=true;const ok=sendRoomChat(r,v,sent);if(!ok){input.dataset.sending='0';input.disabled=false}}else sendRoomChat(r,v,sent)};
   $('#sd').onclick=send;$('#mi').oninput=resizeComposer;$('#mi').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};resizeComposer();
   const micButton=$('#micToggle');
   const syncMicButton=()=>{
@@ -1897,7 +1897,7 @@ function minimizeRoom(){if(!room)return;roomMinimized=true;const o=$('#room-floa
 function restoreRoom(){if(!room)return;roomMinimized=false;const o=$('#room-float');if(o)o.classList.remove('minimized');if(location.hash!=='#room-'+room.id){try{history.pushState({migoRoom:true},'','#room-'+room.id)}catch(e){}}renderRoom($('#room-float-panel'));}
 function exitRoomNow(){if(!room)return;roomMinimized=false;leaveRoom(true);const o=$('#room-float');if(o)o.remove();document.body.classList.remove('inroom');try{history.replaceState(null,'','#'+tab)}catch(e){}render();}
 function showRoomCloseChoice(){if(!room||document.querySelector('.room-exit-choice'))return;const d=document.createElement('div');d.className='room-exit-choice';d.innerHTML='<div class="room-exit-card" role="dialog" aria-modal="true"><b>ماذا تريد أن تفعل؟</b><p>يمكنك تصغير الغرفة والعودة إليها لاحقًا، أو الخروج منها نهائيًا.</p><div class="room-exit-actions"><button type="button" class="btn g" id="room-minimize">تصغير</button><button type="button" class="btn r" id="room-exit">خروج</button></div></div>';document.body.appendChild(d);d.querySelector('#room-minimize').onclick=()=>{d.remove();minimizeRoom()};d.querySelector('#room-exit').onclick=()=>{d.remove();exitRoomNow()};d.addEventListener('click',e=>{if(e.target===d)d.remove()});}
-function leaveRoom(silent){if(!room)return;roomMinimized=false;const leavingRoom=room,leavingUser=U();if(leavingUser){leavingRoom.chat=leavingRoom.chat||[];leavingRoom.chat.push({n:'النظام',m:`خرج ${leavingUser.name} من الغرفة`,system:true,t:Date.now()});leavingRoom.chat=leavingRoom.chat.slice(-60)}room.online=(room.online||[]).filter(x=>x!==me);const i=room.seats.indexOf(me);if(i>-1){room.seats[i]=null;if(i===0)closeHost()}if(room.hostUser===me){room.hostUser=null;room.hostTalk=false;closeHost()}talk=false;sel=null;showAdm=false;rsReset();room=null;save();if(!silent)render()}
+function leaveRoom(silent){if(!room)return;roomMinimized=false;const leavingRoom=room,leavingUser=U();if(leavingRoom.serverBacked){const socket=window.migoLiveSocket;if(socket){socket.emit('room:leave',{},()=>{});if(Number(socket.__migoJoinedRoomCode)===Number(leavingRoom.serverId||leavingRoom.id))socket.__migoJoinedRoomCode=null;if(Number(socket.__migoJoiningRoomCode)===Number(leavingRoom.serverId||leavingRoom.id))socket.__migoJoiningRoomCode=null;}}if(leavingUser){leavingRoom.chat=leavingRoom.chat||[];leavingRoom.chat.push({n:'النظام',m:`خرج ${leavingUser.name} من الغرفة`,system:true,t:Date.now()});leavingRoom.chat=leavingRoom.chat.slice(-60)}room.online=(room.online||[]).filter(x=>x!==me);const i=room.seats.indexOf(me);if(i>-1){room.seats[i]=null;if(i===0)closeHost()}if(room.hostUser===me){room.hostUser=null;room.hostTalk=false;closeHost()}talk=false;sel=null;showAdm=false;rsReset();room=null;save();if(!silent)render()}
 
 function rGames(m){
   const draw=available=>{
