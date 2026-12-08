@@ -102,10 +102,12 @@ app.use("/api/rooms", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: 
 app.use("/api/rooms", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/room-details"));
 
 app.use("/api/admin/users", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/admin-users"));
+app.use("/api/admin/rooms", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/admin-rooms"));
 app.use("/api/announcements", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/announcements"));
 app.use("/api/admin/devices", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/admin-devices"));
 app.use("/api/admin/audit", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/admin-audit"));
 app.use("/api/agencies", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/agencies"));
+app.use("/api/host-performance", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/host-performance"));
 app.use("/api/families", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/families"));
 
 app.use("/api/users", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), require("./routes/users"));
@@ -137,6 +139,7 @@ async function start() {
   const Room = require("./models/Room");
   const MicLease = require("./models/MicLease");
   const RoomPresence = require("./models/RoomPresence");
+  const RoomActivity = require("./models/RoomActivity");
   const Agency = require("./models/Agency");
   const AgencyMembership = require("./models/AgencyMembership");
   const AgencyLedger = require("./models/AgencyLedger");
@@ -152,7 +155,7 @@ async function start() {
   const { deleteLegacyRooms } = require("./utils/archive-legacy-rooms");
   const deletionResult = await deleteLegacyRooms(Room);
   console.log(`Legacy rooms deleted: ${deletionResult.deleted}`);
-  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init(), Family.init(), FamilyNotification.init()]);
+  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), RoomActivity.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init(), Family.init(), FamilyNotification.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
   require("./utils/rocket-crash-settler").startRocketCrashSettler(io);

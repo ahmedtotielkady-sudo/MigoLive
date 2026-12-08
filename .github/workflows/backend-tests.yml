@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/monthly-host-performance-room-controls
       - release/room-agency-live-2026-12-05
       - feature/global-phone-registration-2026-11-20
       - hotfix/game-control-api-production-2026-11-19
@@ -49,6 +50,10 @@ jobs:
           node --check voice-room.js
           node --check backend/server.js
           node --check backend/realtime.js
+          node --check backend/routes/host-performance.js
+          node --check backend/routes/admin-rooms.js
+          node --check backend/models/RoomActivity.js
+          node --check backend/test/host-performance.test.js
           node --check backend/routes/agencies.js
           node --check backend/routes/admin-users.js
           node --check backend/models/User.js
