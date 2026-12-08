@@ -228,7 +228,7 @@ async function seatSnapshot(room) {
         const now = new Date();
         const result = await RoomPresence.updateOne(
           { roomCode: Number(roomCode), userId: socket.auth.sub, socketId: socket.id },
-          { $set: { expiresAt: new Date(now.getTime() + 60_000) } }
+          { $set: { expiresAt: new Date(Date.now() + 60_000) } }
         );
         if (result.matchedCount) {
           const room = await Room.findOne({ roomCode: Number(roomCode), status: "open", systemVersion: 2 })
