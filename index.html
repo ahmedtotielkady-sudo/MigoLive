@@ -846,7 +846,7 @@ function openPasswordResetDialog(){
  const $p=id=>overlay.querySelector('#pr-'+id),close=()=>{if(overlay._timer)clearInterval(overlay._timer);overlay.remove()};
  $p('close').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
  let current=null;
- const saved=()=>{try{return JSON.parse(sessionStorage.getItem('migo_password_reset')||'null')}catch(_){return null}};
+ const saved=()=>{try{return JSON.parse(localStorage.getItem('migo_password_reset')||'null')}catch(_){return null}};
  const showApproved=()=>{$p('new-wrap').classList.remove('hide');$p('send').classList.add('hide');$p('state').textContent='وافق المسؤول على طلبك. أنشئ كلمة مرور جديدة الآن.'};
  const check=async()=>{
   if(!current)return;
@@ -854,7 +854,7 @@ function openPasswordResetDialog(){
    const data=await window.migoApi('/password-reset-requests/status/'+encodeURIComponent(current.uid),{method:'GET',headers:{'x-reset-request-key':current.requestKey}});
    $p('state').textContent=data.message||'حالة الطلب: '+data.status;
    if(data.status==='approved'){if(current.resetToken)showApproved();else $p('state').textContent='تمت الموافقة. افتح الطلب من نفس الجهاز الذي أرسل الطلب.';}
-   if(['rejected','completed','expired'].includes(data.status)){if(overlay._timer)clearInterval(overlay._timer);sessionStorage.removeItem('migo_password_reset');current=null;}
+   if(['rejected','completed','expired'].includes(data.status)){if(overlay._timer)clearInterval(overlay._timer);localStorage.removeItem('migo_password_reset');current=null;}
   }catch(e){$p('state').textContent=e.message||'تعذر قراءة حالة الطلب';}
  };
  const restore=saved();
@@ -867,7 +867,7 @@ function openPasswordResetDialog(){
    if(current&&current.uid===uid){await check();return;}
    const data=await window.migoApi('/password-reset-requests/request',{method:'POST',body:JSON.stringify({uid})});
    current={uid,requestKey:data.requestKey,resetToken:data.resetToken,requestId:data.requestId};
-   sessionStorage.setItem('migo_password_reset',JSON.stringify(current));
+   localStorage.setItem('migo_password_reset',JSON.stringify(current));
    $p('state').textContent=data.message||'تم إرسال الطلب. انتظر موافقة المسؤول.';
    $p('send').textContent='متابعة الطلب';overlay._timer=setInterval(check,6000);
   }catch(e){$p('state').textContent=e.message||'تعذر إرسال الطلب';}
@@ -881,7 +881,7 @@ function openPasswordResetDialog(){
   $p('save').disabled=true;
   try{
    const result=await window.migoApi('/password-reset-requests/complete',{method:'POST',body:JSON.stringify({resetToken:current.resetToken,newPassword:password})});
-   sessionStorage.removeItem('migo_password_reset');current=null;
+   localStorage.removeItem('migo_password_reset');current=null;
    $p('state').textContent=result.message||'تم تغيير كلمة المرور. يمكنك تسجيل الدخول.';
    $p('new-wrap').classList.add('hide');$p('send').classList.remove('hide');$p('send').textContent='إغلاق';$p('send').onclick=close;
    if(overlay._timer)clearInterval(overlay._timer);
