@@ -830,7 +830,66 @@ addEventListener('focusin',e=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagN
 addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))document.body.classList.remove('kb')},150));
 
 $('#eye').onclick=()=>{const p=$('#p');p.type=p.type==='password'?'text':'password'};
-$('#fg').onclick=()=>toast('تواصل مع مالك التطبيق لإعادة تعيين كلمة المرور');
+function openPasswordResetDialog(){
+ if($('#password-reset-overlay'))return;
+ const overlay=document.createElement('div');overlay.id='password-reset-overlay';
+ overlay.style.cssText='position:fixed;inset:0;z-index:1000001;background:#090414ed;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl';
+ overlay.innerHTML=`<div class="card" style="width:min(100%,420px);background:#1b1030;border:1px solid #a855f7;box-shadow:0 18px 60px #000b">
+ <div class="row" style="justify-content:space-between"><b style="font-size:18px">استعادة كلمة المرور</b><button id="pr-close" class="btn o s">إغلاق</button></div>
+ <p class="mu">أدخل رقم ID الخاص بحسابك. سيصل طلبك إلى مسؤول ميجو لايف للمراجعة.</p>
+ <input id="pr-uid" class="in" inputmode="numeric" dir="ltr" placeholder="رقم ID" value="${esc($('#u').value.trim())}">
+ <div id="pr-state" class="mu" style="min-height:38px;margin:8px 0">لن يتم تغيير كلمة المرور إلا بعد موافقة المسؤول.</div>
+ <button id="pr-send" class="btn g w">إرسال طلب الاستعادة</button>
+ <div id="pr-new-wrap" class="hide"><label class="mu">كلمة المرور الجديدة</label><input id="pr-new" class="in" type="password" autocomplete="new-password" placeholder="8 أحرف على الأقل"><label class="mu">تأكيد كلمة المرور</label><input id="pr-confirm" class="in" type="password" autocomplete="new-password" placeholder="أعد كتابة كلمة المرور"><button id="pr-save" class="btn g w">حفظ كلمة المرور الجديدة</button></div>
+ </div>`;
+ document.body.appendChild(overlay);
+ const $p=id=>overlay.querySelector('#pr-'+id),close=()=>{if(overlay._timer)clearInterval(overlay._timer);overlay.remove()};
+ $p('close').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+ let current=null;
+ const saved=()=>{try{return JSON.parse(sessionStorage.getItem('migo_password_reset')||'null')}catch(_){return null}};
+ const showApproved=()=>{$p('new-wrap').classList.remove('hide');$p('send').classList.add('hide');$p('state').textContent='وافق المسؤول على طلبك. أنشئ كلمة مرور جديدة الآن.'};
+ const check=async()=>{
+  if(!current)return;
+  try{
+   const data=await window.migoApi('/password-reset-requests/status/'+encodeURIComponent(current.uid),{method:'GET',headers:{'x-reset-request-key':current.requestKey}});
+   $p('state').textContent=data.message||'حالة الطلب: '+data.status;
+   if(data.status==='approved'){if(current.resetToken)showApproved();else $p('state').textContent='تمت الموافقة. افتح الطلب من نفس الجهاز الذي أرسل الطلب.';}
+   if(['rejected','completed','expired'].includes(data.status)){if(overlay._timer)clearInterval(overlay._timer);sessionStorage.removeItem('migo_password_reset');current=null;}
+  }catch(e){$p('state').textContent=e.message||'تعذر قراءة حالة الطلب';}
+ };
+ const restore=saved();
+ if(restore&&restore.uid&&restore.requestKey){current=restore;$p('uid').value=restore.uid;$p('send').textContent='متابعة الطلب';check();overlay._timer=setInterval(check,6000);}
+ $p('send').onclick=async()=>{
+  const uid=String($p('uid').value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  if(!/^\d{5,10}$/.test(uid))return $p('state').textContent='أدخل رقم ID صحيحاً.';
+  $p('send').disabled=true;
+  try{
+   if(current&&current.uid===uid){await check();return;}
+   const data=await window.migoApi('/password-reset-requests/request',{method:'POST',body:JSON.stringify({uid})});
+   current={uid,requestKey:data.requestKey,resetToken:data.resetToken,requestId:data.requestId};
+   sessionStorage.setItem('migo_password_reset',JSON.stringify(current));
+   $p('state').textContent=data.message||'تم إرسال الطلب. انتظر موافقة المسؤول.';
+   $p('send').textContent='متابعة الطلب';overlay._timer=setInterval(check,6000);
+  }catch(e){$p('state').textContent=e.message||'تعذر إرسال الطلب';}
+  finally{$p('send').disabled=false;}
+ };
+ $p('save').onclick=async()=>{
+  const password=$p('new').value,confirmPassword=$p('confirm').value;
+  if(password.length<8)return $p('state').textContent='كلمة المرور يجب ألا تقل عن 8 أحرف.';
+  if(password!==confirmPassword)return $p('state').textContent='كلمتا المرور غير متطابقتين.';
+  if(!current||!current.resetToken)return $p('state').textContent='رمز الاستعادة غير موجود. أرسل طلباً جديداً من هذا الجهاز.';
+  $p('save').disabled=true;
+  try{
+   const result=await window.migoApi('/password-reset-requests/complete',{method:'POST',body:JSON.stringify({resetToken:current.resetToken,newPassword:password})});
+   sessionStorage.removeItem('migo_password_reset');current=null;
+   $p('state').textContent=result.message||'تم تغيير كلمة المرور. يمكنك تسجيل الدخول.';
+   $p('new-wrap').classList.add('hide');$p('send').classList.remove('hide');$p('send').textContent='إغلاق';$p('send').onclick=close;
+   if(overlay._timer)clearInterval(overlay._timer);
+  }catch(e){$p('state').textContent=e.message||'تعذر تغيير كلمة المرور';}
+  finally{$p('save').disabled=false;}
+ };
+}
+$('#fg').onclick=openPasswordResetDialog;
 $('#plus').onclick=()=>nav('wallet');$('#ic1').onclick=()=>nav('msgs');$('#ic3').onclick=()=>nav('notes');$('#ic2').onclick=()=>nav('me');
 const normC=t=>String(t||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\s\u200b-\u200f\u202a-\u202e]+/g,'').toUpperCase();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2581,6 +2640,7 @@ function ownerUsersHTML(){
  if(!U()||U().role!=='owner')return '<div class="card">إدارة جميع الحسابات متاحة لمالك التطبيق فقط.</div>';
  return `<section class="owner-control-hero"><span class="owner-control-icon">👥</span><div class="owner-control-title"><span class="owner-eyebrow">GLOBAL MEMBER CONTROL</span><h4>إدارة جميع المستخدمين</h4><p>قائمة مباشرة من قاعدة بيانات النظام تشمل الحسابات القديمة والجديدة، مع صلاحيات وإجراءات فورية.</p></div></section>
  <section class="card owner-control-card"><b>التحكم في التسجيل</b><p class="mu">فتح أو إغلاق إنشاء الحسابات الجديدة. لن يؤثر ذلك على الحسابات الموجودة.</p><div id="ou-policy-state" class="owner-inline-state">جارٍ تحميل حالة التسجيل…</div><button class="btn o s" id="ou-policy-toggle" disabled>تحميل…</button></section>
+ <section class="card owner-control-card"><div class="row" style="justify-content:space-between"><b>🔐 طلبات استعادة كلمة المرور</b><button class="btn o s" id="ou-reset-refresh">↻ تحديث</button></div><p class="mu">طلبات المستخدمين المرسلة من شاشة الدخول. الموافقة تمنح المستخدم فرصة واحدة ولمدة 30 دقيقة لإنشاء كلمة مرور جديدة.</p><div id="ou-reset-state" class="owner-inline-state">جارٍ تحميل الطلبات…</div><div id="ou-reset-list"></div></section>
  <div class="owner-control-stats"><div class="owner-control-stat"><span>كل الحسابات</span><b id="ou-total">—</b></div><div class="owner-control-stat"><span>النشطة</span><b id="ou-active">—</b></div><div class="owner-control-stat"><span>الموقوفة</span><b id="ou-banned">—</b></div><div class="owner-control-stat"><span>جدد آخر 24 ساعة</span><b id="ou-new">—</b></div></div>
  <section class="card owner-control-card"><div class="row"><input class="in grow" id="ou-q" placeholder="ابحث بالاسم أو اسم المستخدم أو ID" style="margin:0"><button class="btn o s" id="ou-search">بحث</button></div>
  <div class="row" style="margin-top:8px"><select class="in grow" id="ou-status" style="margin:0"><option value="all">كل الحالات</option><option value="active">الحسابات النشطة</option><option value="banned">الحسابات الموقوفة</option></select><select class="in grow" id="ou-role" style="margin:0"><option value="">كل الأدوار</option><option value="user">المستخدمون</option><option value="admin">المشرفون</option></select><button class="btn o s" id="ou-refresh">↻ تحديث</button></div>
@@ -2615,6 +2675,33 @@ async function ownerUsersBind(m){
   }catch(e){state.classList.add('is-error');state.textContent='تعذر تحميل الحسابات: '+(e.message||'خطأ اتصال');}
   finally{loading=false;}
  };
+ const resetState=m.querySelector('#ou-reset-state'),resetList=m.querySelector('#ou-reset-list');
+ const loadResetRequests=async()=>{
+  if(!resetList||document.getElementById('ou-reset-list')!==resetList)return;
+  resetState.classList.remove('is-error');resetState.textContent='جارٍ تحميل طلبات الاستعادة من MongoDB…';
+  try{
+   const data=await window.migoApi('/password-reset-requests/admin');
+   resetList.innerHTML=(data.requests||[]).map(x=>{
+    const date=x.requestedAt?new Date(x.requestedAt).toLocaleString('ar-EG'):'—';
+    const status=x.status==='pending'?'بانتظار الموافقة':x.status==='approved'?'تمت الموافقة':x.status==='rejected'?'مرفوض':'مكتمل';
+    const actions=x.status==='pending'?'<button class="btn g s" data-pr-action="approve" data-pr-id="'+esc(x.id)+'">موافقة</button><button class="btn r s" data-pr-action="reject" data-pr-id="'+esc(x.id)+'">رفض</button>':'';
+    return '<article class="card"><div class="row"><div class="grow"><b>'+esc(x.displayName||x.username)+'</b><div class="mu">ID '+esc(x.uid)+' · @'+esc(x.username)+'</div><div class="mu">تاريخ الطلب: '+esc(date)+'</div><div class="mu">الحالة: '+status+'</div></div></div><div class="sec" style="margin-top:8px">'+actions+'</div></article>';
+   }).join('')||'<div class="owner-empty-state"><b>لا توجد طلبات استعادة حالياً</b></div>';
+   resetState.textContent='آخر تحديث: '+new Date().toLocaleTimeString('ar-EG');
+  }catch(e){resetState.classList.add('is-error');resetState.textContent='تعذر تحميل الطلبات: '+(e.message||'خطأ اتصال');}
+ };
+ resetList.onclick=async e=>{
+  const btn=e.target.closest('[data-pr-action]');if(!btn)return;
+  const action=btn.dataset.prAction;
+  if(action==='reject'&&!confirm('هل تريد رفض طلب استعادة كلمة المرور؟'))return;
+  btn.disabled=true;
+  try{const result=await window.migoApi('/password-reset-requests/admin/'+encodeURIComponent(btn.dataset.prId)+'/'+action,{method:'POST',body:JSON.stringify({})});toast(result.message||'تم تحديث الطلب');await loadResetRequests();}
+  catch(err){toast(err.message||'تعذر تنفيذ الإجراء');btn.disabled=false;}
+ };
+ m.querySelector('#ou-reset-refresh').onclick=loadResetRequests;
+ loadResetRequests();
+ const resetPoll=setInterval(()=>{if(document.getElementById('ou-reset-list')!==resetList){clearInterval(resetPoll);return;}loadResetRequests();},15000);
+ window.addEventListener('migo:password-reset-request',loadResetRequests);
  const policyState=$u('policy-state'),policyButton=$u('policy-toggle');
  const loadPolicy=async()=>{
   try{const policy=await window.migoApi('/admin/users/policy');const enabled=policy.registrationEnabled!==false;policyState.textContent=enabled?'التسجيل مفتوح — يمكن إنشاء حسابات جديدة':'التسجيل مغلق — لا يمكن إنشاء حسابات جديدة';policyButton.textContent=enabled?'إغلاق التسجيل':'فتح التسجيل';policyButton.dataset.enabled=enabled?'true':'false';policyButton.disabled=false;}
