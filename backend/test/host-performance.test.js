@@ -51,6 +51,8 @@ test("owner room controls list, suspend, reopen, and delete server rooms", () =>
   assert.match(client, /api\('\/admin\/rooms\?limit=100/);
   assert.match(client, /data-room-toggle/);
   assert.match(client, /data-room-delete/);
+  assert.match(client, /data-agency-balance/);
+  assert.match(client, /data\.agencyBalanceCoins/);
 });
 
 test("monthly host performance is presented as a dedicated page, not generic statistics", () => {
