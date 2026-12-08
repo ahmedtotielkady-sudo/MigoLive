@@ -114,6 +114,8 @@ app.use("/api/users", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders:
 
 app.use("/api/messages", rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false }), require("./routes/messages"));
 
+app.use("/api/password-recovery", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/password-recovery"));
+
 app.use("/api/auth", rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
