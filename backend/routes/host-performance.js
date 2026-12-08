@@ -36,6 +36,18 @@ router.get("/me", async (req, res) => {
         { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, coins: { $sum: "$amount" }, count: { $sum: 1 } } }
       ])
     ]);
+    const membership = await AgencyMembership.findOne({ userId: user._id, memberType: "host", status: "active" }).sort({ joinedAt: -1 }).lean();
+    const agency = membership ? await Agency.findById(membership.agencyId).select("name agencyCode").lean() : null;
+    const [giftTotals, giftDays] = await Promise.all([
+      WalletTransaction.aggregate([
+        { $match: { to: user._id, type: "gift", createdAt: { $gte: window.from, $lt: window.to } } },
+        { $group: { _id: null, coins: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ]),
+      WalletTransaction.aggregate([
+        { $match: { to: user._id, type: "gift", createdAt: { $gte: window.from, $lt: window.to } } },
+        { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, coins: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ])
+    ]);
     const sessions = await RoomActivity.find({
       userId: user._id,
       isHost: true,
@@ -69,8 +81,15 @@ router.get("/me", async (req, res) => {
       ok: true,
       month: window.key,
       host: { uid: user.uid, name: user.displayName || user.username || String(user.uid) },
-      totals: { activeDays: days.filter(day => day.active).length, minutes: Math.floor(totalMs / 60_000), hours: Number((totalMs / 3_600_000).toFixed(2)) },
-      days,
+      agency: agency ? { name: agency.name, code: agency.agencyCode, joinedAt: membership.joinedAt || null } : null,
+      totals: {
+        activeDays: days.filter(day => day.active).length,
+        minutes: Math.floor(totalMs / 60_000),
+        hours: Number((totalMs / 3_600_000).toFixed(2)),
+        receivedGiftCoins: Number(giftTotals[0] && giftTotals[0].coins) || 0,
+        receivedGiftCount: Number(giftTotals[0] && giftTotals[0].count) || 0
+      },
+      days: days.map(day => ({ ...day, receivedGiftCoins: Number((giftDays.find(row => row._id === day.date) || {}).coins) || 0 })),
       timezone: "UTC",
       source: "server_room_activity"
     });
