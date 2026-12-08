@@ -446,6 +446,36 @@ async function seatSnapshot(room) {
       } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
     });
 
+    // Cross-replica chat recovery: Socket.IO room broadcasts are process-local
+    // unless a shared adapter is configured, so clients also sync persisted messages.
+    socket.on("room:chat:sync", async (payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = Number(socket.data.roomCode);
+        if (!Number.isSafeInteger(roomCode) || !socketRooms.has(socket.id)) {
+          return ack({ ok: false, error: "NOT_IN_ROOM", messages: [] });
+        }
+        const ctx = await memberContext(socket, roomCode);
+        if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER", messages: [] });
+        const filter = { roomCode };
+        const afterId = String(payload.afterId || "");
+        if (/^[a-f0-9]{24}$/i.test(afterId)) {
+          filter._id = { $gt: new mongoose.Types.ObjectId(afterId) };
+        }
+        const messages = await RoomMessage.find(filter)
+          .sort({ _id: 1 }).limit(100).lean();
+        return ack({
+          ok: true,
+          messages: messages.map(item => ({
+            id: String(item._id), roomCode, uid: item.uid,
+            userId: String(item.userId), name: item.displayName,
+            text: item.text, createdAt: item.createdAt
+          }))
+        });
+      } catch (_error) {
+        return ack({ ok: false, error: "SERVER_ERROR", messages: [] });
+      }
+    });
+
     socket.on("room:chat:send", async (payload = {}, ack = () => {}) => {
       try {
         const roomCode = Number(socket.data.roomCode);
