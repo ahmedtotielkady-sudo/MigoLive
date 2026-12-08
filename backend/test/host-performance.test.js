@@ -18,6 +18,8 @@ test("host activity sessions persist room joins, heartbeats, and disconnect boun
   assert.match(realtime, /socket\.on\("room:heartbeat"/);
   assert.match(realtime, /appointedHosts\.includes\(Number\(user\.uid\)\)/);
   assert.match(realtime, /endedAt: new Date\(\)/);
+  assert.match(realtime, /if \(ctx\.isHost \|\| ctx\.isOwner\)/);
+  assert.match(realtime, /isHost: true/);
 });
 
 test("monthly host report derives hours and active days from persisted host sessions", () => {
