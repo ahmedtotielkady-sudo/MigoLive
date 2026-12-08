@@ -374,8 +374,8 @@ async function seatSnapshot(room) {
         emitRoom(roomCode, "room:roster", { roomCode, online });
         /* Keep Socket.IO room membership for same-process signaling; MongoDB presence
            is the cross-replica source of truth for the visible online roster. */
-        const chat = await RoomMessage.find({ roomCode }).sort({ createdAt: -1 }).limit(60).lean();
-        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, lockedSeats: Array.isArray(ctx.room.settings?.micLockedSeats) ? ctx.room.settings.micLockedSeats : [], mutedUids: Array.isArray(ctx.room.settings?.mutedUids) ? ctx.room.settings.mutedUids : [], seats: await seatSnapshot(ctx.room), chat: chat.reverse().map(item => ({ id: String(item._id), uid: item.uid, userId: String(item.userId), name: item.displayName, text: item.text, createdAt: item.createdAt })) });
+        socket.data.chatJoinedAt = new Date();
+        ack({ ok: true, roomCode, socketId: socket.id, uid: ctx.user.uid, isOwner: ctx.isOwner, isHost: ctx.isHost, hostUid: ctx.room.hostUser ? (await User.findById(ctx.room.hostUser).select("uid").lean())?.uid || null : null, peers, online, lockedSeats: Array.isArray(ctx.room.settings?.micLockedSeats) ? ctx.room.settings.micLockedSeats : [], mutedUids: Array.isArray(ctx.room.settings?.mutedUids) ? ctx.room.settings.mutedUids : [], seats: await seatSnapshot(ctx.room), chat: [] });
         socket.to("room:" + key).emit("room:peer-joined", {
           socketId: socket.id, uid: ctx.user.uid, displayName: ctx.user.displayName, isOwner: ctx.isOwner
         });
@@ -395,6 +395,7 @@ async function seatSnapshot(room) {
         socket.leave("room:" + roomCode);
         socketRooms.delete(socket.id);
         socket.data.roomCode = null;
+        socket.data.chatJoinedAt = null;
         const anotherSession = await RoomPresence.exists({
           roomCode: Number(roomCode), userId: socket.auth.sub, expiresAt: { $gt: new Date() }
         });
@@ -504,11 +505,9 @@ async function seatSnapshot(room) {
         }
         const ctx = await memberContext(socket, roomCode);
         if (!ctx) return ack({ ok: false, error: "NOT_ROOM_MEMBER", messages: [] });
-        const filter = { roomCode };
+        const filter = { roomCode, createdAt: { $gte: socket.data.chatJoinedAt || new Date() } };
         const afterId = String(payload.afterId || "");
-        if (/^[a-f0-9]{24}$/i.test(afterId)) {
-          filter._id = { $gt: new mongoose.Types.ObjectId(afterId) };
-        }
+        if (/^[a-f0-9]{24}$/i.test(afterId)) filter._id = { $gt: new mongoose.Types.ObjectId(afterId) };
         const messages = await RoomMessage.find(filter)
           .sort({ _id: 1 }).limit(100).lean();
         return ack({
