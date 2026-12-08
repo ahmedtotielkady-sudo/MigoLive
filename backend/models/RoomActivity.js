@@ -12,7 +12,7 @@ const roomActivitySchema = new mongoose.Schema({
   endedAt: { type: Date, default: null, index: true }
 }, { timestamps: true, versionKey: false });
 
-roomActivitySchema.index({ socketId: 1, roomCode: 1 }, { unique: true });
+roomActivitySchema.index({ socketId: 1, roomCode: 1, endedAt: 1 });
 roomActivitySchema.index({ userId: 1, isHost: 1, startedAt: 1, endedAt: 1 });
 roomActivitySchema.index({ roomCode: 1, startedAt: -1 });
 
