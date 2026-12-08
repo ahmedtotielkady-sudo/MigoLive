@@ -2,6 +2,9 @@ const express = require("express");
 const requireAuth = require("../middleware/requireAuth");
 const RoomActivity = require("../models/RoomActivity");
 const User = require("../models/User");
+const Agency = require("../models/Agency");
+const AgencyMembership = require("../models/AgencyMembership");
+const WalletTransaction = require("../models/WalletTransaction");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -21,6 +24,18 @@ router.get("/me", async (req, res) => {
     if (!window) return res.status(400).json({ ok: false, message: "الشهر غير صحيح، استخدم YYYY-MM" });
     const user = await User.findById(req.auth.sub).select("_id uid displayName username").lean();
     if (!user) return res.status(404).json({ ok: false, message: "الحساب غير موجود" });
+    const membership = await AgencyMembership.findOne({ userId: user._id, memberType: "host", status: "active" }).sort({ joinedAt: -1 }).lean();
+    const agency = membership ? await Agency.findById(membership.agencyId).select("name agencyCode").lean() : null;
+    const [giftTotals, giftDays] = await Promise.all([
+      WalletTransaction.aggregate([
+        { $match: { to: user._id, type: "gift", createdAt: { $gte: window.from, $lt: window.to } } },
+        { $group: { _id: null, coins: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ]),
+      WalletTransaction.aggregate([
+        { $match: { to: user._id, type: "gift", createdAt: { $gte: window.from, $lt: window.to } } },
+        { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, coins: { $sum: "$amount" }, count: { $sum: 1 } } }
+      ])
+    ]);
     const sessions = await RoomActivity.find({
       userId: user._id,
       isHost: true,
