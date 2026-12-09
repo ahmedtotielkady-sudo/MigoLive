@@ -38,7 +38,7 @@ async function registerDevice(req, user) {
       { deviceKey: { $in: identityKeys } },
       { aliasKeys: { $in: identityKeys } }
     ]
-  }).select("blocked platform model osVersion appVersion").lean();
+  }).select("_id blocked platform model osVersion appVersion").lean();
   if (existing && existing.blocked) return { deviceKey: info.deviceKey, blocked: true };
   const now = new Date();
   const versionChanged = !existing || existing.appVersion !== info.appVersion || existing.osVersion !== info.osVersion || existing.platform !== info.platform || existing.model !== info.model;
@@ -52,11 +52,38 @@ async function registerDevice(req, user) {
     $addToSet: { userIds: user._id, aliasKeys: { $each: identityKeys } }
   };
   if (versionChanged) update.$push = { versionHistory: { $each: [{ platform: info.platform, model: info.model, manufacturer: info.manufacturer, osVersion: info.osVersion, appVersion: info.appVersion, recordedAt: now }], $slice: -50 } };
-  await Device.findOneAndUpdate(
-    { deviceKey: info.deviceKey, blocked: { $ne: true } },
-    update,
-    { upsert: true, new: true, setDefaultsOnInsert: true }
-  );
+  if (existing) {
+    await Device.updateOne(
+      { _id: existing._id, blocked: { $ne: true } },
+      update
+    );
+  } else {
+    try {
+      await Device.create({
+        deviceKey: info.deviceKey,
+        userIds: [user._id],
+        aliasKeys: identityKeys,
+        platform: info.platform,
+        model: info.model,
+        manufacturer: info.manufacturer,
+        osVersion: info.osVersion,
+        appVersion: info.appVersion,
+        userAgent: info.userAgent,
+        lastUid: user.uid,
+        firstSeenAt: now,
+        lastSeenAt: now,
+        versionHistory: [{ platform: info.platform, model: info.model, manufacturer: info.manufacturer, osVersion: info.osVersion, appVersion: info.appVersion, recordedAt: now }]
+      });
+    } catch (error) {
+      // Concurrent first requests may race on the unique deviceKey; the
+      // winner's record is then updated with this replica's alias.
+      if (!error || error.code !== 11000) throw error;
+      await Device.updateOne(
+        { deviceKey: info.deviceKey, blocked: { $ne: true } },
+        update
+      );
+    }
+  }
   const stillBlocked = await Device.exists({
     blocked: true,
     $or: [
