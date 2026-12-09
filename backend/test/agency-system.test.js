@@ -79,11 +79,12 @@ test("agency manager transfer is owner-only, atomic, and auditable", () => {
   assert.match(route, /session\.withTransaction/);
 });
 
-test("agency charge duplicate-key recovery resolves the target before comparing the request", () => {
+test("agency charge duplicate-key recovery resolves manager, target and agency before replay", () => {
   const route = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
-  assert.match(route, /const \[existing, target, agency\] = await Promise\.all/);
+  assert.match(route, /const \[existing, target, manager, agency\] = await Promise\.all/);
   assert.doesNotMatch(route, /if \(existing && user &&/);
   assert.match(route, /existing\.amountCoins === pkg\.coins/);
+  assert.match(route, /managerCoins: manager\.coins/);
 });
 
 test("host agency transfer history is immutable and indexed", () => {
