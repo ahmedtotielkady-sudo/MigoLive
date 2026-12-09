@@ -46,7 +46,7 @@ test("agency API enforces owner checks and server-side package pricing", () => {
   assert.match(route, /agency\.packages\.find\(p => p\.packageId === packageId && p\.active\)/);
   assert.match(route, /session\.withTransaction/);
   assert.match(route, /idempotency-key/);
-  assert.match(route, /balanceCoins: \{ \$gte: pkg\.coins \}/);
+  assert.match(route, /coins: \{ \$gte: pkg\.coins \}/);
   assert.match(route, /\$inc: \{ coins: pkg\.coins \}/);
 });
 
@@ -79,11 +79,12 @@ test("agency manager transfer is owner-only, atomic, and auditable", () => {
   assert.match(route, /session\.withTransaction/);
 });
 
-test("agency charge duplicate-key recovery resolves the target before comparing the request", () => {
+test("agency charge duplicate-key recovery resolves manager, target and agency before replay", () => {
   const route = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
-  assert.match(route, /const \[existing, target, agency\] = await Promise\.all/);
+  assert.match(route, /const \[existing, target, manager, agency\] = await Promise\.all/);
   assert.doesNotMatch(route, /if \(existing && user &&/);
   assert.match(route, /existing\.amountCoins === pkg\.coins/);
+  assert.match(route, /managerCoins: manager\.coins/);
 });
 
 test("host agency transfer history is immutable and indexed", () => {
@@ -172,15 +173,29 @@ test("recharge agency cannot charge its manager, another agency account, or the 
   assert.match(route, /الشحن متاح للمستخدمين العاديين فقط/);
 });
 
-test("agency charge debits the agency coin balance and credits the regular user's wallet atomically", () => {
+test("recharge agency charge debits manager user coins, never a separate agency balance", () => {
   const route = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
   const start = route.indexOf('router.post("/:agencyId/charge"');
-  const end = route.indexOf('router.', start + 10);
-  const charge = route.slice(start, end > start ? end : undefined);
-  assert.match(charge, /balanceCoins: \{ \$gte: pkg\.coins \}/);
-  assert.match(charge, /\$inc: \{ balanceCoins: -pkg\.coins \}/);
+  const end = route.indexOf('router.get("/:agencyId/ledger"', start);
+  const charge = route.slice(start, end);
+  assert.match(charge, /String\(agency\.managerUserId\) !== String\(actor\._id\)/);
+  assert.match(charge, /coins: \{ \$gte: pkg\.coins \}/);
+  assert.match(charge, /\$inc: \{ coins: -pkg\.coins \}/);
   assert.match(charge, /\$inc: \{ coins: pkg\.coins \}/);
+  assert.doesNotMatch(charge, /\$inc: \{ balanceCoins: -pkg\.coins \}/);
+  assert.match(charge, /managerCoins/);
   assert.match(charge, /Wallet\.updateOne/);
   assert.match(charge, /AgencyLedger\.create/);
+  assert.match(charge, /balanceBefore: managerBefore, balanceAfter: updatedManager\.coins/);
   assert.match(charge, /session\.withTransaction/);
+});
+
+
+test("agency charge UI reuses the same idempotency key after an uncertain retry", () => {
+  const html = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
+  assert.match(html, /migo_agency_charge_/);
+  assert.match(html, /localStorage\.getItem\(pendingKey\)/);
+  assert.match(html, /localStorage\.setItem\(pendingKey,key\)/);
+  assert.match(html, /localStorage\.removeItem\(pendingKey\)/);
+  assert.match(html, /أعد المحاولة؛ سيُستخدم نفس رقم العملية لمنع الخصم المكرر/);
 });

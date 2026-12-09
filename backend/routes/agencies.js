@@ -43,7 +43,7 @@ function idempotencyKey(req) {
   return key;
 }
 async function activeActor(userId, session) {
-  let query = User.findById(userId).select("_id uid role status");
+  let query = User.findById(userId).select("_id uid role status coins username displayName");
   if (session) query = query.session(session);
   const actor = await query.lean();
   // Legacy accounts created before the status field existed remain active unless explicitly banned.
@@ -1278,98 +1278,77 @@ router.post("/:agencyId/charge", async (req, res) => {
       const agency = await Agency.findById(req.params.agencyId).session(session);
       if (!agency || agency.type !== "recharge") throw httpError(404, "وكالة الشحن غير موجودة");
       if (agency.status !== "active") throw httpError(409, "وكالة الشحن موقوفة");
-      if (actor.role !== "owner") {
-        const membership = await AgencyMembership.findOne({
-          agencyId: agency._id, userId: actor._id, status: "active",
-          memberType: { $in: ["manager", "distributor"] }
-        }).session(session);
-        if (!membership) throw httpError(403, "ليس لديك صلاحية الشحن من هذه الوكالة");
-      }
+      if (String(agency.managerUserId) !== String(actor._id)) throw httpError(403, "الشحن متاح من حساب مدير وكالة الشحن فقط");
       const pkg = agency.packages.find(p => p.packageId === packageId && p.active);
       if (!pkg) throw httpError(404, "باقة الشحن غير متاحة");
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }], status: { $ne: "banned" } }).session(session).select("_id uid legacyUid coins username displayName");
       if (!target) throw httpError(404, "المستخدم غير موجود أو موقوف");
-      if (String(target._id) === String(actor._id)) {
-        throw httpError(409, "لا يمكن لوكالة الشحن شحن حساب مديرها أو حساب المنفذ نفسه");
-      }
-      const targetRechargeAgency = await Agency.findOne({
-        type: "recharge", status: { $in: ["active", "pending", "suspended"] },
-        managerUserId: target._id
-      }).select("_id").session(session).lean();
-      const targetAgencyMembership = await AgencyMembership.findOne({
-        userId: target._id, status: "active", memberType: { $in: ["manager", "distributor"] }
-      }).select("_id").session(session).lean();
-      if (targetRechargeAgency || targetAgencyMembership) {
-        throw httpError(409, "الشحن متاح للمستخدمين العاديين فقط، ولا يمكن شحن حسابات الوكالات");
-      }
+      if (String(target._id) === String(actor._id)) throw httpError(409, "لا يمكن شحن حساب مدير الوكالة نفسه");
+      const targetRechargeAgency = await Agency.findOne({ type: "recharge", status: { $in: ["active", "pending", "suspended"] }, managerUserId: target._id }).select("_id").session(session).lean();
+      const targetAgencyMembership = await AgencyMembership.findOne({ userId: target._id, status: "active", memberType: { $in: ["manager", "distributor"] } }).select("_id").session(session).lean();
+      if (targetRechargeAgency || targetAgencyMembership) throw httpError(409, "الشحن متاح للمستخدمين العاديين فقط، ولا يمكن شحن حسابات الوكالات");
+      const fingerprint = requestFingerprint({ action: "user_charge", agencyId: String(agency._id), actorId: String(actor._id), targetId: String(target._id), packageId, coins: pkg.coins });
       const existing = await AgencyLedger.findOne({ idempotencyKey: key }).session(session);
       if (existing) {
-        if (String(existing.agencyId) !== String(agency._id) || String(existing.targetUserId) !== String(target._id) ||
-            existing.type !== "user_charge" || existing.amountCoins !== pkg.coins || String(existing.actorUserId) !== String(actor._id) || (existing.requestHash && existing.requestHash !== requestFingerprint({ action: "user_charge", agencyId: String(agency._id), actorId: String(actor._id), targetId: String(target._id), packageId, coins: pkg.coins }))) throw httpError(409, "معرّف العملية مستخدم لطلب شحن مختلف");
-        const current = await User.findById(target._id).session(session).select("coins");
-        result = { coins: current.coins, agencyBalanceCoins: agency.balanceCoins, transactionId: String(existing._id), repeated: true };
+        if (String(existing.agencyId) !== String(agency._id) || String(existing.targetUserId) !== String(target._id) || existing.type !== "user_charge" || existing.amountCoins !== pkg.coins || String(existing.actorUserId) !== String(actor._id) || (existing.requestHash && existing.requestHash !== fingerprint)) throw httpError(409, "معرّف العملية مستخدم لطلب شحن مختلف");
+        const [currentTarget, currentManager] = await Promise.all([User.findById(target._id).session(session).select("coins"), User.findById(actor._id).session(session).select("coins")]);
+        result = { coins: currentTarget.coins, managerCoins: currentManager.coins, transactionId: String(existing._id), repeated: true };
         return;
       }
-      const before = agency.balanceCoins;
-      const updatedAgency = await Agency.findOneAndUpdate(
-        { _id: agency._id, status: "active", balanceCoins: { $gte: pkg.coins } },
-        { $inc: { balanceCoins: -pkg.coins } },
-        { new: true, session }
-      );
-      if (!updatedAgency) throw httpError(409, "رصيد وكالة الشحن غير كافٍ");
-      const updatedUser = await User.findOneAndUpdate(
-        { _id: target._id, status: "active" },
-        { $inc: { coins: pkg.coins } },
-        { new: true, session, projection: { coins: 1, uid: 1 } }
-      );
+      const managerBefore = Number(actor.coins) || 0;
+      const updatedManager = await User.findOneAndUpdate({ _id: actor._id, status: "active", coins: { $gte: pkg.coins } }, { $inc: { coins: -pkg.coins } }, { new: true, session, projection: { coins: 1, uid: 1 } });
+      if (!updatedManager) throw httpError(409, "رصيد العملات في حساب مدير وكالة الشحن غير كافٍ");
+      const updatedUser = await User.findOneAndUpdate({ _id: target._id, status: "active" }, { $inc: { coins: pkg.coins } }, { new: true, session, projection: { coins: 1, uid: 1, username: 1, displayName: 1 } });
       if (!updatedUser) throw httpError(409, "تعذر تحديث محفظة المستخدم");
-      await Wallet.updateOne({ userId: target._id }, { $set: { balance: updatedUser.coins } }, { upsert: true, session });
+      await Promise.all([
+        Wallet.updateOne({ userId: actor._id }, { $set: { balance: updatedManager.coins } }, { upsert: true, session }),
+        Wallet.updateOne({ userId: target._id }, { $set: { balance: updatedUser.coins } }, { upsert: true, session })
+      ]);
       const [walletTx] = await WalletTransaction.create([{
-        from: actor._id, to: target._id, actorUserId: actor._id, targetUserId: target._id, actorName: actor.displayName || actor.username || "", targetName: updatedUser.displayName || updatedUser.username || "", beforeBalance: Number(updatedUser.coins) - pkg.coins, afterBalance: Number(updatedUser.coins), amount: pkg.coins, type: "agency_charge",
-        description: "شحن عبر وكالة " + agency.agencyCode, idempotencyKey: key
+        from: actor._id, to: target._id, actorUserId: actor._id, targetUserId: target._id,
+        actorName: actor.displayName || actor.username || "", targetName: updatedUser.displayName || updatedUser.username || "",
+        beforeBalance: Number(updatedUser.coins) - pkg.coins, afterBalance: Number(updatedUser.coins),
+        amount: pkg.coins, type: "agency_charge", description: "شحن عبر وكالة " + agency.agencyCode,
+        idempotencyKey: key
       }], { session });
       const commissionMinor = Math.floor(pkg.priceMinor * pkg.commissionRateBps / 10000);
       const [entry] = await AgencyLedger.create([{
         agencyId: agency._id, actorUserId: actor._id, targetUserId: target._id,
         type: "user_charge", direction: "debit", amountCoins: pkg.coins,
-        balanceBefore: before, balanceAfter: updatedAgency.balanceCoins,
+        balanceBefore: managerBefore, balanceAfter: updatedManager.coins,
         amountMinor: pkg.priceMinor, currency: pkg.currency, commissionMinor,
-        description: "شحن المستخدم ID " + uid + " عبر الباقة " + packageId,
-        idempotencyKey: key, referenceId: String(walletTx._id),
-        requestHash: requestFingerprint({ action: "user_charge", agencyId: String(agency._id), actorId: String(actor._id), targetId: String(target._id), packageId, coins: pkg.coins })
+        description: "شحن المستخدم ID " + uid + " من رصيد مدير الوكالة عبر الباقة " + packageId,
+        idempotencyKey: key, referenceId: String(walletTx._id), requestHash: fingerprint
       }], { session });
-      result = { coins: updatedUser.coins, agencyBalanceCoins: updatedAgency.balanceCoins, transactionId: String(entry._id), walletTransactionId: String(walletTx._id), repeated: false };
+      result = { coins: updatedUser.coins, managerCoins: updatedManager.coins, transactionId: String(entry._id), walletTransactionId: String(walletTx._id), repeated: false };
     });
     const io = req.app.get("io");
     if (io && result) {
+      io.to("user:" + String(req.auth.sub)).emit("wallet:updated", { coins: result.managerCoins });
       const target = await User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).select("_id uid legacyUid").lean();
       if (target) {
         io.to("user:" + String(target._id)).emit("wallet:updated", { uid, coins: result.coins });
-        await emitAgencyUpdate(req, { action: "user-charged", agencyId: req.params.agencyId, uid, coins: result.coins, agencyBalanceCoins: result.agencyBalanceCoins }, [target._id, req.auth.sub]);
+        await emitAgencyUpdate(req, { action: "user-charged", agencyId: req.params.agencyId, uid, coins: result.coins, managerCoins: result.managerCoins }, [target._id, req.auth.sub]);
       }
-      emitAgencyChange(req, result.repeated ? "charge-replayed" : "charged", { id: req.params.agencyId }, { uid, coins: result.coins, agencyBalanceCoins: result.agencyBalanceCoins });
+      emitAgencyChange(req, result.repeated ? "charge-replayed" : "charged", { id: req.params.agencyId }, { uid, coins: result.coins, managerCoins: result.managerCoins });
       io.emit("agency:ledger-updated", { agencyId: req.params.agencyId, transactionId: result.transactionId });
     }
     return res.json({ ok: true, ...result });
   } catch (error) {
     if (error && error.code === 11000) {
       try {
-        const [existing, target, agency] = await Promise.all([
+        const [existing, target, manager, agency] = await Promise.all([
           AgencyLedger.findOne({ idempotencyKey: key }).lean(),
           User.findOne({ $or: [{ uid }, { legacyUid: String(uid) }] }).select("_id uid legacyUid coins").lean(),
-          Agency.findById(req.params.agencyId).select("balanceCoins packages type").lean()
+          User.findById(req.auth.sub).select("coins").lean(),
+          Agency.findById(req.params.agencyId).select("packages type managerUserId").lean()
         ]);
         const pkg = agency && agency.packages.find(p => p.packageId === packageId && p.active);
-        if (existing && target && agency && agency.type === "recharge" && pkg &&
-            String(existing.agencyId) === String(agency._id) &&
-            String(existing.targetUserId) === String(target._id) &&
-            String(existing.actorUserId) === String(req.auth.sub) &&
+        if (existing && target && manager && agency && agency.type === "recharge" && String(agency.managerUserId) === String(req.auth.sub) && pkg &&
+            String(existing.agencyId) === String(agency._id) && String(existing.targetUserId) === String(target._id) && String(existing.actorUserId) === String(req.auth.sub) &&
             existing.type === "user_charge" && existing.amountCoins === pkg.coins &&
-            (!existing.requestHash || existing.requestHash === requestFingerprint({
-              action: "user_charge", agencyId: String(agency._id), actorId: String(req.auth.sub),
-              targetId: String(target._id), packageId, coins: pkg.coins
-            }))) {
-          return res.json({ ok: true, coins: target.coins, agencyBalanceCoins: agency.balanceCoins, transactionId: String(existing._id), repeated: true });
+            (!existing.requestHash || existing.requestHash === requestFingerprint({ action: "user_charge", agencyId: String(agency._id), actorId: String(req.auth.sub), targetId: String(target._id), packageId, coins: pkg.coins }))) {
+          return res.json({ ok: true, coins: target.coins, managerCoins: manager.coins, transactionId: String(existing._id), repeated: true });
         }
         return res.status(409).json({ ok: false, message: "معرّف العملية مستخدم لطلب مختلف" });
       } catch (_recoveryError) {
