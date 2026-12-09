@@ -192,7 +192,7 @@ test("recharge agency charge debits manager user coins, never a separate agency 
 
 
 test("agency charge UI reuses the same idempotency key after an uncertain retry", () => {
-  const html = fs.readFileSync(path.join(root, "..", "..", "index.html"), "utf8");
+  const html = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
   assert.match(html, /migo_agency_charge_/);
   assert.match(html, /localStorage\.getItem\(pendingKey\)/);
   assert.match(html, /localStorage\.setItem\(pendingKey,key\)/);
