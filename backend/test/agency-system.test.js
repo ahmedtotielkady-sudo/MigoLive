@@ -189,3 +189,13 @@ test("recharge agency charge debits manager user coins, never a separate agency 
   assert.match(charge, /balanceBefore: managerBefore, balanceAfter: updatedManager\.coins/);
   assert.match(charge, /session\.withTransaction/);
 });
+
+
+test("agency charge UI reuses the same idempotency key after an uncertain retry", () => {
+  const html = fs.readFileSync(path.join(root, "..", "..", "index.html"), "utf8");
+  assert.match(html, /migo_agency_charge_/);
+  assert.match(html, /localStorage\.getItem\(pendingKey\)/);
+  assert.match(html, /localStorage\.setItem\(pendingKey,key\)/);
+  assert.match(html, /localStorage\.removeItem\(pendingKey\)/);
+  assert.match(html, /أعد المحاولة؛ سيُستخدم نفس رقم العملية لمنع الخصم المكرر/);
+});
