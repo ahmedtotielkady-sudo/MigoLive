@@ -60,7 +60,21 @@ module.exports = async function requireAuth(req, res, next) {
     // prevents false DEVICE_MISMATCH when a request reaches another Railway
     // replica whose optional DEVICE_HASH_SECRET differs.
     const tokenDeviceKeys = [claims.did, claims.didCompat].filter(Boolean);
-    const identityMatches = !claims.did || tokenDeviceKeys.some(key => acceptedDeviceKeys.has(key));
+    const directIdentityMatch = tokenDeviceKeys.some(key => acceptedDeviceKeys.has(key));
+    // If this request lands on a replica with a different optional hash secret,
+    // resolve the token fingerprint through the persisted one-way alias mapping.
+    const mappedIdentityMatch = !directIdentityMatch && claims.did && acceptedDeviceKeys.size
+      ? !!(await Device.exists({
+          $and: [
+            { $or: [
+              { deviceKey: { $in: [...acceptedDeviceKeys] } },
+              { aliasKeys: { $in: [...acceptedDeviceKeys] } }
+            ] },
+            { $or: [{ deviceKey: claims.did }, { aliasKeys: claims.did }] }
+          ]
+        }))
+      : false;
+    const identityMatches = !claims.did || directIdentityMatch || mappedIdentityMatch;
 
     if (!identityMatches) {
       // Compare one-way HMAC fingerprints only; never log the raw device ID or token.
