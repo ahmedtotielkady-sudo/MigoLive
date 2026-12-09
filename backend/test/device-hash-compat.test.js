@@ -24,9 +24,9 @@ require.cache[identityPath] = { id: identityPath, filename: identityPath, loaded
 }};
 const requireAuth = require("../middleware/requireAuth");
 
-function makeToken(did) {
+function makeToken(did, didCompat) {
   return jwt.sign(
-    { sub: "user-1", uid: 100001, sid: "session-1", did },
+    { sub: "user-1", uid: 100001, sid: "session-1", did, ...(didCompat ? { didCompat } : {}) },
     process.env.JWT_SECRET,
     { expiresIn: "1h", issuer: "migolive-api", audience: "migolive-app" }
   );
@@ -42,6 +42,16 @@ test("accepts a session carrying the legacy JWT_SECRET device hash", async () =>
   blocked = false;
   const legacy = crypto.createHmac("sha256", process.env.JWT_SECRET).update("same-stable-device-id-123456").digest("hex");
   const req = makeRequest(makeToken(legacy));
+  const res = makeResponse();
+  let continued = false;
+  await requireAuth(req, res, () => { continued = true; });
+  assert.equal(continued, true);
+});
+
+test("accepts a cross-replica token through its JWT-secret compatibility fingerprint", async () => {
+  blocked = false;
+  const compatible = crypto.createHmac("sha256", process.env.JWT_SECRET).update("same-stable-device-id-123456").digest("hex");
+  const req = makeRequest(makeToken("hash-from-another-api-replica", compatible));
   const res = makeResponse();
   let continued = false;
   await requireAuth(req, res, () => { continued = true; });
