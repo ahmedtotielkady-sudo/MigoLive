@@ -39,7 +39,7 @@
   const token = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (_) { return ''; } };
   const saveToken = (v) => { try { if (v) localStorage.setItem(TOKEN_KEY, v); else localStorage.removeItem(TOKEN_KEY); } catch (_) {} };
   async function api(path, options = {}) {
-    const headers = Object.assign({ 'Content-Type': 'application/json' }, await deviceHeaders(), options.headers || {});
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {}, await deviceHeaders());
     if (token()) headers.Authorization = 'Bearer ' + token();
     let response;
     const method = String(options.method || 'GET').toUpperCase();

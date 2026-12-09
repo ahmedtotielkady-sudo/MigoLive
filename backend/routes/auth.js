@@ -68,9 +68,9 @@ function publicUser(user) {
   };
 }
 
-function issueToken(user, sessionId, deviceKey) {
+function issueToken(user, sessionId, deviceKey, compatibilityKey) {
   return jwt.sign(
-    { sub: String(user._id), uid: user.uid, sid: sessionId, ...(deviceKey ? { did: deviceKey } : {}) },
+    { sub: String(user._id), uid: user.uid, sid: sessionId, ...(deviceKey ? { did: deviceKey } : {}), ...(compatibilityKey ? { didCompat: compatibilityKey } : {}) },
     process.env.JWT_SECRET,
     { expiresIn: TOKEN_TTL, issuer: "migolive-api", audience: "migolive-app" }
   );
@@ -167,7 +167,7 @@ router.post("/register", async (req, res, next) => {
 
     const registeredDevice = await registerDevice(req, createdUser);
     if (registeredDevice.blocked) return res.status(403).json({ ok: false, code: "DEVICE_BANNED", message: "هذا الجهاز محظور من استخدام ميجو لايف" });
-    const token = issueToken(createdUser, sessionId, registeredDevice.deviceKey);
+    const token = issueToken(createdUser, sessionId, registeredDevice.deviceKey, registeredDevice.compatibilityKey);
     // The central MongoDB write is already committed. Notify connected owner
     // dashboards without broadcasting private contact or authentication data.
     const io = req.app.get("io");
@@ -243,7 +243,7 @@ router.post("/login", async (req, res, next) => {
       io.to(userRoom).emit("auth:session-replaced", { message: "تم تسجيل الدخول من جهاز آخر" });
       io.in(userRoom).disconnectSockets(true);
     }
-    return res.json({ ok: true, token: issueToken(activeUser, sessionId, registeredDevice.deviceKey), user: publicUser(activeUser) });
+    return res.json({ ok: true, token: issueToken(activeUser, sessionId, registeredDevice.deviceKey, registeredDevice.compatibilityKey), user: publicUser(activeUser) });
   } catch (error) {
     return next(error);
   }
