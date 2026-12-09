@@ -13,11 +13,15 @@ const identityPath = require.resolve("../utils/device");
 const authPath = require.resolve("../middleware/requireAuth");
 const originals = [userPath, devicePath, identityPath, authPath].map(path => require.cache[path]);
 let blocked = false;
+let mapped = false;
 require.cache[userPath] = { id: userPath, filename: userPath, loaded: true, exports: {
   exists: async filter => filter.activeSessionId === "session-1" && filter.activeSessionExpiresAt.$gt instanceof Date
 }};
 require.cache[devicePath] = { id: devicePath, filename: devicePath, loaded: true, exports: {
-  exists: async filter => blocked && filter.deviceKey.$in.includes("blocked-key")
+  exists: async filter => {
+    if (filter && Array.isArray(filter.$and)) return mapped;
+    return !!(blocked && filter && filter.blocked === true && Array.isArray(filter.$or));
+  }
 }};
 require.cache[identityPath] = { id: identityPath, filename: identityPath, loaded: true, exports: {
   getDeviceIdentity: () => ({ deviceKey: "current-device-key" })
@@ -56,6 +60,17 @@ test("accepts a cross-replica token through its JWT-secret compatibility fingerp
   let continued = false;
   await requireAuth(req, res, () => { continued = true; });
   assert.equal(continued, true);
+});
+
+test("accepts an older token through a persisted device fingerprint alias", async () => {
+  blocked = false;
+  mapped = true;
+  const req = makeRequest(makeToken("hash-from-another-api-replica"));
+  const res = makeResponse();
+  let continued = false;
+  await requireAuth(req, res, () => { continued = true; });
+  assert.equal(continued, true);
+  mapped = false;
 });
 
 test("still rejects a token bound to a different device identity", async () => {
