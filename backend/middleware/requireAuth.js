@@ -57,6 +57,15 @@ module.exports = async function requireAuth(req, res, next) {
     ].filter(Boolean));
 
     if (claims.did && !acceptedDeviceKeys.has(claims.did)) {
+      // Compare one-way HMAC fingerprints only; never log the raw device ID or token.
+      console.warn("[DEVICE_FINGERPRINT_MISMATCH]", JSON.stringify({
+        tokenFingerprint: String(claims.did).slice(0, 12),
+        currentFingerprint: device && device.deviceKey ? device.deviceKey.slice(0, 12) : null,
+        legacyFingerprint: legacyDeviceKey ? legacyDeviceKey.slice(0, 12) : null,
+        deviceHashSecretConfigured: Boolean(process.env.DEVICE_HASH_SECRET),
+        deviceHeaderPresent: Boolean(rawDeviceId),
+        at: new Date().toISOString()
+      }));
       return rejectAuth(req, res, "DEVICE_MISMATCH", 401, "DEVICE_MISMATCH", "تعذر التحقق من الجهاز المسجل لهذا الحساب");
     }
 
