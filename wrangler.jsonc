@@ -3,6 +3,7 @@
   "name": "migolive",
   "main": "cloudflare-worker.js",
   "compatibility_date": "2026-12-08",
+  "previews": {},
   "assets": {
     "directory": "./.cloudflare-dist",
     "binding": "ASSETS",
