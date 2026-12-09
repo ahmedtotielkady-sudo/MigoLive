@@ -12,6 +12,8 @@ const DeviceVersionSchema = new mongoose.Schema({
 
 const DeviceSchema = new mongoose.Schema({
   deviceKey: { type: String, required: true, unique: true, index: true },
+  // Additional one-way fingerprints for compatible API replicas / key migrations.
+  aliasKeys: { type: [String], default: [], index: true },
   userIds: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   lastUid: { type: Number, default: null },
   platform: { type: String, default: "unknown", maxlength: 32 },
