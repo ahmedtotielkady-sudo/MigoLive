@@ -53,10 +53,16 @@ module.exports = async function requireAuth(req, res, next) {
       : null;
     const acceptedDeviceKeys = new Set([
       device && device.deviceKey,
+      device && device.compatibilityKey,
       legacyDeviceKey
     ].filter(Boolean));
+    // New tokens carry a compatibility fingerprint signed by the API. This
+    // prevents false DEVICE_MISMATCH when a request reaches another Railway
+    // replica whose optional DEVICE_HASH_SECRET differs.
+    const tokenDeviceKeys = [claims.did, claims.didCompat].filter(Boolean);
+    const identityMatches = !claims.did || tokenDeviceKeys.some(key => acceptedDeviceKeys.has(key));
 
-    if (claims.did && !acceptedDeviceKeys.has(claims.did)) {
+    if (!identityMatches) {
       // Compare one-way HMAC fingerprints only; never log the raw device ID or token.
       console.warn("[DEVICE_FINGERPRINT_MISMATCH]", JSON.stringify({
         tokenFingerprint: String(claims.did).slice(0, 12),
@@ -69,7 +75,13 @@ module.exports = async function requireAuth(req, res, next) {
       return rejectAuth(req, res, "DEVICE_MISMATCH", 401, "DEVICE_MISMATCH", "تعذر التحقق من الجهاز المسجل لهذا الحساب");
     }
 
-    if (acceptedDeviceKeys.size && await Device.exists({ deviceKey: { $in: [...acceptedDeviceKeys] }, blocked: true })) {
+    if (acceptedDeviceKeys.size && await Device.exists({
+      blocked: true,
+      $or: [
+        { deviceKey: { $in: [...acceptedDeviceKeys] } },
+        { aliasKeys: { $in: [...acceptedDeviceKeys] } }
+      ]
+    })) {
       return rejectAuth(req, res, "DEVICE_BLOCKED", 403, "DEVICE_BANNED", "هذا الجهاز محظور من استخدام ميجو لايف");
     }
 
