@@ -309,6 +309,9 @@
       });
       const joined = await emitAck(socket, "room:join", { roomCode });
       voiceSession = { roomCode, socket, liveRoom: null, closing: false, uid: joined.uid };
+      // A seat grants speaking eligibility only; it never opens the microphone.
+      talk = false;
+      voiceSession.wantMic = false;
       syncSeats(joined.seats || []);
       const initialOnline = Array.isArray(joined.online) ? joined.online : (joined.peers || []);
       room.online = [];
@@ -409,6 +412,8 @@
         throw new Error("تعذر تحميل مكتبة الصوت المباشر");
       }
       await connectLiveKit(voiceSession);
+      // Explicitly revoke any stale microphone lease when entering a room.
+      await setLocalMicrophone(false);
     } catch (error) {
       if (voiceSession && voiceSession.roomCode === roomCode && !voiceSession.liveRoom) {
         // Room presence is independent from the LiveKit audio transport.
@@ -741,6 +746,8 @@
             if (talk) await setLocalMicrophone(false);
           } else if (!occupied) {
             await emitAck(voiceSession.socket, "seat:take", { seat: index + 1 });
+            talk = false;
+            if (room) room.talkingUsers = (room.talkingUsers || []).filter(key => key !== me);
           } else {
             toast("المقعد مشغول");
           }
