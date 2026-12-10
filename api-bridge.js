@@ -790,6 +790,9 @@
   // Server-authoritative settlement bridge for every game iframe.
   // Iframes submit bets/choices only; balances and payouts are never client supplied.
   const GAME_ACTIONS = {
+    'slot-777:spin': '/games/slot-777/spin',
+    'ocean-storm:spin': '/games/ocean-storm/spin',
+    'cleopatra-gold:spin': '/games/cleopatra-gold/spin',
     'wheel-animals:spin': '/games/wheel-animals/spin',
     'fruit-luck:spin': '/games/fruit-luck/spin',
     'big-warrior:fight': '/games/big-warrior/fight',
@@ -851,6 +854,15 @@
     }
     if (gameId === 'pizza' && (!Number.isInteger(Number(o.index)) || Number(o.index) < 0 || Number(o.index) > 7 || !Array.isArray(o.winners) || o.winners.some(i => !Number.isInteger(i) || i < 0 || i > 7))) {
       throw new Error('نتيجة لعبة بيتزا غير صحيحة من الخادم');
+    }
+    if (gameId === 'slot-777' && (!Array.isArray(o.grid) || !Number.isFinite(Number(o.bonus)) || !Number.isFinite(Number(result.freeSpinsRemaining)))) {
+      throw new Error('نتيجة سلوت 777 غير مكتملة من الخادم');
+    }
+    if (gameId === 'ocean-storm' && (!Array.isArray(o.grid) || !Array.isArray(o.steps) || !Array.isArray(o.freeSpinRounds))) {
+      throw new Error('نتيجة عاصفة المحيط غير مكتملة من الخادم');
+    }
+    if (gameId === 'cleopatra-gold' && (!Array.isArray(o.grid) || !Number.isFinite(Number(o.win)) || !Number.isFinite(Number(result.freeSpinsRemaining)))) {
+      throw new Error('نتيجة ذهب كليوباترا غير مكتملة من الخادم');
     }
     if (gameId === 'big-warrior' && !['lion', 'tiger', 'draw'].includes(o.winner)) {
       throw new Error('الفائز في المحارب الكبير غير محدد من الخادم');
