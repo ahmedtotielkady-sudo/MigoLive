@@ -42,15 +42,10 @@ function addMotionLink(file, href) {
   fs.writeFileSync(file, html, "utf8");
 }
 
+// The motion stylesheet is intentionally limited to the main app.
+ // Standalone games keep their original visuals and animations.
 addMotionLink(path.join(out, "index.html"), "assets/migo-motion.css");
-addMotionLink(path.join(out, "wheel-animals.html"), "assets/migo-motion.css");
-const gameDir = path.join(out, "games");
-if (fs.existsSync(gameDir)) {
-  for (const name of fs.readdirSync(gameDir)) {
-    if (name.endsWith(".html")) addMotionLink(path.join(gameDir, name), "../assets/migo-motion.css");
-  }
-}
 if (!fs.existsSync(path.join(out, "assets", "migo-motion.css"))) {
   throw new Error("Cloudflare build failed: lightweight motion stylesheet is missing");
 }
-console.log("Cloudflare static assets prepared with lightweight Migo motion");
+console.log("Cloudflare static assets prepared; motion layer is limited to the main app");
