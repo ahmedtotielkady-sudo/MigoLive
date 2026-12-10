@@ -7,6 +7,44 @@ const requireAuth = require("../middleware/requireAuth");
 const router = express.Router();
 router.use(requireAuth);
 
+// Short-lived owner-only token for the official LiveKit Connection Test page.
+// Never exposes the API key or secret; the token expires after five minutes.
+router.post("/diagnostic-token", async (req, res, next) => {
+  try {
+    const user = await User.findById(req.auth.sub).select("_id role status").lean();
+    if (!user || user.status !== "active" || !["owner", "admin"].includes(user.role)) {
+      return res.status(403).json({ ok: false, message: "غير مسموح بإنشاء رمز اختبار الصوت" });
+    }
+
+    const livekitUrl = String(process.env.LIVEKIT_URL || "").trim();
+    const apiKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+    const apiSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+    if (!livekitUrl || !apiKey || !apiSecret) {
+      return res.status(503).json({ ok: false, message: "إعدادات LiveKit غير مكتملة على الخادم" });
+    }
+
+    const roomName = "migo-diagnostic-" + require("crypto").randomBytes(6).toString("hex");
+    const accessToken = new AccessToken(apiKey, apiSecret, {
+      identity: "migo-diagnostic-" + String(user._id),
+      ttl: "5m"
+    });
+    accessToken.addGrant({
+      roomJoin: true,
+      room: roomName,
+      canSubscribe: true,
+      canPublish: true,
+      canPublishSources: [TrackSource.MICROPHONE],
+      canPublishData: false
+    });
+
+    const token = await accessToken.toJwt();
+    res.set("Cache-Control", "no-store");
+    return res.json({ ok: true, serverUrl: livekitUrl, roomName, token, expiresInSeconds: 300 });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.post("/:roomCode/token", async (req, res, next) => {
   try {
     const livekitUrl = String(process.env.LIVEKIT_URL || "").trim();
