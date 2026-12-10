@@ -31,9 +31,21 @@
         note.textContent = "تم السماح بالميكروفون. سيظل مكتومًا عند الجلوس على أي مقعد حتى تضغط أيقونة المايك.";
       } catch (e) { note.textContent = e.message || "لم يتم منح إذن الميكروفون. يمكنك تفعيله لاحقًا من إعدادات الهاتف."; }
     }));
-    panel.appendChild(button("📍 السماح بالموقع", () => {
-      if (!navigator.geolocation) { note.textContent = "خدمة الموقع غير متاحة في هذا الجهاز."; return; }
-      navigator.geolocation.getCurrentPosition(() => { note.textContent = "تم السماح بالموقع."; }, e => { note.textContent = e.code === 1 ? "لم يتم منح إذن الموقع. يمكنك السماح به لاحقًا عند استخدام مشاركة الموقع." : "تعذر تحديد الموقع الآن."; }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    panel.appendChild(button("📍 السماح بالموقع", async () => {
+      try {
+        const geo = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+        if (!geo || typeof geo.requestPermissions !== "function") {
+          note.textContent = "سيظهر طلب إذن الموقع عند استخدام ميزة تحتاج إلى موقعك.";
+          return;
+        }
+        const result = await geo.requestPermissions();
+        const granted = result && (result.location === "granted" || result.coarseLocation === "granted");
+        note.textContent = granted
+          ? "تم السماح بإذن الموقع. لن نحدد موقعك إلا عند استخدام ميزة تحتاج إليه."
+          : "لم يتم منح إذن الموقع. يمكنك السماح به لاحقًا من إعدادات الهاتف.";
+      } catch (_) {
+        note.textContent = "لم يتم منح إذن الموقع. يمكنك السماح به لاحقًا من إعدادات الهاتف.";
+      }
     }));
     panel.appendChild(button("🖼️ اختيار صورة أو فيديو", () => {
       let picker = document.getElementById("migo-first-media-picker");
