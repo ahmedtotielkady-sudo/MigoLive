@@ -57,13 +57,11 @@
         if (plugins.Geolocation && typeof plugins.Geolocation.requestPermissions === "function") {
           await plugins.Geolocation.requestPermissions();
           outcomes.push("الموقع");
-        } else if (navigator.geolocation) {
-          await new Promise(resolve => navigator.geolocation.getCurrentPosition(
-            () => resolve(), () => resolve(), { maximumAge: 0, timeout: 5000 }
-          ));
-          outcomes.push("الموقع");
         } else {
-          outcomes.push("الموقع: متاح عند الحاجة");
+          // Web browsers do not expose a permission-only location prompt.
+          // Do not read coordinates during onboarding; request location later
+          // only when the user opens a feature that needs it.
+          outcomes.push("الموقع: سيُطلب عند استخدام ميزة تحتاجه");
         }
       } catch (_) { outcomes.push("الموقع: لم يتم السماح"); }
 
