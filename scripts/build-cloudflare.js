@@ -30,4 +30,27 @@ for (const directory of directories) {
 if (!fs.existsSync(path.join(out, "index.html"))) {
   throw new Error("Cloudflare build failed: root index.html is missing");
 }
-console.log("Cloudflare static assets prepared in .cloudflare-dist");
+
+function addMotionLink(file, href) {
+  if (!fs.existsSync(file)) return;
+  let html = fs.readFileSync(file, "utf8");
+  if (html.includes('href="' + href + '"')) return;
+  if (!html.includes("</head>")) {
+    throw new Error("Cloudflare build failed: missing closing head tag in " + file);
+  }
+  html = html.replace("</head>", '<link rel="stylesheet" href="' + href + '" data-migo-motion="v1">\n</head>');
+  fs.writeFileSync(file, html, "utf8");
+}
+
+addMotionLink(path.join(out, "index.html"), "assets/migo-motion.css");
+addMotionLink(path.join(out, "wheel-animals.html"), "assets/migo-motion.css");
+const gameDir = path.join(out, "games");
+if (fs.existsSync(gameDir)) {
+  for (const name of fs.readdirSync(gameDir)) {
+    if (name.endsWith(".html")) addMotionLink(path.join(gameDir, name), "../assets/migo-motion.css");
+  }
+}
+if (!fs.existsSync(path.join(out, "assets", "migo-motion.css"))) {
+  throw new Error("Cloudflare build failed: lightweight motion stylesheet is missing");
+}
+console.log("Cloudflare static assets prepared with lightweight Migo motion");

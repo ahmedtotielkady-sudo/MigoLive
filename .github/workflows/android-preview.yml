@@ -34,6 +34,7 @@ on:
       - "api-bridge.js"
       - "voice-room.js"
       - "scripts/**"
+      - "assets/**"
       - ".github/workflows/android-preview.yml"
   workflow_dispatch:
 
@@ -76,6 +77,11 @@ jobs:
         run: |
           node --check api-bridge.js
           node --check voice-room.js
+          node --check scripts/build-cloudflare.js
+          python3 -m py_compile scripts/apply-motion-assets.py
+          node scripts/build-cloudflare.js
+          test -s .cloudflare-dist/assets/migo-motion.css
+          grep -q 'data-migo-motion="v1"' .cloudflare-dist/index.html
 
       - name: Prepare web assets
         run: |
@@ -212,9 +218,13 @@ jobs:
       - name: Apply purple gold backgrounds to requested sections
         run: |
           mkdir -p www/assets
+          cp assets/migo-motion.css www/assets/migo-motion.css
           cp assets/migo-purple-background.svg www/assets/migo-purple-background.svg
           cp assets/migo-concert-stage.svg www/assets/migo-concert-stage.svg
           python3 scripts/apply-purple-background.py
+
+      - name: Apply lightweight motion layer to app and games
+        run: python3 scripts/apply-motion-assets.py
 
       - name: Enforce server-authoritative game wallet messaging
         run: |
