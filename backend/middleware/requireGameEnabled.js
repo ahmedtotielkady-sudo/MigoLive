@@ -3,10 +3,13 @@ const AppGamePolicy = require("../models/AppGamePolicy");
 const User = require("../models/User");
 
 const ROUTE_GAME = [
+  [/^\/(?:slot-777)\//, "slot-777"],
+  [/^\/(?:ocean-storm)\//, "ocean-storm"],
   [/^\/(?:wheel-animals)\//, "wheel-animals"],
+  [/^\/(?:cleopatra-gold)\//, "cleopatra-gold"],
   [/^\/(?:fruit-luck)\//, "fruit-luck"],
-  [/^\/(?:big-warrior)\//, "big-warrior"],
   [/^\/(?:rocket-crash)\//, "rocket-crash"],
+  [/^\/(?:big-warrior)\//, "big-warrior"],
   [/^\/(?:pizza)\//, "pizza"]
 ];
 

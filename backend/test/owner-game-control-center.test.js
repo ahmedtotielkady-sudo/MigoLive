@@ -12,12 +12,14 @@ const frontend = fs.readFileSync(path.join(root, "index.html"), "utf8");
 test("owner game center exposes server-side game health and issue workflow", () => {
   assert.match(route, /router\.get\("\/health", ownerOnly/);
   assert.match(route, /GameRound\.aggregate/);
+  assert.match(route, /id: "slot-777"/);
+  assert.match(route, /id: "ocean-storm"/);
   assert.match(route, /id: "wheel-animals"/);
+  assert.match(route, /id: "cleopatra-gold"/);
   assert.match(route, /id: "fruit-luck"/);
   assert.match(route, /id: "big-warrior"/);
-  assert.match(route, /id: "pizza"/);
   assert.match(route, /id: "rocket-crash"/);
-  assert.doesNotMatch(route, /id: "cleopatra-gold"/);
+  assert.doesNotMatch(route, /id: "pizza"/);
   assert.match(server, /requireGameEnabled/);
   assert.match(route, /payoutRate/);
   assert.match(route, /router\.post\("\/reports"/);
