@@ -34,6 +34,7 @@ on:
       - "api-bridge.js"
       - "voice-room.js"
       - "scripts/**"
+      - "assets/**"
       - ".github/workflows/android-preview.yml"
   workflow_dispatch:
 
