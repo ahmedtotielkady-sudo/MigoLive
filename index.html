@@ -3494,6 +3494,7 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 <script src="voice-room.js"></script>
 <script src="first-run-permissions.js"></script>
 
+<style id="migo-premium-icon-style-v2">.migo-svg-icon{display:inline-block;overflow:visible;flex:0 0 auto}.migo-svg-icon .mi-accent{stroke:#A78BFA;stroke-width:1.9}.migo-svg-icon .mi-shine{pointer-events:none}@media(prefers-reduced-motion:no-preference){#tabs button .migo-svg-icon,.owner-menu-icon .migo-svg-icon{transition:transform .2s ease,filter .2s ease}#tabs button:active .migo-svg-icon,.owner-menu-item:active .migo-svg-icon{transform:scale(.92)}}.owner-menu-icon .migo-svg-icon{width:1.7em;height:1.7em}</style>
 <script id="migo-yoyo-icon-system-v2">
 (()=> {
  const paths={
@@ -3543,7 +3544,7 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
  const header={ic1:'message',ic2:'settings',ic3:'bell'};
  function svg(name){
   const markup=paths[name]||paths.home;
-  return '<svg class="migo-svg-icon migo-icon-'+name+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g class="mi-main">'+markup+'</g><path class="mi-shine" d="M5 5.5 7.5 4.5M16.5 4.5l2 1.5"/></svg>';
+  return '<svg class="migo-svg-icon migo-icon-'+name+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#E7C78A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="width:1.55em;height:1.55em;vertical-align:middle;filter:drop-shadow(0 2px 5px rgba(118,84,214,.32))"><g class="mi-main">'+markup+'</g><path class="mi-shine" d="M5 5.5 7.5 4.5M16.5 4.5l2 1.5" stroke="#FFF0CE" stroke-width=".9" opacity=".8"/></svg>';
  }
  function put(el,name){
   if(!el||!name)return;
