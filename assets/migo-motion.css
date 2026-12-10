@@ -598,3 +598,27 @@ button:active .migo-svg-icon,.owner-menu-item:active .migo-svg-icon{transform:tr
  .tabs button:hover .migo-svg-icon,.owner-menu-item:hover .migo-svg-icon,.ic:hover .migo-svg-icon{transform:translateY(-2px) scale(1.08);animation:yoyoIconGlow 1.5s ease-in-out infinite}
 }
 @media(prefers-reduced-motion:reduce){.migo-svg-icon{transition:none!important;animation:none!important}}
+
+
+/* Final cascade lock: override the legacy dark theme declared inline in index.html */
+:root{
+ --bg:#FFFFFF!important;--card:#FFFFFF!important;--line:rgba(26,26,26,.12)!important;
+ --tx:#1A1A1A!important;--mu:#9CA3AF!important;--pu:#1FD18B!important;
+ --pu2:#12B978!important;--gd:#F5A623!important;--gd2:#E99A12!important;
+ --rd:#FF2D2D!important;--gr:#1FD18B!important;color-scheme:light!important;
+}
+body{background:#FFFFFF!important;color:#1A1A1A!important}
+#app,.scr,.main{background:#FFFFFF!important;color:#1A1A1A!important}
+.btn{background:linear-gradient(135deg,#1FD18B,#70EABB)!important;color:#073D2B!important}
+.btn.g,#bin{background:linear-gradient(135deg,#1FD18B,#70EABB)!important;color:#073D2B!important}
+.btn.r{background:#FF2D2D!important;color:#FFFFFF!important}
+.btn.o,.btn.gl{background:#FFFFFF!important;color:#159B68!important;border-color:#1FD18B!important}
+.owner-control-card,.owner-summary,.owner-control-hero,.room-title-card,.dlgc,.owner-version-row,.owner-device-row,.nt,.gt,.lucky-screen-card,.card{
+ background:#FFFFFF!important;color:#1A1A1A!important;border-color:rgba(26,26,26,.12)!important;
+ box-shadow:0 7px 22px rgba(26,26,26,.07),inset 0 1px rgba(255,255,255,.9)!important;
+}
+.tabs{background:rgba(255,255,255,.97)!important;border-top:1px solid rgba(26,26,26,.10)!important}
+.tabs button{color:#9CA3AF!important}.tabs button.on{color:#1FD18B!important}
+.coin{background:#FFF7E8!important;color:#8A5700!important;border-color:rgba(245,166,35,.35)!important}
+.pill.on{background:#1FD18B!important;color:#073D2B!important}
+.gi{background:linear-gradient(145deg,#E9FFF5,#FFFFFF)!important;border-color:rgba(31,209,139,.35)!important}
