@@ -23,6 +23,6 @@ def add_link(path: Path, href: str):
     path.write_text(html, encoding="utf-8")
 
 add_link(web_root / "index.html", "assets/migo-motion.css")
-# Keep the motion layer on the main app only. Game screens retain their
-# original artwork, layout, and native animations without injected styling.
-print("Applied lightweight CSS motion to the main app only; games remain original")
+# Keep the motion layer on the main app only. Every standalone game screen,
+# including root-level and games/ HTML files, keeps its original presentation.
+print("Applied lightweight CSS motion to the main app only; all games remain original")
