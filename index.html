@@ -700,6 +700,38 @@ body.inroom #room-float-panel #ch.expanded .chat-drag-handle{
 body.inroom #room-float-panel #ch.expanded .chat-drag-handle small{font-size:11px!important}
 </style>
 <!-- Migo Live premium visual theme revision: obsidian-amethyst-champagne -->
+
+<style id="migo-auth-reference-match-v1">
+/* Login screen: match the supplied purple/gold reference while keeping auth logic intact. */
+body.auth-screen{max-width:none!important;width:100%!important;min-height:100dvh;background:radial-gradient(ellipse at 50% 22%,#35146f 0%,#1b0b3c 48%,#090515 100%) fixed!important}
+body.auth-screen #auth{width:100%;max-width:720px;min-height:100dvh;margin:0 auto;padding:clamp(82px,13.5vh,190px) 30px calc(24px + env(safe-area-inset-bottom,0px));}
+body.auth-screen #auth .logo{margin:0 0 30px;text-align:center;font-size:clamp(88px,18vw,130px);line-height:1}
+body.auth-screen #auth .logo span{width:min(34vw,232px);height:min(34vw,232px);border-radius:50%;border:3px solid #ffc24a;background:radial-gradient(circle,#29105c 0%,#170a35 78%);box-shadow:0 0 34px #ffc24a66,inset 0 0 24px #7c3aed55}
+body.auth-screen #auth h1.t{font-size:clamp(48px,10.5vw,76px);line-height:1.18;margin:0 0 12px;letter-spacing:0}
+body.auth-screen #auth .sub{font-size:clamp(17px,4vw,28px);margin:8px 0 44px;color:#a99acb}
+body.auth-screen #auth .fld,body.auth-screen #auth>.in{margin-bottom:18px}
+body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{height:100px;min-height:84px;padding:20px 58px 20px 20px;border-radius:26px;border:2px solid #3b2570;background:#150d2e;color:#f3ecff;font-size:clamp(20px,4.4vw,29px);box-shadow:inset 0 1px 0 #ffffff08}
+body.auth-screen #auth .fld i{inset-inline-start:26px;top:27px;font-size:32px;opacity:1}
+body.auth-screen #auth .fld .eye{top:23px;inset-inline-end:20px;font-size:28px}
+body.auth-screen #auth #login-mode-toggle{position:absolute!important;inset-inline-start:8px!important;top:26px!important;min-width:110px!important;color:#eee!important;font-size:16px!important}
+body.auth-screen #auth #u{padding-inline-start:135px!important}
+body.auth-screen #auth #bin{height:94px;min-height:94px;margin-top:54px;border-radius:28px;background:linear-gradient(100deg,#7024df 0%,#a64be9 53%,#ffad12 100%);box-shadow:0 0 28px #9b36e977;color:#fff;font-size:30px}
+body.auth-screen #auth .or{margin:44px 0 48px;font-size:24px}
+body.auth-screen #auth .or:before,body.auth-screen #auth .or:after{background:#3b2570;height:2px}
+body.auth-screen #auth #bsw{height:92px;min-height:92px;border:2px solid #a855f7;border-radius:28px;background:transparent;color:#f3ecff;font-size:28px}
+body.auth-screen #auth #fg{font-size:17px;margin-top:12px}
+@media(max-height:760px){
+ body.auth-screen #auth{padding-top:42px}
+ body.auth-screen #auth .logo span{width:min(25vw,150px);height:min(25vw,150px)}
+ body.auth-screen #auth .logo{margin-bottom:18px}
+ body.auth-screen #auth .sub{margin-bottom:24px}
+ body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{height:72px;min-height:72px}
+ body.auth-screen #auth #bin{margin-top:24px;height:72px;min-height:72px}
+ body.auth-screen #auth .or{margin:24px 0}
+ body.auth-screen #auth #bsw{height:72px;min-height:72px}
+}
+</style>
+
 </head>
 <body class="auth-screen">
 
