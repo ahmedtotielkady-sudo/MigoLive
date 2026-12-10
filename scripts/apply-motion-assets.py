@@ -19,7 +19,7 @@ def add_link(path: Path, href: str):
     tag = '<link rel="stylesheet" href="' + href + '" data-migo-motion="v1">'
     if "</head>" not in html:
         raise SystemExit(f"Missing closing head tag in {path}")
-    html = html.replace("</head>", tag + "\\n</head>", 1)
+    html = html.replace("</head>", tag + "\n</head>", 1)
     path.write_text(html, encoding="utf-8")
 
 add_link(web_root / "index.html", "assets/migo-motion.css")
