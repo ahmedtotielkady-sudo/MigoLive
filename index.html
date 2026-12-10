@@ -3494,41 +3494,76 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 <script src="voice-room.js"></script>
 <script src="first-run-permissions.js"></script>
 
-<script id="migo-yoyo-icon-system-v1">
-(()=>{
+<script id="migo-yoyo-icon-system-v2">
+(()=> {
  const paths={
-  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-  mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
-  message:'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/>',
-  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm10 10v-2a4 4 0 0 0-3-3.9m-1-11.9a4 4 0 0 1 0 7.8"/>',
-  user:'<path d="M20 21a8 8 0 0 0-16 0m8-10a5 5 0 1 0 0-10 5 5 0 0 0 0 10z"/>',
-  gift:'<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M2 12h20M12 8H7.5a2.5 2.5 0 1 1 2.4-3.2L12 8zm0 0h4.5a2.5 2.5 0 1 0-2.4-3.2L12 8z"/>',
-  wallet:'<rect x="2" y="5" width="20" height="15" rx="3"/><path d="M2 9h20m-5 4h2"/>',
-  coins:'<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4M3 11v5c0 1.7 2.7 3 6 3 1 0 2-.1 2.8-.4M15 10c3.3 0 6 1.3 6 3s-2.7 3-6 3-6-1.3-6-3 2.7-3 6-3zm-6 3v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>',
-  crown:'<path d="m2 8 5 4 5-8 5 8 5-4-2 12H4L2 8z"/>',
-  building:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 21V7h6v14M7 10h.01M7 14h.01M7 18h.01m10-8h.01m-.01 4h.01m-.01 4h.01"/>',
-  gamepad:'<path d="M6 11h4m-2-2v4m8-1h.01M18 10h.01M7 7h10a5 5 0 0 1 4.8 6.4l-1.1 3.8a2.5 2.5 0 0 1-4.2 1l-2.2-2.2h-4.6l-2.2 2.2a2.5 2.5 0 0 1-4.2-1l-1.1-3.8A5 5 0 0 1 7 7z"/>',
-  settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2z"/>',
-  bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>',
-  heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z"/>',
-  store:'<path d="M3 9 4.5 3h15L21 9v2a3 3 0 0 1-5 2.2A3 3 0 0 1 12 13a3 3 0 0 1-4 0A3 3 0 0 1 3 11V9zm1 5v7h16v-7M9 21v-5h6v5"/>'
+  home:'<path d="M3.5 10.5 12 3.7l8.5 6.8v9.2a1.3 1.3 0 0 1-1.3 1.3h-4.8v-6.4H9.6V21H4.8a1.3 1.3 0 0 1-1.3-1.3z"/>',
+  gamepad:'<path d="M7 7.5h10a4.5 4.5 0 0 1 4.3 5.8l-1.1 4a2.5 2.5 0 0 1-4.2 1.1l-2.1-2.1h-3.8L8 18.4a2.5 2.5 0 0 1-4.2-1.1l-1.1-4A4.5 4.5 0 0 1 7 7.5Z"/><path class="mi-accent" d="M7 11v4m-2-2h4m7-1h.01m2 2h.01"/>',
+  message:'<path d="M20.5 11.4a8.2 8.2 0 0 1-8.4 8.1 8.6 8.6 0 0 1-3.5-.8L3 20l1.4-4.9a7.7 7.7 0 0 1-.8-3.5 8.2 8.2 0 0 1 8.5-8.1 8.2 8.2 0 0 1 8.4 7.9Z"/><path class="mi-accent" d="M8 11h8M8 14.5h5"/>',
+  users:'<circle cx="9" cy="8" r="3.2"/><path d="M2.8 20v-1.4a5 5 0 0 1 5-5h2.4a5 5 0 0 1 5 5V20"/><path class="mi-accent" d="M16 5.2a3.1 3.1 0 0 1 0 5.9m1.1 3a4.7 4.7 0 0 1 3.9 4.6V20"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  shield:'<path d="M12 2.8 20 6v5.2c0 5-3.3 8.4-8 10-4.7-1.6-8-5-8-10V6z"/><path class="mi-accent" d="m8.5 12.2 2.2 2.2 4.8-5"/>',
+  eye:'<path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/>',
+  coins:'<ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3 1.1 0 2.1-.1 3-.4M3 11v5c0 1.7 2.7 3 6 3 1.1 0 2.1-.1 3-.4"/><ellipse class="mi-accent" cx="16" cy="13" rx="5" ry="2.6"/><path class="mi-accent" d="M11 13v5c0 1.5 2.2 2.7 5 2.7s5-1.2 5-2.7v-5"/>',
+  bell:'<path d="M18 9a6 6 0 0 0-12 0c0 6.5-2.5 7-2.5 9h17C20.5 16 18 15.5 18 9Z"/><path class="mi-accent" d="M9.5 21h5"/>',
+  mail:'<rect x="2.8" y="5" width="18.4" height="14" rx="2.2"/><path d="m3.5 7 8.5 6.5L20.5 7"/>',
+  mic:'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5v1a7 7 0 0 0 14 0v-1M12 19.5V22m-4 0h8"/>',
+  micOff:'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5v1a7 7 0 0 0 14 0v-1M12 19.5V22m-4 0h8"/><path class="mi-accent" d="m4 4 16 16"/>',
+  gift:'<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M2.5 12.5h19"/><path class="mi-accent" d="M12 9H7.8a2.4 2.4 0 1 1 2.3-3.1L12 9Zm0 0h4.2a2.4 2.4 0 1 0-2.3-3.1L12 9Z"/>',
+  wallet:'<rect x="2.5" y="5" width="19" height="15.5" rx="3"/><path d="M2.5 9h19"/><path class="mi-accent" d="M15.5 14h2.8"/>',
+  share:'<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.5m-7.5 7.4 7.5 4.5"/>',
+  dice:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1" fill="currentColor" stroke="none"/>',
+  image:'<rect x="3" y="3.5" width="18" height="17" rx="2.5"/><circle cx="8.5" cy="9" r="1.7"/><path d="m4 17 5-5 3.2 3 2.4-2.2L20 18"/>',
+  lock:'<rect x="4.5" y="10" width="15" height="11" rx="2.2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path class="mi-accent" d="M12 14v3"/>',
+  unlock:'<rect x="4.5" y="10" width="15" height="11" rx="2.2"/><path d="M8 10V7a4 4 0 0 1 7.7-1.5"/><path class="mi-accent" d="M12 14v3"/>',
+  userX:'<circle cx="9" cy="7.5" r="3.3"/><path d="M2.8 20v-1.5a5 5 0 0 1 5-5h2.4a5 5 0 0 1 5 5V20"/><path class="mi-accent" d="m16 7 5 5m0-5-5 5"/>',
+  send:'<path d="m21 3-7.2 18-3.9-7.9L2 9.2 21 3Z"/><path class="mi-accent" d="m10 13 5-5"/>',
+  close:'<path d="m5 5 14 14M19 5 5 19"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.5 1.1-1.5 2.5-1.8-.7a8 8 0 0 1-1.7 1l-.3 1.9h-3l-.3-1.9a8 8 0 0 1-1.7-1l-1.8.7-1.5-2.5L7 15.1a8 8 0 0 1 0-2.2l-1.5-1.1L7 9.3l1.8.7a8 8 0 0 1 1.7-1l.3-1.9h3l.3 1.9a8 8 0 0 1 1.7 1l1.8-.7 1.5 2.5-1.5 1.1a8 8 0 0 1-.1 2.1Z"/>',
+  building:'<rect x="3.2" y="3" width="17.6" height="18" rx="2"/><path d="M8 21V7h8v14M6.5 10h.1m0 4h.1m10.8-4h.1m-.1 4h.1"/><path class="mi-accent" d="M10.5 21v-4h3v4"/>',
+  bank:'<path d="m2.5 8 9.5-5 9.5 5H2.5ZM4.5 9.5v8m5-8v8m5-8v8m5-8v8M2.5 20h19"/>',
+  book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22V4.5Z"/><path d="M4 5v15m4-13h8m-8 4h8"/>',
+  crown:'<path d="m2.5 8 5 4 4.5-8 4.5 8 5-4-2 12h-15z"/><path class="mi-accent" d="M5 16h14"/>',
+  megaphone:'<path d="m3 10 15-6v16L3 14v-4Zm0 4H2v4h3m4-2 2 5h3l-2.3-6.2"/>',
+  event:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18"/><path class="mi-accent" d="m9 15 2 2 4-4"/>',
+  phone:'<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/>',
+  package:'<path d="m12 2.8 9 4.7v9l-9 4.7-9-4.7v-9z"/><path d="m3.3 7.5 8.7 4.7 8.7-4.7M12 12.2v9"/><path class="mi-accent" d="m8 5 9 4.8"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
+  ticket:'<path d="M3 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4v2h18v-2a2 2 0 0 1 0-4v-2a2 2 0 0 1 0-4V7z"/><path class="mi-accent" d="M14 8v2m0 3v2m0 3v.1"/>',
+  clipboard:'<rect x="5" y="4" width="14" height="18" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 11h8m-8 4h8m-8 4h5"/>',
+  receipt:'<path d="M5 2.8 7 4l2-1.2L12 4l3-1.2L17 4l2-1.2v18.4L17 20l-2 1.2L12 20l-3 1.2L7 20l-2 1.2z"/><path d="M8 9h8m-8 4h8m-8 4h5"/>',
+  key:'<circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 9-9 2 2-2 2 1.5 1.5-2 2-1.5-1.5-3.8 3.8"/>',
+  gem:'<path d="m3 8 4-5h10l4 5-9 13L3 8Z"/><path d="M3 8h18M7 3l2 5 3 13 3-13 2-5"/>',
+  shieldCheck:'<path d="M12 2.8 20 6v5.2c0 5-3.3 8.4-8 10-4.7-1.6-8-5-8-10V6z"/><path class="mi-accent" d="m8.5 12.2 2.2 2.2 4.8-5"/>'
  };
- const names={rooms:'home',games:'gamepad',msgs:'message',wallet:'wallet',me:'user',
-  tp:'message',set:'settings',coins:'coins',agents:'users',users:'users',hosts:'mic',alog:'message',ag:'building',ship:'building',ledger:'wallet',vip:'crown',gifts:'gift',broadcast:'bell',events:'heart',staff:'users',appupdate:'settings',versions:'store',devices:'user',countries:'building',support:'message',hostapps:'mic',referrals:'users',vipplans:'crown',localsec:'settings'};
+ const names={
+  rooms:'home',games:'gamepad',msgs:'message',wallet:'wallet',me:'user',
+  tp:'receipt',set:'settings',coins:'coins',agents:'shieldCheck',users:'users',hosts:'mic',alog:'clipboard',ag:'building',ship:'bank',ledger:'book',vip:'gem',gifts:'gift',broadcast:'megaphone',events:'event',staff:'key',appupdate:'settings',versions:'package',devices:'phone',countries:'globe',support:'message',hostapps:'mic',referrals:'ticket',vipplans:'gem',localsec:'shield'
+ };
+ const header={ic1:'message',ic2:'settings',ic3:'bell'};
  function svg(name){
-  const gold=name==='crown'||name==='vip';
   const markup=paths[name]||paths.home;
-  return '<svg class="migo-svg-icon migo-icon-'+(gold?'vip':name)+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs><linearGradient id="yoyoIconFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#DFFFF1"/><stop offset="1" stop-color="#1FD18B"/></linearGradient></defs><g class="mi-main">'+markup+'</g><path class="mi-shine" d="M5 5.5 8 4.5M16.5 4.5l2 1.5"/></svg>';
+  return '<svg class="migo-svg-icon migo-icon-'+name+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><g class="mi-main">'+markup+'</g><path class="mi-shine" d="M5 5.5 7.5 4.5M16.5 4.5l2 1.5"/></svg>';
  }
  function put(el,name){
-  if(!el||el.dataset.yoyoIcon==='1')return;
-  el.innerHTML=svg(name);el.dataset.yoyoIcon='1';
+  if(!el||!name)return;
+  if(el.dataset.yoyoIcon==='2'&&el.dataset.yoyoName===name)return;
+  el.innerHTML=svg(name);el.dataset.yoyoIcon='2';el.dataset.yoyoName=name;
  }
  function apply(root=document){
   root.querySelectorAll('#tabs button[data-t] i').forEach(el=>put(el,names[el.parentElement.dataset.t]));
   root.querySelectorAll('.owner-menu-item[data-jump] .owner-menu-icon').forEach(el=>put(el,names[el.closest('[data-jump]').dataset.jump]));
-  const head={'ic1':'message','ic2':'settings','ic3':'bell'};
-  Object.entries(head).forEach(([id,n])=>{const el=root.querySelector('#'+id);if(el){const badge=el.querySelector('.nb');if(el.dataset.yoyoIcon!=='1'){el.insertBefore(document.createRange().createContextualFragment(svg(n)),el.firstChild);[...el.childNodes].filter(x=>x.nodeType===3).forEach(x=>x.remove());el.dataset.yoyoIcon='1';if(badge)el.appendChild(badge)}}});
+  Object.entries(header).forEach(([id,name])=>{
+   const el=root.querySelector('#'+id);
+   if(!el)return;
+   const badge=el.querySelector('.nb');
+   if(el.dataset.yoyoIcon!=='2'){
+    el.insertBefore(document.createRange().createContextualFragment(svg(name)),el.firstChild);
+    [...el.childNodes].filter(x=>x.nodeType===3).forEach(x=>x.remove());
+    el.dataset.yoyoIcon='2';el.dataset.yoyoName=name;
+    if(badge)el.appendChild(badge);
+   }
+  });
   root.querySelectorAll('.owner-menu-icon[data-icon]').forEach(el=>put(el,el.dataset.icon));
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>apply(),{once:true});else apply();
