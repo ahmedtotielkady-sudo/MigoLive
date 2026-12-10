@@ -76,6 +76,11 @@ jobs:
         run: |
           node --check api-bridge.js
           node --check voice-room.js
+          node --check scripts/build-cloudflare.js
+          python3 -m py_compile scripts/apply-motion-assets.py
+          node scripts/build-cloudflare.js
+          test -s .cloudflare-dist/assets/migo-motion.css
+          grep -q 'data-migo-motion="v1"' .cloudflare-dist/index.html
 
       - name: Prepare web assets
         run: |
