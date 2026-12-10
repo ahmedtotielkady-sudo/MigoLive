@@ -308,7 +308,8 @@
         renderRoom(document.querySelector("#room-float-panel"));
       });
       const joined = await emitAck(socket, "room:join", { roomCode });
-      voiceSession = { roomCode, socket, liveRoom: null, closing: false, uid: joined.uid };
+      voiceSession = { roomCode, socket, liveRoom: null, closing: false, uid: joined.uid, wantMic: false };
+      // Every room entry starts muted. A user must deliberately enable the mic icon.
       syncSeats(joined.seats || []);
       const initialOnline = Array.isArray(joined.online) ? joined.online : (joined.peers || []);
       room.online = [];
@@ -741,6 +742,8 @@
             if (talk) await setLocalMicrophone(false);
           } else if (!occupied) {
             await emitAck(voiceSession.socket, "seat:take", { seat: index + 1 });
+            // Taking a seat never opens the microphone automatically.
+            await setLocalMicrophone(false);
           } else {
             toast("المقعد مشغول");
           }
