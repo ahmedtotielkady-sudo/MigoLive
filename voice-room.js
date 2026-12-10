@@ -119,22 +119,40 @@
     })();
     const audio = track.attach();
     audio.autoplay = true;
+    audio.muted = false;
+    audio.volume = 1;
     audio.playsInline = true;
+    audio.setAttribute("autoplay", "");
+    audio.setAttribute("playsinline", "");
     audio.dataset.participant = participant && participant.identity || "";
     root.appendChild(audio);
     const play = audio.play();
     if (play && typeof play.catch === "function") play.catch(() => {
-      setVoiceStatus("اضغط داخل الغرفة لتفعيل صوت المستمعين", false);
+      setVoiceStatus("اضغط زر تفعيل الصوت داخل الغرفة لسماع المتحدثين", false);
     });
   }
 
-  function unlockRemoteAudio() {
+  async function unlockRemoteAudio() {
+    const session = voiceSession;
+    // LiveKit exposes startAudio specifically for browsers/WebViews that block
+    // remote playback until a user gesture has occurred.
+    if (session && session.liveRoom && typeof session.liveRoom.startAudio === "function") {
+      try {
+        await session.liveRoom.startAudio();
+      } catch (_) {
+        setVoiceStatus("تعذر تفعيل صوت المستمعين — اضغط داخل الغرفة مرة أخرى", false);
+      }
+    }
     const root = document.getElementById("migo-live-audio");
     if (!root) return;
     root.querySelectorAll("audio").forEach(audio => {
+      audio.muted = false;
+      audio.volume = 1;
       if (audio.paused) {
         const play = audio.play();
-        if (play && typeof play.catch === "function") play.catch(() => {});
+        if (play && typeof play.catch === "function") {
+          play.catch(() => setVoiceStatus("صوت المستمعين محظور من إعدادات تشغيل الوسائط", false));
+        }
       }
     });
   }
@@ -150,6 +168,17 @@
       const events = window.LivekitClient.RoomEvent;
       lk.on(events.TrackSubscribed, (track, _publication, participant) => attachRemoteAudio(track, participant));
       lk.on(events.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()));
+      if (events.AudioPlaybackStatusChanged) {
+        lk.on(events.AudioPlaybackStatusChanged, (playing) => {
+          setVoiceStatus(playing ? "الصوت المباشر يعمل" : "اضغط داخل الغرفة لتفعيل صوت المستمعين", playing);
+        });
+      }
+      if (events.TrackSubscriptionFailed) {
+        lk.on(events.TrackSubscriptionFailed, (trackSid, participant) => {
+          console.warn("LiveKit track subscription failed", trackSid, participant && participant.identity);
+          setVoiceStatus("تعذر استقبال صوت أحد المتحدثين — تحقق من اتصال الشبكة", false);
+        });
+      }
       lk.on(events.Disconnected, () => {
         if (session.closing || voiceSession !== session) return;
         session.liveRoom = null;
@@ -429,12 +458,45 @@
     }
   }
 
+  async function ensureMicrophonePermission() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      throw new Error("الميكروفون غير مدعوم في إصدار WebView الحالي. حدّث التطبيق وAndroid System WebView.");
+    }
+    let stream;
+    try {
+      // Trigger Android WebView's native AUDIO_CAPTURE permission flow directly
+      // from the user's mic-button gesture before asking the server for a mic lease.
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+      const tracks = stream.getAudioTracks();
+      if (!tracks.length) throw new Error("لم يتم العثور على مدخل صوت في الهاتف");
+      tracks.forEach(track => track.stop());
+    } catch (error) {
+      const name = error && error.name;
+      if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+        throw new Error("إذن الميكروفون مرفوض. افتح إعدادات الهاتف ← التطبيقات ← Migo Live ← الأذونات ← الميكروفون، واختر سماح، ثم أعد فتح التطبيق.");
+      }
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        throw new Error("لم يتم العثور على ميكروفون متاح في الهاتف.");
+      }
+      if (name === "NotReadableError" || name === "TrackStartError") {
+        throw new Error("الميكروفون مشغول بتطبيق آخر أو تعذر تشغيله. أغلق التطبيقات التي تستخدم الصوت وحاول مجددًا.");
+      }
+      throw new Error((error && error.message) || "تعذر الوصول إلى ميكروفون الهاتف.");
+    }
+  }
+
   async function setLocalMicrophone(enabled) {
     const session = voiceSession;
     if (!session) throw new Error("اتصال الغرفة غير جاهز");
     // Turning the mic off is a server action too; it must still work when
     // LiveKit media has disconnected so the lease/publish permission is revoked.
     if (enabled && !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد");
+    // Ask Android/WebView for microphone capture permission first. Do not
+    // acquire a server-side speaker lease until local capture is available.
+    if (enabled) await ensureMicrophonePermission();
     if (!enabled) {
       session.wantMic = false;
       if (session.liveRoom) {
