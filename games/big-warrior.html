@@ -56,6 +56,10 @@ button:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-height:640px){.card .fighter{font-size:64px}.vs{font-size:34px}}
 </style>
+<style id="migo-full-background-v1">
+/* The original arena background must not be zoom-cropped on mobile. */
+#app{background-size:contain!important;background-position:center center!important;background-repeat:no-repeat!important}
+</style>
 </head>
 <body>
 <div id="app">
