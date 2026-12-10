@@ -12,12 +12,24 @@ const oceanStorm = require("../game-engines/ocean-storm");
 
 const router = express.Router();
 router.use(requireAuth);
+async function recover(key, userId, requestHash) {
+  const [round, user] = await Promise.all([
+    GameRound.findOne({ idempotencyKey: key }).lean(),
+    User.findById(userId).select("coins").lean()
+  ]);
+  if (!round || !user || String(round.userId) !== String(userId) ||
+      round.gameId !== "ocean-storm" || round.requestHash !== requestHash) return null;
+  return { roundId: round.roundId, coins: user.coins, bet: round.bet, payout: round.payout,
+    grid: round.outcome.grid, steps: round.outcome.steps || [],
+    freeSpinRounds: round.outcome.freeSpinRounds || [], outcome: round.outcome, repeated: true };
+}
 
 router.post("/ocean-storm/spin", async (req, res) => {
   const bet = Number(req.body && req.body.bet);
   const ante = req.body && req.body.ante === true;
   const buyFeature = req.body && req.body.buyFeature === true;
   const key = String(req.get("idempotency-key") || "");
+  const requestHash = crypto.createHash("sha256").update(JSON.stringify({ gameId: "ocean-storm", userId: String(req.auth.sub), bet, ante, buyFeature })).digest("hex");
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(key)) {
     return res.status(400).json({ ok: false, message: "معرّف الجولة مطلوب" });
   }
@@ -37,7 +49,7 @@ router.post("/ocean-storm/spin", async (req, res) => {
         if (String(prior.userId) !== req.auth.sub || prior.gameId !== "ocean-storm" ||
             Number(prior.outcome && prior.outcome.requestedBet) !== bet ||
             !!(prior.outcome && prior.outcome.ante) !== ante ||
-            !!(prior.outcome && prior.outcome.buyFeature) !== buyFeature) {
+            !!(prior.outcome && prior.outcome.buyFeature) !== buyFeature || prior.requestHash !== requestHash) {
           throw Object.assign(new Error("معرّف الجولة مستخدم لطلب مختلف"), { status: 409 });
         }
         const current = await User.findById(req.auth.sub).session(session).select("coins");
@@ -71,7 +83,7 @@ router.post("/ocean-storm/spin", async (req, res) => {
       const roundId = crypto.randomUUID();
       const outcome = { ...game.outcome, grid: game.grid, steps: game.steps, freeSpinRounds: game.freeSpinRounds, requestedBet: bet, ante, buyFeature };
       const [round] = await GameRound.create([{
-        userId: user._id, gameId: "ocean-storm", roundId, idempotencyKey: key,
+        userId: user._id, gameId: "ocean-storm", roundId, idempotencyKey: key, requestHash,
         bet: game.cost, payout: game.payout,
         status: game.payout > 0 ? "settled" : "lost", outcome, settledAt: new Date()
       }], { session });
@@ -80,9 +92,16 @@ router.post("/ocean-storm/spin", async (req, res) => {
     });
     return res.json({ ok: true, gameId: "ocean-storm", ...result });
   } catch (error) {
-    return res.status(error.status || 500).json({
-      ok: false, message: error.status ? error.message : "تعذر تنفيذ الجولة"
-    });
+    if (error && error.code === 11000) {
+      try {
+        const replay = await recover(key, req.auth.sub, requestHash);
+        if (replay) return res.json({ ok: true, gameId: "ocean-storm", ...replay });
+        return res.status(409).json({ ok: false, message: "معرّف الجولة مستخدم لطلب مختلف" });
+      } catch (_) {
+        return res.status(503).json({ ok: false, message: "تعذر تأكيد نتيجة الجولة؛ أعد المحاولة بنفس المعرّف" });
+      }
+    }
+    return res.status(error.status || 500).json({ ok: false, message: error.status ? error.message : "تعذر تنفيذ الجولة" });
   } finally {
     await session.endSession();
   }
