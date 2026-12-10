@@ -70,3 +70,140 @@ button:active{transform:scale(.975);filter:brightness(1.08)}
     transition-duration:.01ms!important;
   }
 }
+
+
+/* Unified Migo Live royal visual language — app-wide, CSS only */
+:root{
+  --migo-ink:#10091f;
+  --migo-panel:#1b1030;
+  --migo-panel-raised:#24143d;
+  --migo-purple:#7136d8;
+  --migo-purple-bright:#a45bff;
+  --migo-gold:#ffc24a;
+  --migo-gold-soft:#ffe0a0;
+  --migo-glass-border:rgba(190,145,255,.24);
+  --migo-glass-shadow:0 12px 28px rgba(0,0,0,.22);
+}
+html{background:var(--migo-ink)}
+body{
+  background:
+    radial-gradient(ellipse at 50% -14%,rgba(116,57,205,.25),transparent 52%),
+    radial-gradient(ellipse at 100% 46%,rgba(255,194,74,.055),transparent 40%),
+    var(--migo-ink);
+}
+#app,#main,.main{background:transparent}
+.scr{
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(124,58,237,.13),transparent 48%),
+    transparent;
+}
+.logo span{
+  border-color:var(--migo-gold)!important;
+  box-shadow:0 0 0 5px rgba(255,194,74,.055),0 0 32px rgba(255,194,74,.28),inset 0 0 28px rgba(124,58,237,.24)!important;
+  animation:migoLogoGlow 4.2s ease-in-out infinite;
+}
+h1.t,.hero b{
+  filter:drop-shadow(0 3px 14px rgba(255,174,55,.12));
+}
+.sub{color:#c2b3d8}
+.in, input,select,textarea{
+  border-color:var(--migo-glass-border);
+  background:linear-gradient(145deg,rgba(35,22,58,.96),rgba(19,12,35,.98));
+  border-radius:16px;
+  transition:border-color var(--migo-motion-medium) ease,box-shadow var(--migo-motion-medium) ease,background var(--migo-motion-medium) ease;
+}
+.in:focus,input:focus,select:focus,textarea:focus{
+  border-color:rgba(255,194,74,.72)!important;
+  box-shadow:0 0 0 3px rgba(255,194,74,.09),0 0 20px rgba(124,58,237,.15);
+  outline:none;
+}
+.btn{
+  border-radius:15px;
+  background:linear-gradient(105deg,#6527cf 0%,#963fe1 52%,#f1a51f 100%);
+  box-shadow:0 7px 22px rgba(111,43,207,.24),inset 0 1px rgba(255,255,255,.17);
+  background-size:150% 100%;
+  transition:transform var(--migo-motion-fast) var(--migo-motion-ease),filter var(--migo-motion-fast) ease,box-shadow var(--migo-motion-medium) ease,background-position .45s ease;
+}
+.btn.g,#bin{background:linear-gradient(105deg,#702bd7,#a343e8 52%,#ffb51f);color:#fff}
+.btn.o,.btn.gl{
+  border-color:rgba(181,126,255,.7);
+  background:linear-gradient(145deg,rgba(124,58,237,.09),rgba(255,255,255,.015));
+  box-shadow:inset 0 1px rgba(255,255,255,.045);
+}
+.card,.owner-control-card,.owner-summary,.owner-control-hero,.room-title-card,
+.dlgc,.owner-version-row,.owner-device-row,.nt,.gt,.lucky-screen-card{
+  border-color:var(--migo-glass-border);
+  box-shadow:var(--migo-glass-shadow),inset 0 1px rgba(255,255,255,.035);
+}
+.card,.owner-control-card,.owner-summary,.owner-version-row,.owner-device-row{
+  background:linear-gradient(145deg,rgba(39,24,63,.94),rgba(22,14,39,.97));
+}
+.top .coin,.coin{
+  border-color:rgba(255,194,74,.35);
+  background:linear-gradient(120deg,rgba(255,194,74,.12),rgba(124,58,237,.12));
+}
+.tabs{
+  background:rgba(20,12,36,.96);
+  border-top:1px solid rgba(181,126,255,.25);
+  box-shadow:0 -8px 28px rgba(0,0,0,.22);
+  backdrop-filter:blur(14px);
+}
+.tabs button{transition:color .2s ease,transform .2s ease,text-shadow .2s ease}
+.tabs button.on{
+  color:var(--migo-gold);
+  text-shadow:0 0 14px rgba(255,194,74,.36);
+}
+.tabs button.on i{filter:drop-shadow(0 0 7px rgba(255,194,74,.3))}
+.pill{
+  border-color:rgba(181,126,255,.32);
+  background:rgba(124,58,237,.07);
+  transition:background .2s ease,border-color .2s ease,transform .2s ease;
+}
+.pill.on{
+  background:linear-gradient(105deg,#7b35d8,#f0ae35);
+  color:#1b1030;
+}
+.gt{
+  background:linear-gradient(155deg,rgba(65,34,105,.94),rgba(24,15,43,.98));
+  transition:transform .22s var(--migo-motion-ease),border-color .22s ease,box-shadow .22s ease;
+}
+.gt:active{transform:scale(.975)}
+.gi{border-color:rgba(255,194,74,.55);box-shadow:inset 0 0 18px rgba(124,58,237,.16)}
+.toast{
+  background:rgba(28,17,47,.97);
+  border-color:rgba(255,194,74,.42);
+  box-shadow:0 10px 28px rgba(0,0,0,.32);
+  backdrop-filter:blur(12px);
+}
+.dlg{backdrop-filter:blur(7px)}
+.dlgc{
+  background:linear-gradient(150deg,#281743,#160e28)!important;
+  border:1px solid rgba(181,126,255,.3)!important;
+  border-radius:20px!important;
+}
+table th{color:var(--migo-gold-soft)}
+.badge{box-shadow:0 2px 9px rgba(255,194,74,.13)}
+.seat .av{box-shadow:inset 0 0 16px rgba(124,58,237,.13)}
+.seat.on .av{border-color:var(--migo-gold)!important}
+.chat{scrollbar-color:rgba(164,91,255,.48) transparent;scrollbar-width:thin}
+.msg{animation:migoMessageIn .2s ease both}
+.room-compose input,.room-compose textarea{background:rgba(17,10,31,.9)}
+.owner-menu-item,.owner-feature-item{
+  border-color:var(--migo-glass-border);
+  background:linear-gradient(145deg,rgba(43,26,70,.9),rgba(23,14,40,.94));
+}
+.owner-menu-item:active,.owner-feature-item:active{border-color:rgba(255,194,74,.55)}
+.owner-menu-icon{filter:drop-shadow(0 3px 8px rgba(164,91,255,.2))}
+#password-reset-overlay,.dlg{overscroll-behavior:contain}
+@keyframes migoLogoGlow{
+  0%,100%{box-shadow:0 0 0 5px rgba(255,194,74,.045),0 0 27px rgba(255,194,74,.22),inset 0 0 25px rgba(124,58,237,.2)}
+  50%{box-shadow:0 0 0 7px rgba(255,194,74,.07),0 0 36px rgba(255,194,74,.32),inset 0 0 30px rgba(124,58,237,.28)}
+}
+@keyframes migoMessageIn{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .btn:hover{filter:brightness(1.09);background-position:100% 0;box-shadow:0 9px 26px rgba(111,43,207,.32)}
+  .card:hover,.owner-control-card:hover,.gt:hover{border-color:rgba(255,194,74,.35)}
+}
+@media(prefers-reduced-motion:reduce){
+  .logo span,.msg{animation:none!important}
+}
