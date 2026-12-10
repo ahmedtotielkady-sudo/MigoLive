@@ -218,6 +218,7 @@ jobs:
       - name: Apply purple gold backgrounds to requested sections
         run: |
           mkdir -p www/assets
+          cp assets/migo-motion.css www/assets/migo-motion.css
           cp assets/migo-purple-background.svg www/assets/migo-purple-background.svg
           cp assets/migo-concert-stage.svg www/assets/migo-concert-stage.svg
           python3 scripts/apply-purple-background.py
