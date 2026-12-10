@@ -1,0 +1,72 @@
+/* Migo Live — lightweight motion layer.
+   CSS/SVG only: no canvas, WebGL, timers, or continuously running JS loops. */
+:root{
+  --migo-motion-fast:150ms;
+  --migo-motion-medium:220ms;
+  --migo-motion-ease:cubic-bezier(.2,.75,.25,1);
+}
+button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
+button{
+  transition:transform var(--migo-motion-fast) var(--migo-motion-ease),
+             filter var(--migo-motion-fast) ease,
+             box-shadow var(--migo-motion-medium) ease;
+}
+button:active{transform:scale(.975);filter:brightness(1.08)}
+.owner-menu-item,.owner-feature-item,.owner-stats>div,.owner-control-hero,
+.owner-summary,.room-title-card,.room-vip-badge,.owner-menu-icon,
+#tabs button,.room-compose .row,.mygo-room-top{
+  transition:transform var(--migo-motion-medium) var(--migo-motion-ease),
+             border-color var(--migo-motion-medium) ease,
+             box-shadow var(--migo-motion-medium) ease,
+             background-color var(--migo-motion-medium) ease;
+}
+.owner-menu-item:active,.owner-feature-item:active{transform:translateY(1px) scale(.985)}
+.owner-menu-icon{transform:translateZ(0)}
+.owner-menu-item:active .owner-menu-icon,
+.owner-feature-item:active .owner-menu-icon{transform:scale(.94) rotate(-4deg)}
+#tabs button:active{transform:translateY(-2px) scale(.97)}
+.owner-stats>div:active{transform:scale(.985);border-color:rgba(255,194,74,.55)}
+.seat .av,.host-mic-avatar{
+  position:relative;
+  transform:translateZ(0);
+  transition:transform var(--migo-motion-medium) var(--migo-motion-ease),
+             box-shadow var(--migo-motion-medium) ease,
+             border-color var(--migo-motion-medium) ease;
+}
+.seat:active .av{transform:scale(.94)}
+.seat.on .av:after,.host-mic-avatar:after{
+  content:"";
+  position:absolute;
+  inset:-4px;
+  border:1px solid rgba(255,210,105,.72);
+  border-radius:inherit;
+  pointer-events:none;
+  opacity:0;
+  transform:scale(.92);
+}
+.seat.on .av:after{animation:migoMicHalo 2.6s ease-out infinite}
+.host-mic-avatar:after{animation:migoMicHalo 2.6s ease-out infinite}
+.room-vip-badge{transform:translateZ(0)}
+.room-vip-badge:active{transform:scale(.96)}
+.room-compose button:active{transform:translateY(1px) scale(.96)}
+.owner-menu-pending{transform:translateZ(0)}
+@keyframes migoMicHalo{
+  0%{opacity:.72;transform:scale(.92)}
+  75%,100%{opacity:0;transform:scale(1.24)}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .owner-menu-item:hover,.owner-feature-item:hover{
+    transform:translateY(-2px);
+    border-color:rgba(255,194,74,.48);
+    box-shadow:0 7px 20px rgba(0,0,0,.2);
+  }
+  .owner-stats>div:hover{transform:translateY(-1px)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    scroll-behavior:auto!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    transition-duration:.01ms!important;
+  }
+}
