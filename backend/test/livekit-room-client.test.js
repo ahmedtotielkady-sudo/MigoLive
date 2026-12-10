@@ -42,6 +42,8 @@ test("LiveKit audio is attached for remote tracks and local publishing requires 
   assert.ok(bridge.includes("connectLiveKit(session)"));
   assert.ok(bridge.includes("unlockRemoteAudio"));
   assert.ok(bridge.includes("session.wantMic"));
+  assert.ok(!bridge.includes("room.hostUser = talk ? me : null"));
+  assert.ok(bridge.includes("The bottom microphone button controls audio only"));
 });
 
 test("Capacitor localhost origins are allowed by the API and realtime CORS gates", () => {

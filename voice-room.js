@@ -160,9 +160,10 @@
           talk = false;
           if (room) {
             room.talkingUsers = (room.talkingUsers || []).filter(key => key !== me);
-            if (room.owner === me) {
+            // A transport interruption must not change the user's assigned seat
+            // or host designation. Only explicit room/host actions may do that.
+            if (room.owner === me || room.host === me || room.hostUser === me) {
               room.hostTalk = false;
-              room.hostUser = null;
             }
             renderRoom(document.querySelector("#room-float-panel"));
           }
@@ -454,9 +455,10 @@
     }
     talk = enabled === true;
     if (room) {
-      if (room.owner === me) {
+      // The bottom microphone button controls audio only. It must never
+      // promote an owner to the host seat or move them out of their speaker seat.
+      if (room.host === me || room.hostUser === me) {
         room.hostTalk = talk;
-        room.hostUser = talk ? me : null;
       }
       room.talkingUsers = room.talkingUsers || [];
       room.talkingUsers = talk
