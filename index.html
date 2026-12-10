@@ -779,13 +779,22 @@ const $=s=>document.querySelector(s);
 const API_BASE='https://migolive-api-production.up.railway.app/api';
 function migoDeviceId() {
   let id='';
-  try { id=localStorage.getItem('migolive_device_id')||''; } catch(_) {}
+  // All app modules must use one device identity. Prefer the ID used by the
+  // original login flow, then migrate the API-bridge key if it is all we have.
+  try {
+    id=localStorage.getItem('migolive_device_id')||localStorage.getItem('migolive_device_id_v1')||'';
+  } catch(_) {}
   if(!/^[A-Za-z0-9_-]{20,100}$/.test(id)) {
     id=(window.crypto&&typeof window.crypto.randomUUID==='function')
       ? window.crypto.randomUUID().replace(/-/g,'')
       : 'mg'+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
-    try { localStorage.setItem('migolive_device_id',id); } catch(_) {}
   }
+  // Keep both historical keys synchronized so legacy and current modules,
+  // login, room presence, and LiveKit token requests hash the same ID.
+  try {
+    localStorage.setItem('migolive_device_id',id);
+    localStorage.setItem('migolive_device_id_v1',id);
+  } catch(_) {}
   return id;
 }
 async function apiRequest(path, options={}) {

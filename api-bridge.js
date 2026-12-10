@@ -14,17 +14,27 @@
       // Keep the exact same device identity across app upgrades and WebView restarts.
       // Prefer the persisted ID used when the account session was issued; native IDs
       // are only a first-install fallback because plugin availability can vary by build.
-      try { id = localStorage.getItem(DEVICE_KEY) || ''; } catch (_) {}
+      // Match the identity used by the login flow and the room/voice modules.
+      // The legacy key is preferred because existing sessions were issued from it;
+      // the v1 key is migrated only when the legacy key does not exist.
+      try { id = localStorage.getItem('migolive_device_id') || localStorage.getItem(DEVICE_KEY) || ''; } catch (_) {}
       try {
         const nativeDevice = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Device;
         if (nativeDevice && typeof nativeDevice.getInfo === 'function') info = await nativeDevice.getInfo() || {};
-        if (!id && nativeDevice && typeof nativeDevice.getId === 'function') {
-          const result = await nativeDevice.getId();
-          id = String(result && result.identifier || '');
-        }
       } catch (_) {}
       try {
-        if (!id) { const bytes = new Uint8Array(24); if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes); else for (let i=0;i<bytes.length;i++) bytes[i]=Math.floor(Math.random()*256); id = Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join(''); }
+        if (!/^[A-Za-z0-9_-]{20,100}$/.test(id)) {
+          if (window.crypto && window.crypto.getRandomValues) {
+            const bytes = new Uint8Array(24);
+            window.crypto.getRandomValues(bytes);
+            id = Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+          } else {
+            id = 'mg' + Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+          }
+        }
+        // Keep both keys synchronized to prevent different app modules from
+        // generating different HMAC fingerprints for the same logged-in user.
+        localStorage.setItem('migolive_device_id',id);
         localStorage.setItem(DEVICE_KEY,id);
       } catch (_) {}
       const ua = navigator.userAgent || '';
