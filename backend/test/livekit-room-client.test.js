@@ -98,3 +98,16 @@ test("The mic can be muted through the server while LiveKit media is disconnecte
   assert.ok(bridge.includes('if (session.liveRoom) {\n        try { await session.liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}'));
   assert.ok(bridge.includes('const response = await emitAck(session.socket, "mic:state", { enabled: enabled === true, transport: "livekit" })'));
 });
+
+
+test("Tapping the occupied speaker seat never releases it; the bottom mic control handles mute only", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  const seatHandler = bridge.slice(bridge.indexOf('container.querySelectorAll("[data-s]")'), bridge.indexOf('container.querySelectorAll("[data-s]")', bridge.indexOf('container.querySelectorAll("[data-s]")') + 1));
+  assert.ok(seatHandler.includes('if (occupied === me)'));
+  assert.ok(seatHandler.includes('أنت جالس على المايك بالفعل'));
+  assert.ok(!seatHandler.includes('emitAck(voiceSession.socket, "seat:leave"'));
+  assert.ok(seatHandler.includes('await setLocalMicrophone(false)') === false);
+  const micHandler = bridge.slice(bridge.indexOf('const mic = container.querySelector("#mic")'), bridge.indexOf('const host = container.querySelector("#hostMic")'));
+  assert.ok(micHandler.includes('await setLocalMicrophone(!talk)'));
+  assert.ok(!micHandler.includes('seat:leave'));
+});
