@@ -254,7 +254,7 @@ jobs:
           echo "Validated server-authoritative game JavaScript"
 
       - name: Install Capacitor
-        run: npm install @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/device@^8 @capacitor/camera@^8 @capacitor/geolocation@^8
+        run: npm install @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/device@^8 @capacitor/geolocation@^8
 
       - name: Add Android platform
         run: npx cap add android
@@ -270,7 +270,9 @@ jobs:
           xml = p.read_text(encoding='utf-8')
           permissions = [
               'android.permission.RECORD_AUDIO',
-              'android.permission.MODIFY_AUDIO_SETTINGS'
+              'android.permission.MODIFY_AUDIO_SETTINGS',
+              'android.permission.ACCESS_COARSE_LOCATION',
+              'android.permission.ACCESS_FINE_LOCATION'
           ]
           for permission in permissions:
               marker = f'<uses-permission android:name="{permission}"'
