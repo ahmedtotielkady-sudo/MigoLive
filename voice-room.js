@@ -738,8 +738,10 @@
         const occupied = room && room.seats[index];
         try {
           if (occupied === me) {
-            await emitAck(voiceSession.socket, "seat:leave", {});
-            if (talk) await setLocalMicrophone(false);
+            // A seated speaker keeps their seat when tapping it or muting.
+            // Microphone state is controlled only by the fixed bottom #mic button.
+            toast("أنت جالس على المايك بالفعل — استخدم زر المايك أسفل الشاشة للفتح والكتم");
+            return;
           } else if (!occupied) {
             await emitAck(voiceSession.socket, "seat:take", { seat: index + 1 });
             // Taking a seat never opens the microphone automatically.

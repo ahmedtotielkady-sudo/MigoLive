@@ -28,7 +28,7 @@ test("room membership and seat actions are confirmed by the server before local 
   const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
   assert.ok(bridge.includes('emitAck(socket, "room:join"'));
   assert.ok(bridge.includes('emitAck(voiceSession.socket, "seat:take"'));
-  assert.ok(bridge.includes('emitAck(voiceSession.socket, "seat:leave"'));
+  assert.ok(bridge.includes('emitAck(session.socket, "seat:leave"')); // only explicit room exit releases the seat
   assert.ok(bridge.includes('emitAck(session.socket, "mic:state"'));
 });
 
@@ -97,4 +97,18 @@ test("The mic can be muted through the server while LiveKit media is disconnecte
   assert.ok(bridge.includes('if (enabled && !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد")'));
   assert.ok(bridge.includes('if (session.liveRoom) {\n        try { await session.liveRoom.localParticipant.setMicrophoneEnabled(false); } catch (_) {}'));
   assert.ok(bridge.includes('const response = await emitAck(session.socket, "mic:state", { enabled: enabled === true, transport: "livekit" })'));
+});
+
+
+test("Tapping the occupied speaker seat never releases it; the bottom mic control handles mute only", () => {
+  const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
+  const seatHandler = bridge.slice(bridge.indexOf('container.querySelectorAll("[data-s]")'), bridge.indexOf('container.querySelectorAll("[data-s]")', bridge.indexOf('container.querySelectorAll("[data-s]")') + 1));
+  assert.ok(seatHandler.includes('if (occupied === me)'));
+  assert.ok(seatHandler.includes('أنت جالس على المايك بالفعل'));
+  const occupiedBranch = seatHandler.slice(seatHandler.indexOf("if (occupied === me)"), seatHandler.indexOf("} else if (!occupied)"));
+  assert.ok(!occupiedBranch.includes('emitAck(voiceSession.socket, "seat:leave"'));
+  assert.ok(!occupiedBranch.includes("setLocalMicrophone"));
+  const micHandler = bridge.slice(bridge.indexOf('const mic = container.querySelector("#mic")'), bridge.indexOf('const host = container.querySelector("#hostMic")'));
+  assert.ok(micHandler.includes('await setLocalMicrophone(!talk)'));
+  assert.ok(!micHandler.includes('seat:leave'));
 });
