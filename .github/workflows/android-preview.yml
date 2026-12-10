@@ -90,6 +90,7 @@ jobs:
           cp migolive-back-navigation.js www/migolive-back-navigation.js
           cp api-bridge.js www/api-bridge.js
           cp voice-room.js www/voice-room.js
+          cp first-run-permissions.js www/first-run-permissions.js
           python3 - <<'PY'
           from pathlib import Path
           p = Path('www/index.html')
@@ -98,7 +99,8 @@ jobs:
               '<script src="migolive-back-navigation.js"></script>',
               '<script src="api-bridge.js"></script>',
               '<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"></script>',
-              '<script src="voice-room.js"></script>'
+              '<script src="voice-room.js"></script>',
+              '<script src="first-run-permissions.js"></script>'
           ]
           for tag in tags:
               if tag not in html:
@@ -252,7 +254,7 @@ jobs:
           echo "Validated server-authoritative game JavaScript"
 
       - name: Install Capacitor
-        run: npm install @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/device@^8
+        run: npm install @capacitor/core@^8 @capacitor/cli@^8 @capacitor/android@^8 @capacitor/app@^8 @capacitor/device@^8 @capacitor/camera@^8 @capacitor/geolocation@^8
 
       - name: Add Android platform
         run: npx cap add android
