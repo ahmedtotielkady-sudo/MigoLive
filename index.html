@@ -3068,7 +3068,7 @@ function ownerDashboardHTML(tabsO=[]){
  <div><span>الحسابات</span><b id="owner-global-user-count">جارٍ التحميل…</b></div><div><span>إجمالي عملات المستخدمين</span><b id="owner-global-coin-total">جارٍ التحميل…</b></div><div><span>طلبات الشحن المعلقة</span><b>${pending}</b></div><div class="owner-pending-summary"><span>كل الإجراءات المعلقة</span><b>${allPending}</b></div>
  <div><span>الهدايا</span><b>${DB.giftCat.length}</b></div><div><span>الغرف</span><b>${DB.rooms.length}</b></div><div><span>دخلوا آخر 5 دقائق</span><b id="owner-recent-login">جارٍ التحميل…</b></div><div><span>غرف مفتوحة بالنظام</span><b id="owner-open-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب معلقة</span><b id="owner-active-rounds">جارٍ التحميل…</b></div><div><span>حالة قاعدة البيانات</span><b id="owner-db-status">جارٍ الفحص…</b></div><div><span>وكالات المضيفين</span><b>${DB.agencies.length}</b></div><div><span>وكالات الشحن</span><b>${DB.shippingAgencies.length}</b></div><div><span>الفعاليات النشطة</span><b>${DB.events.filter(e=>e.active!==false&&(!e.until||e.until>Date.now())).length}</b></div>
  <div><span>مستخدمون داخل الغرف الآن</span><b id="owner-live-room-users">جارٍ التحميل…</b></div><div><span>اتصالات الغرف النشطة</span><b id="owner-live-room-connections">جارٍ التحميل…</b></div><div><span>الغرف ذات الحضور الفعلي</span><b id="owner-live-presence-rooms">جارٍ التحميل…</b></div><div><span>جولات ألعاب متأخرة +10 دقائق</span><b id="owner-stale-rounds">جارٍ التحميل…</b></div>
- </div><section class="card owner-control-card" id="owner-livekit-diagnostic" style="margin-top:12px"><b>🎙️ اختبار اتصال الصوت LiveKit</b><p class="mu">أنشئ رمز اختبار مؤقت من الخادم لحساب المالك. الرمز يسمح بإرسال واستقبال الميكروفون وينتهي بعد 5 دقائق.</p><button type="button" class="btn o w" id="owner-livekit-generate">إنشاء رمز اختبار مؤقت</button><div id="owner-livekit-status" class="mu" style="margin-top:8px">لم يتم إنشاء رمز بعد.</div><div id="owner-livekit-result" style="display:none;margin-top:10px"><label class="mu" for="owner-livekit-url">LiveKit URL</label><input class="in" id="owner-livekit-url" readonly dir="ltr"><button type="button" class="btn o w" id="owner-livekit-copy-url">نسخ عنوان الخادم</button><label class="mu" for="owner-livekit-token" style="display:block;margin-top:10px">Room Token — سري ومؤقت</label><textarea class="in" id="owner-livekit-token" readonly dir="ltr" rows="4" style="width:100%;resize:vertical"></textarea><button type="button" class="btn o w" id="owner-livekit-copy-token">نسخ الرمز</button><div class="mu" style="margin-top:8px">افتح LiveKit Connection Test، والصق العنوان والرمز، ثم اضغط Run test. لا تشارك الرمز مع أي شخص.</div><a href="https://livekit.io/connection-test" target="_blank" rel="noopener" class="btn g w" style="display:block;text-align:center;margin-top:8px">فتح صفحة اختبار LiveKit</a></div></section><div class="owner-live-games" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🎮 نشاط الألعاب خلال آخر 24 ساعة</b><div id="owner-games-health" class="mu" style="margin-top:8px">جارٍ تحميل بيانات الألعاب…</div></div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
+ </div><section class="card owner-control-card" id="owner-livekit-diagnostic" style="margin-top:12px"><b>🎙️ اختبار اتصال الصوت LiveKit</b><p class="mu">أنشئ رمز اختبار مؤقت من الخادم لحساب المالك. الرمز يسمح بإرسال واستقبال الميكروفون وينتهي بعد 5 دقائق.</p><button type="button" class="btn o w" id="owner-livekit-generate">إنشاء رمز اختبار مؤقت</button><div id="owner-livekit-status" class="mu" style="margin-top:8px">لم يتم إنشاء رمز بعد.</div><div id="owner-livekit-result" style="display:none;margin-top:10px"><label class="mu" for="owner-livekit-url">LiveKit URL</label><input class="in" id="owner-livekit-url" readonly dir="ltr"><button type="button" class="btn o w" id="owner-livekit-copy-url">نسخ عنوان الخادم</button><label class="mu" for="owner-livekit-token" style="display:block;margin-top:10px">Room Token — سري ومؤقت</label><textarea class="in" id="owner-livekit-token" readonly dir="ltr" rows="4" style="width:100%;resize:vertical"></textarea><button type="button" class="btn o w" id="owner-livekit-copy-token">نسخ الرمز</button><div class="mu" style="margin-top:8px">اختبر الاتصال والميكروفون مباشرة داخل ميجو لايف. لا تشارك الرمز مع أي شخص.</div><button type="button" class="btn g w" id="owner-livekit-run" style="margin-top:8px">ابدأ فحص الاتصال والميكروفون</button><div id="owner-livekit-checks" class="card" style="display:none;margin-top:10px"><div id="owner-livekit-check-secure">• أمان الصفحة: لم يُفحص</div><div id="owner-livekit-check-sdk">• مكتبة LiveKit: لم تُفحص</div><div id="owner-livekit-check-connection">• اتصال LiveKit / WebRTC: لم يُفحص</div><div id="owner-livekit-check-mic">• إذن والتقاط الميكروفون: لم يُفحص</div><div id="owner-livekit-check-publish">• إرسال مسار الصوت: لم يُفحص</div><div id="owner-livekit-check-cleanup">• إنهاء الاختبار: لم يُفحص</div><div id="owner-livekit-check-summary" class="mu" style="margin-top:8px"></div></div></div></section><div class="owner-live-games" style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px"><b>🎮 نشاط الألعاب خلال آخر 24 ساعة</b><div id="owner-games-health" class="mu" style="margin-top:8px">جارٍ تحميل بيانات الألعاب…</div></div></section><section class="owner-menu-section owner-security-section"><div class="owner-section-heading"><span class="owner-section-icon">🛡️</span><div><h4>إدارة التطبيق والأمان</h4><p class="mu">تحكم مركزي في إصدارات ميجو لايف والأجهزة المستخدمة</p></div></div><div class="owner-menu-grid owner-feature-grid">${securityCards}</div></section><section class="owner-menu-section"><h4>باقي أقسام الإدارة</h4><p class="mu">اختار القسم المطلوب لفتح أدوات الإدارة.</p><div class="owner-menu-grid">${cards}</div></section>
  <section class="card"><b>آخر سجل إداري</b><div class="sp"></div>${(DB.audit||[]).slice(0,8).map(x=>`<div class="mu" style="padding:6px 0;border-bottom:1px solid var(--line)">${new Date(x.t).toLocaleString('ar-EG')} · ${esc(x.type)} · ${esc(x.detail)}</div>`).join('')||'<span class="mu">لا توجد عمليات بعد</span>'}</section>`;
 }
 function ownerRoomsHTML(){
@@ -3116,13 +3116,53 @@ function ownerDashboardBind(m){
         if(!window.migoApi)throw new Error('خدمة النظام غير متاحة');
         const data=await window.migoApi('/rooms/livekit/diagnostic-token',{method:'POST'});
         if(!data||data.ok!==true||!data.serverUrl||!data.token)throw new Error(data&&data.message||'استجابة الخادم غير مكتملة');
-        urlField.value=data.serverUrl;tokenField.value=data.token;result.style.display='block';
+        urlField.value=data.serverUrl;tokenField.value=data.token;window.__migoLivekitTokenAt=Date.now();result.style.display='block';
         status.textContent='تم إنشاء الرمز بنجاح. صالح لمدة '+Math.ceil(Number(data.expiresInSeconds||300)/60)+' دقائق تقريبًا.';
       }catch(error){status.textContent=error.message||'تعذر إنشاء رمز الاختبار';}
       finally{livekitGenerate.disabled=false;livekitGenerate.textContent='إنشاء رمز اختبار مؤقت'}
     };
     m.querySelector('#owner-livekit-copy-url').onclick=()=>copy(urlField.value);
     m.querySelector('#owner-livekit-copy-token').onclick=()=>copy(tokenField.value);
+    const run=m.querySelector('#owner-livekit-run'),checks=m.querySelector('#owner-livekit-checks');
+    if(run){
+      const ids=['secure','sdk','connection','mic','publish','cleanup'];
+      const labels={secure:'أمان الصفحة',sdk:'مكتبة LiveKit',connection:'اتصال LiveKit / WebRTC',mic:'إذن والتقاط الميكروفون',publish:'إرسال مسار الصوت',cleanup:'إنهاء الاختبار'};
+      const mark=(key,ok,message)=>{const el=m.querySelector('#owner-livekit-check-'+key);if(el){el.textContent=(ok?'✓ ':'✕ ')+message;el.style.color=ok?'#a3e635':'#fb7185'}};
+      run.onclick=async()=>{
+        if(!U()||U().role!=='owner'){toast('اختبار الصوت متاح لحساب المالك فقط');return}
+        if(!tokenField.value||!urlField.value){status.textContent='أنشئ رمز اختبار جديد أولاً';return}
+        if(!window.__migoLivekitTokenAt||Date.now()-window.__migoLivekitTokenAt>295000){status.textContent='انتهت صلاحية الرمز تقريبًا؛ أنشئ رمزًا جديدًا';return}
+        run.disabled=true;run.textContent='جارٍ فحص الاتصال والميكروفون…';checks.style.display='block';
+        ids.forEach(k=>mark(k,false,labels[k]+' — جارٍ الفحص'));
+        const summary=m.querySelector('#owner-livekit-check-summary');
+        let testRoom=null,connected=false,micStarted=false;
+        try{
+          const secure=window.isSecureContext===true;
+          mark('secure',secure,'أمان الصفحة: '+(secure?'HTTPS / سياق آمن':'السياق غير آمن؛ يلزم HTTPS'));
+          if(!secure)throw new Error('يجب فتح ميجو لايف من عنوان HTTPS للسماح بالميكروفون');
+          const LK=window.LivekitClient;
+          if(!LK||!LK.Room)throw new Error('مكتبة LiveKit لم تُحمّل؛ تحقق من الإنترنت أو مانع المحتوى');
+          mark('sdk',true,'مكتبة LiveKit محمّلة');
+          testRoom=new LK.Room({adaptiveStream:true,dynacast:true});
+          await testRoom.connect(urlField.value.trim(),tokenField.value.trim(),{autoSubscribe:true});
+          connected=true;mark('connection',true,'تم الاتصال بغرفة الاختبار عبر LiveKit / WebRTC');
+          try{await testRoom.startAudio()}catch(_){}
+          await testRoom.localParticipant.setMicrophoneEnabled(true);micStarted=true;
+          mark('mic',true,'تم منح إذن الميكروفون وفتح الالتقاط');
+          mark('publish',true,'تم نشر مسار الميكروفون إلى غرفة LiveKit');
+          await testRoom.localParticipant.setMicrophoneEnabled(false);micStarted=false;
+          summary.textContent='نجح اتصال WebRTC ونشر مسار الميكروفون. هذا يثبت الإرسال إلى LiveKit، لكنه لا يثبت استقبال صوت مشارك آخر؛ سنختبر ذلك بعده بين هاتفين داخل غرفة ميجو.';summary.style.color='#a3e635';
+        }catch(error){
+          const message=String(error&&error.message||error||'خطأ غير معروف');
+          if(!connected)mark('connection',false,'فشل الاتصال: '+message);
+          else if(!micStarted){mark('mic',false,'تعذر تشغيل الميكروفون: '+message);mark('publish',false,'لم يتم نشر الصوت')}
+          summary.textContent='نتيجة الفحص: '+message;summary.style.color='#fb7185';
+        }finally{
+          try{if(testRoom){await testRoom.localParticipant.setMicrophoneEnabled(false);await testRoom.disconnect()}mark('cleanup',true,'تم إيقاف الميكروفون وفصل غرفة الاختبار')}catch(e){mark('cleanup',false,'تعذر إنهاء الاختبار بالكامل')}
+          run.disabled=false;run.textContent='إعادة فحص الاتصال والميكروفون';
+        }
+      };
+    }
   }
 
   m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ot=b.dataset.jump;banFor=null;render()});
