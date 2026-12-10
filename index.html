@@ -3552,10 +3552,17 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
   el.innerHTML=svg(name);el.dataset.yoyoIcon='2';el.dataset.yoyoName=name;
  }
  function apply(root=document){
-  root.querySelectorAll('#tabs button[data-t] i').forEach(el=>put(el,names[el.parentElement.dataset.t]));
-  root.querySelectorAll('.owner-menu-item[data-jump] .owner-menu-icon').forEach(el=>put(el,names[el.closest('[data-jump]').dataset.jump]));
+  const all=(selector)=>[
+   ...(root.matches&&root.matches(selector)?[root]:[]),
+   ...root.querySelectorAll(selector)
+  ];
+  all('#tabs button[data-t] i').forEach(el=>put(el,names[el.parentElement?.dataset.t]));
+  all('.owner-menu-item[data-jump] .owner-menu-icon').forEach(el=>{
+   const card=el.closest('[data-jump]');
+   put(el,names[card?.dataset.jump]);
+  });
   Object.entries(header).forEach(([id,name])=>{
-   const el=root.querySelector('#'+id);
+   const el=root.querySelector('#'+id)||(root.id===id?root:null);
    if(!el)return;
    const badge=el.querySelector('.nb');
    if(el.dataset.yoyoIcon!=='2'){
@@ -3565,7 +3572,7 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
     if(badge)el.appendChild(badge);
    }
   });
-  root.querySelectorAll('.owner-menu-icon[data-icon]').forEach(el=>put(el,el.dataset.icon));
+  all('.owner-menu-icon[data-icon]').forEach(el=>put(el,el.dataset.icon));
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>apply(),{once:true});else apply();
  const observer=new MutationObserver(records=>{for(const rec of records){for(const node of rec.addedNodes){if(node.nodeType===1)apply(node)}}});
