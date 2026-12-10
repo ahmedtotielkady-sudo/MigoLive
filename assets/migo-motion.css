@@ -565,3 +565,36 @@ body.inroom .room-vip-badge{background:linear-gradient(135deg,#FFE2A8,#F5A623)!i
   }
   .btn:hover{filter:brightness(1.03);box-shadow:0 8px 20px rgba(31,209,139,.24)!important}
 }
+
+
+/* YoYo icon system: glossy dimensional green/white with VIP gold */
+:root{
+ --yoyo-green:#1FD18B;--yoyo-white:#FFFFFF;--yoyo-text:#1A1A1A;
+ --yoyo-gray:#9CA3AF;--yoyo-red:#FF2D2D;--yoyo-gold:#F5A623;
+}
+.migo-svg-icon{
+ width:1.55em;height:1.55em;display:inline-block;vertical-align:middle;
+ overflow:visible;flex:none;color:var(--yoyo-green);
+ filter:drop-shadow(0 2px 2px rgba(13,115,76,.16)) drop-shadow(0 5px 7px rgba(31,209,139,.13));
+ transition:transform .22s cubic-bezier(.2,.8,.2,1),filter .22s ease;
+}
+.migo-svg-icon .mi-main{stroke:#13B879;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.migo-svg-icon .mi-shine{stroke:#8BF2C7;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.95}
+.migo-svg-icon .mi-gold{stroke:#F5A623;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.migo-svg-icon .mi-fill{fill:#1FD18B;stroke:#0EA66C;stroke-width:1.2;stroke-linejoin:round}
+.migo-svg-icon .mi-white{fill:#FFFFFF;stroke:#13B879;stroke-width:1.7;stroke-linejoin:round}
+.migo-svg-icon .mi-gold-fill{fill:#F5A623;stroke:#D98A0D;stroke-width:1.2;stroke-linejoin:round}
+.tabs .migo-svg-icon{width:25px;height:25px;margin:0 auto 3px;display:block}
+.tabs button.on .migo-svg-icon{filter:drop-shadow(0 0 5px rgba(31,209,139,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.1));transform:translateY(-1px) scale(1.06)}
+.tabs button:not(.on) .migo-svg-icon{opacity:.82}
+.ic .migo-svg-icon,.owner-menu-icon .migo-svg-icon{width:25px;height:25px}
+.owner-menu-icon{display:grid;place-items:center}
+button:active .migo-svg-icon,.owner-menu-item:active .migo-svg-icon{transform:translateY(-1px) scale(.91)}
+.migo-icon-vip .mi-main{stroke:#D98A0D}.migo-icon-vip .mi-shine{stroke:#FFE0A1}.migo-icon-vip .mi-fill{fill:#F5A623;stroke:#D98A0D}
+.migo-icon-alert .mi-main{stroke:#FF2D2D}.migo-icon-alert .mi-fill{fill:#FF2D2D;stroke:#D91F1F}
+.migo-icon-wallet .mi-gold{stroke:#F5A623}
+@keyframes yoyoIconGlow{0%,100%{filter:drop-shadow(0 2px 2px rgba(13,115,76,.16)) drop-shadow(0 4px 6px rgba(31,209,139,.12))}50%{filter:drop-shadow(0 0 7px rgba(31,209,139,.34)) drop-shadow(0 5px 9px rgba(31,209,139,.2))}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .tabs button:hover .migo-svg-icon,.owner-menu-item:hover .migo-svg-icon,.ic:hover .migo-svg-icon{transform:translateY(-2px) scale(1.08);animation:yoyoIconGlow 1.5s ease-in-out infinite}
+}
+@media(prefers-reduced-motion:reduce){.migo-svg-icon{transition:none!important;animation:none!important}}
