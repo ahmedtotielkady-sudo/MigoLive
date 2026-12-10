@@ -56,6 +56,12 @@ html,body{height:100%;height:100dvh;overflow:hidden}
 button,[role="button"],.chip,.hit,.box{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
 button:active,[role="button"]:active,.chip:active,.hit:active,.box:active{filter:brightness(1.18);}
 </style>
+<style id="migo-full-background-v1">
+/* Keep both the page artwork and hero artwork fully visible. */
+body{background-size:auto 100dvh!important;background-position:center top!important;background-repeat:no-repeat!important}
+.hero{background-size:contain!important;background-position:center center!important;background-repeat:no-repeat!important}
+@media (max-aspect-ratio:3/4){body{background-size:100vw auto!important;background-position:center top!important}}
+</style>
 </head>
 <body>
 <div class="app">
