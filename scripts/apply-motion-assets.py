@@ -23,11 +23,6 @@ def add_link(path: Path, href: str):
     path.write_text(html, encoding="utf-8")
 
 add_link(web_root / "index.html", "assets/migo-motion.css")
-wheel = web_root / "wheel-animals.html"
-if wheel.is_file():
-    add_link(wheel, "assets/migo-motion.css")
-games = web_root / "games"
-if games.is_dir():
-    for game in sorted(games.glob("*.html")):
-        add_link(game, "../assets/migo-motion.css")
-print("Applied lightweight CSS motion to the app and standalone game screens")
+# Keep the motion layer on the main app only. Every standalone game screen,
+# including root-level and games/ HTML files, keeps its original presentation.
+print("Applied lightweight CSS motion to the main app only; all games remain original")
