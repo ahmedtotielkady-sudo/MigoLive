@@ -78,12 +78,13 @@
 
       status.textContent = outcomes.join(" · ");
       markSeen();
-      allow.textContent = "تم";
-      allow.disabled = false;
-      allow.onclick = close;
+      const doneButton = allow.cloneNode(true);
+      doneButton.textContent = "تم";
+      doneButton.disabled = false;
+      doneButton.addEventListener("click", close);
+      allow.replaceWith(doneButton);
       later.textContent = "إغلاق";
       later.disabled = false;
-      later.onclick = close;
     });
   }
 
