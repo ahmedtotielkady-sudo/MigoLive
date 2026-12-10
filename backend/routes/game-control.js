@@ -10,11 +10,13 @@ const AdminAuditLog = require("../models/AdminAuditLog");
 const router = express.Router();
 router.use(requireAuth);
 const GAMES = [
+  { id: "slot-777", name: "سلوت 777" },
+  { id: "ocean-storm", name: "عاصفة المحيط" },
   { id: "wheel-animals", name: "عجلة الحيوانات" },
+  { id: "cleopatra-gold", name: "ذهب كليوباترا" },
   { id: "fruit-luck", name: "فواكه الحظ" },
-  { id: "big-warrior", name: "المحارب الكبير" },
   { id: "rocket-crash", name: "الصاروخ" },
-  { id: "pizza", name: "بيتزا" }
+  { id: "big-warrior", name: "المحارب الكبير" }
 ];
 async function ownerOnly(req, res, next) {
   try {
