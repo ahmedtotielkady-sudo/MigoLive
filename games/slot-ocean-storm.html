@@ -64,7 +64,12 @@ button:disabled{opacity:.55}
 button,[role="button"],.chip,.hit,.box{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
 button:active,[role="button"]:active,.chip:active,.hit:active,.box:active{filter:brightness(1.18);}
 </style>
-<style>#uav,.top .av{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:#fff;overflow:hidden}#uav{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 10px);width:44px;height:44px;border-radius:50%;border:2px solid #ffd35a;background:radial-gradient(#5a2a7a,#2a0a40);z-index:5}</style><script>(function(){var last=null;function ap(){if(!last)return;var a=document.querySelector('#uav,.top .av');if(!a)return;if(last.avatar){a.style.backgroundImage='url("'+last.avatar+'")';a.style.backgroundSize='cover';a.style.backgroundPosition='center';a.textContent=''}else{a.style.backgroundImage='';a.textContent=(last.name||'?').charAt(0).toUpperCase()}}addEventListener('message',function(e){var d=e.data;if(d&&d.t==='me'){last=d;ap()}});addEventListener('DOMContentLoaded',ap)})();</script></head>
+<style>#uav,.top .av{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:#fff;overflow:hidden}#uav{position:absolute;left:10px;top:calc(env(safe-area-inset-top,0px) + 10px);width:44px;height:44px;border-radius:50%;border:2px solid #ffd35a;background:radial-gradient(#5a2a7a,#2a0a40);z-index:5}</style><script>(function(){var last=null;function ap(){if(!last)return;var a=document.querySelector('#uav,.top .av');if(!a)return;if(last.avatar){a.style.backgroundImage='url("'+last.avatar+'")';a.style.backgroundSize='cover';a.style.backgroundPosition='center';a.textContent=''}else{a.style.backgroundImage='';a.textContent=(last.name||'?').charAt(0).toUpperCase()}}addEventListener('message',function(e){var d=e.data;if(d&&d.t==='me'){last=d;ap()}});addEventListener('DOMContentLoaded',ap)})();</script><style id="migo-full-background-v1">
+/* Show the complete artwork without cropping on short or wide phones. */
+body{background-size:auto 100dvh!important;background-position:center top!important;background-repeat:no-repeat!important;background-attachment:fixed!important}
+@media (max-aspect-ratio:3/4){body{background-size:100vw auto!important;background-position:center top!important}}
+</style>
+</head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a6ffb8"/><stop offset="1" stop-color="#0b8a3a"/></linearGradient>
