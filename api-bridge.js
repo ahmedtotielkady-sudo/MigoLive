@@ -861,7 +861,7 @@
     if (gameId === 'ocean-storm' && (!Array.isArray(o.grid) || !Array.isArray(o.steps) || !Array.isArray(o.freeSpinRounds))) {
       throw new Error('نتيجة عاصفة المحيط غير مكتملة من الخادم');
     }
-    if (gameId === 'cleopatra-gold' && (!Array.isArray(o.grid) || !Number.isFinite(Number(o.win)) || !Number.isFinite(Number(result.freeSpinsRemaining)))) {
+    if (gameId === 'cleopatra-gold' && (!Array.isArray(o.grid) || !Number.isFinite(Number(o.win)) || !Number.isFinite(Number(o.freeSpinsRemaining)))) {
       throw new Error('نتيجة ذهب كليوباترا غير مكتملة من الخادم');
     }
     if (gameId === 'big-warrior' && !['lion', 'tiger', 'draw'].includes(o.winner)) {
