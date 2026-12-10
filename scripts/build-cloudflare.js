@@ -43,7 +43,8 @@ function addMotionLink(file, href) {
 }
 
 // The motion stylesheet is intentionally limited to the main app.
- // Standalone games keep their original visuals and animations.
+ // All standalone games (including root-level wheel-animals.html and every
+ // games/*.html screen) keep their original visuals and native animations.
 addMotionLink(path.join(out, "index.html"), "assets/migo-motion.css");
 if (!fs.existsSync(path.join(out, "assets", "migo-motion.css"))) {
   throw new Error("Cloudflare build failed: lightweight motion stylesheet is missing");
