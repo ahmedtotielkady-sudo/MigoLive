@@ -318,3 +318,72 @@ table th{color:#f0d7a5!important}
 @media(prefers-reduced-motion:reduce){
   body:before{display:none}
 }
+
+
+/* Cinematic surfaces for login and live voice stage */
+body.auth-screen{
+  background:
+    radial-gradient(ellipse at 50% 12%,rgba(118,84,214,.28),transparent 42%),
+    radial-gradient(ellipse at 12% 78%,rgba(167,139,250,.10),transparent 32%),
+    radial-gradient(ellipse at 90% 72%,rgba(231,199,138,.09),transparent 30%),
+    linear-gradient(160deg,#090b14 0%,#11101d 48%,#080a12 100%)!important;
+}
+body.auth-screen #auth{position:relative;isolation:isolate;overflow:hidden}
+body.auth-screen #auth:before{
+  content:"";position:absolute;z-index:-1;left:50%;top:4%;width:min(88vw,390px);aspect-ratio:1;
+  transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(circle,rgba(118,84,214,.20),rgba(118,84,214,.055) 42%,transparent 70%);
+  filter:blur(8px);pointer-events:none;
+}
+body.auth-screen .logo{perspective:600px;margin-top:clamp(28px,8vh,76px)}
+body.auth-screen .logo span{
+  display:inline-grid;place-items:center;width:104px;height:104px;border-radius:30px;
+  font-size:60px;transform:rotateX(8deg) rotateY(-7deg);
+  background:linear-gradient(145deg,#28263c,#101321)!important;
+  border:1px solid rgba(231,199,138,.65)!important;
+  box-shadow:12px 18px 34px rgba(0,0,0,.35),inset 2px 2px 5px rgba(255,255,255,.13),inset -5px -7px 15px rgba(0,0,0,.25),0 0 32px rgba(118,84,214,.18)!important;
+}
+body.auth-screen h1.t{font-size:clamp(38px,10vw,48px);letter-spacing:.5px}
+body.auth-screen .fld{filter:drop-shadow(0 7px 14px rgba(0,0,0,.16))}
+body.auth-screen #bsw,body.auth-screen #bin{min-height:50px}
+body.inroom .mygo-room-stage{
+  position:relative;isolation:isolate;overflow:hidden;
+  border:1px solid rgba(231,199,138,.19);
+  border-radius:20px;
+  background:
+    radial-gradient(ellipse at 50% 100%,rgba(118,84,214,.32),transparent 54%),
+    linear-gradient(180deg,rgba(28,31,49,.94),rgba(9,12,21,.97))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.07),0 12px 28px rgba(0,0,0,.28);
+}
+body.inroom .mygo-room-stage:before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:
+    linear-gradient(72deg,transparent 12%,rgba(231,199,138,.09) 30%,transparent 43%),
+    linear-gradient(108deg,transparent 52%,rgba(167,139,250,.13) 68%,transparent 82%),
+    radial-gradient(ellipse at 50% 110%,rgba(231,199,138,.20),transparent 42%);
+  opacity:.9;
+}
+body.inroom .mygo-room-stage:after{
+  content:"";position:absolute;z-index:-1;left:15%;right:15%;bottom:-28px;height:54px;
+  border-radius:50%;background:rgba(118,84,214,.28);filter:blur(18px);pointer-events:none;
+}
+body.inroom .room-title-card{
+  background:linear-gradient(135deg,rgba(35,35,54,.97),rgba(17,19,31,.96))!important;
+  border-color:rgba(231,199,138,.28)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 8px 22px rgba(0,0,0,.2)!important;
+}
+body.inroom .host-mic-seat{
+  background:linear-gradient(145deg,#38334e,#171b2a)!important;
+  border:2px solid rgba(231,199,138,.82)!important;
+  box-shadow:inset 0 2px 5px rgba(255,255,255,.17),inset 0 -7px 12px rgba(0,0,0,.32),0 8px 20px rgba(0,0,0,.34),0 0 20px rgba(118,84,214,.22)!important;
+}
+body.inroom .host-mic-seat.talking{
+  box-shadow:0 0 0 3px rgba(167,139,250,.25),0 0 24px rgba(167,139,250,.38),0 8px 20px rgba(0,0,0,.34)!important;
+}
+body.inroom .room-vip-badge{
+  background:linear-gradient(135deg,#d8bd8b,#8e70d7)!important;color:#17131d!important;
+  border:1px solid rgba(255,239,204,.7)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  body.auth-screen .logo span{transform:none}
+}
