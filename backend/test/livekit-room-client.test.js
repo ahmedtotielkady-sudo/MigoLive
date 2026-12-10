@@ -105,8 +105,9 @@ test("Tapping the occupied speaker seat never releases it; the bottom mic contro
   const seatHandler = bridge.slice(bridge.indexOf('container.querySelectorAll("[data-s]")'), bridge.indexOf('container.querySelectorAll("[data-s]")', bridge.indexOf('container.querySelectorAll("[data-s]")') + 1));
   assert.ok(seatHandler.includes('if (occupied === me)'));
   assert.ok(seatHandler.includes('أنت جالس على المايك بالفعل'));
-  assert.ok(!seatHandler.includes('emitAck(voiceSession.socket, "seat:leave"'));
-  assert.ok(seatHandler.includes('await setLocalMicrophone(false)') === false);
+  const occupiedBranch = seatHandler.slice(seatHandler.indexOf("if (occupied === me)"), seatHandler.indexOf("} else if (!occupied)"));
+  assert.ok(!occupiedBranch.includes('emitAck(voiceSession.socket, "seat:leave"'));
+  assert.ok(!occupiedBranch.includes("setLocalMicrophone"));
   const micHandler = bridge.slice(bridge.indexOf('const mic = container.querySelector("#mic")'), bridge.indexOf('const host = container.querySelector("#hostMic")'));
   assert.ok(micHandler.includes('await setLocalMicrophone(!talk)'));
   assert.ok(!micHandler.includes('seat:leave'));
