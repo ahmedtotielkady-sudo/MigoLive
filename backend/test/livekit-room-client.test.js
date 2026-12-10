@@ -28,7 +28,7 @@ test("room membership and seat actions are confirmed by the server before local 
   const bridge = fs.readFileSync(path.join(root, "voice-room.js"), "utf8");
   assert.ok(bridge.includes('emitAck(socket, "room:join"'));
   assert.ok(bridge.includes('emitAck(voiceSession.socket, "seat:take"'));
-  assert.ok(bridge.includes('emitAck(voiceSession.socket, "seat:leave"'));
+  assert.ok(bridge.includes('emitAck(session.socket, "seat:leave"')); // only explicit room exit releases the seat
   assert.ok(bridge.includes('emitAck(session.socket, "mic:state"'));
 });
 
