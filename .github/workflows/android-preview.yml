@@ -216,6 +216,9 @@ jobs:
           cp assets/migo-concert-stage.svg www/assets/migo-concert-stage.svg
           python3 scripts/apply-purple-background.py
 
+      - name: Apply lightweight motion layer to app and games
+        run: python3 scripts/apply-motion-assets.py
+
       - name: Enforce server-authoritative game wallet messaging
         run: |
           python3 scripts/apply-server-authoritative-games.py
