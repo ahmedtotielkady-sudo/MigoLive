@@ -855,7 +855,7 @@
     if (gameId === 'pizza' && (!Number.isInteger(Number(o.index)) || Number(o.index) < 0 || Number(o.index) > 7 || !Array.isArray(o.winners) || o.winners.some(i => !Number.isInteger(i) || i < 0 || i > 7))) {
       throw new Error('نتيجة لعبة بيتزا غير صحيحة من الخادم');
     }
-    if (gameId === 'slot-777' && (!Array.isArray(o.grid) || !Number.isFinite(Number(o.bonus)) || !Number.isFinite(Number(result.freeSpinsRemaining)))) {
+    if (gameId === 'slot-777' && (!Array.isArray(o.grid) || !Number.isFinite(Number(o.bonus)) || !Number.isFinite(Number(o.freeSpinsRemaining)))) {
       throw new Error('نتيجة سلوت 777 غير مكتملة من الخادم');
     }
     if (gameId === 'ocean-storm' && (!Array.isArray(o.grid) || !Array.isArray(o.steps) || !Array.isArray(o.freeSpinRounds))) {
