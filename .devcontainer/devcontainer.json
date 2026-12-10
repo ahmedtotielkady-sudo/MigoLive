@@ -1,0 +1,26 @@
+{
+  "name": "Migo Live Workbench",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [4173, 3000],
+  "portsAttributes": {
+    "4173": {
+      "label": "Migo Live live preview",
+      "onAutoForward": "openBrowser"
+    },
+    "3000": {
+      "label": "Migo Live backend"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.wordWrap": "on",
+        "files.autoSave": "afterDelay",
+        "files.autoSaveDelay": 700
+      },
+      "extensions": [
+        "dbaeumer.vscode-eslint"
+      ]
+    }
+  }
+}
