@@ -1139,7 +1139,7 @@ $('#bin').onclick=async()=>{
     localStorage.setItem('migolive_token',result.token);
     applyServerUser(result.user,await hash(password));
     try { sessionStorage.removeItem('mygo_owner_code_pending'); } catch(_) {}
-    e.textContent=''; start();
+    e.textContent=''; start(); if(window.migoShowFirstRunPermissions) window.migoShowFirstRunPermissions();
     if(reg)toast('تم إنشاء حسابك على خادم MigoLive · رقم ID: '+result.user.uid);
   } catch(error) { e.textContent=error.message||'تعذر تسجيل الدخول'; }
   finally { $('#bin').disabled=false; $('#bin').textContent=oldLabel; }
@@ -3422,6 +3422,7 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 <script src="api-bridge.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"></script>
 <script src="voice-room.js"></script>
+<script src="first-run-permissions.js"></script>
 
 <script id="migo-yoyo-icon-system-v1">
 (()=>{
