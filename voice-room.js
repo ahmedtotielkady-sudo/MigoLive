@@ -429,12 +429,45 @@
     }
   }
 
+  async function ensureMicrophonePermission() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      throw new Error("الميكروفون غير مدعوم في إصدار WebView الحالي. حدّث التطبيق وAndroid System WebView.");
+    }
+    let stream;
+    try {
+      // Trigger Android WebView's native AUDIO_CAPTURE permission flow directly
+      // from the user's mic-button gesture before asking the server for a mic lease.
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+      const tracks = stream.getAudioTracks();
+      if (!tracks.length) throw new Error("لم يتم العثور على مدخل صوت في الهاتف");
+      tracks.forEach(track => track.stop());
+    } catch (error) {
+      const name = error && error.name;
+      if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+        throw new Error("إذن الميكروفون مرفوض. افتح إعدادات الهاتف ← التطبيقات ← Migo Live ← الأذونات ← الميكروفون، واختر سماح، ثم أعد فتح التطبيق.");
+      }
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        throw new Error("لم يتم العثور على ميكروفون متاح في الهاتف.");
+      }
+      if (name === "NotReadableError" || name === "TrackStartError") {
+        throw new Error("الميكروفون مشغول بتطبيق آخر أو تعذر تشغيله. أغلق التطبيقات التي تستخدم الصوت وحاول مجددًا.");
+      }
+      throw new Error((error && error.message) || "تعذر الوصول إلى ميكروفون الهاتف.");
+    }
+  }
+
   async function setLocalMicrophone(enabled) {
     const session = voiceSession;
     if (!session) throw new Error("اتصال الغرفة غير جاهز");
     // Turning the mic off is a server action too; it must still work when
     // LiveKit media has disconnected so the lease/publish permission is revoked.
     if (enabled && !session.liveRoom) throw new Error("اتصال الصوت لم يكتمل بعد");
+    // Ask Android/WebView for microphone capture permission first. Do not
+    // acquire a server-side speaker lease until local capture is available.
+    if (enabled) await ensureMicrophonePermission();
     if (!enabled) {
       session.wantMic = false;
       if (session.liveRoom) {
