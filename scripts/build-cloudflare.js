@@ -38,7 +38,7 @@ function addMotionLink(file, href) {
   if (!html.includes("</head>")) {
     throw new Error("Cloudflare build failed: missing closing head tag in " + file);
   }
-  html = html.replace("</head>", '<link rel="stylesheet" href="' + href + '" data-migo-motion="v1">\\n</head>');
+  html = html.replace("</head>", '<link rel="stylesheet" href="' + href + '" data-migo-motion="v1">\n</head>');
   fs.writeFileSync(file, html, "utf8");
 }
 
