@@ -5,7 +5,7 @@ const storeItemSchema = new mongoose.Schema({
   category: { type: String, enum: ["frame", "entry", "decoration"], required: true, index: true },
   price: { type: Number, required: true, min: 1, max: 100000000 },
   icon: { type: String, default: "✨", maxlength: 16 },
-  assetUrl: { type: String, default: "", maxlength: 500 },
+  assetUrl: { type: String, default: "", maxlength: 500000 },
   description: { type: String, default: "", maxlength: 180 },
   active: { type: Boolean, default: true, index: true },
   sortOrder: { type: Number, default: 0 }
