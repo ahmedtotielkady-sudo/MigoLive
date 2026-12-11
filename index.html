@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="assets/migo-motion.css" data-migo-motion="v1">
-<title>مايجو لايف</title>
+<title>موج | MOWJ</title>
 
 <style>
 :root{color-scheme:dark;--bg:#0a0618;--card:#150d2e;--line:#3b2570;--tx:#f3ecff;--mu:#a392d0;--pu:#7c3aed;--pu2:#a855f7;--gd:#ffc24a;--gd2:#f59e0b;--rd:#e11d48;--gr:#a3e635;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -736,8 +736,8 @@ body.auth-screen #auth #fg{font-size:17px;margin-top:12px}
 <body class="auth-screen">
 
 <section id="auth" class="scr">
-  <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">🦅</span></div>
-  <h1 class="t">مايجو لايف</h1>
+  <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">👑</span></div>
+  <h1 class="t">موج</h1>
   <p class="sub">حيث تلتقي الأصوات.. وتُصنع الصداقات</p>
   <div class="fld"><i aria-hidden="true">👤</i><input id="u" class="in" type="text" placeholder="رقم ID" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="رقم ID" inputmode="numeric" dir="ltr"><button type="button" id="login-mode-toggle" class="eye" style="position:static;flex:0 0 auto;width:auto;min-width:48px;padding:0 9px;font-size:11px;white-space:nowrap" aria-label="التبديل بين ID والهاتف">ID ⇄ هاتف</button></div>
   <input id="reg-phone" class="in hide" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف (اختياري)" aria-label="رقم الهاتف">
@@ -1186,7 +1186,7 @@ function render(){
     if(window.gsap&&!matchMedia('(prefers-reduced-motion:reduce)').matches){gsap.killTweensOf(m);gsap.killTweensOf(m.querySelectorAll('.card'));gsap.fromTo(m,{opacity:.92},{opacity:1,duration:.12,ease:'power1.out',clearProps:'opacity'})}}
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>nav(b.dataset.t));
-// تفعيل نافذة كود المالك من صقر شاشة تسجيل الدخول فقط: خمس نقرات.
+// تفعيل نافذة كود المالك من تاج شاشة تسجيل الدخول فقط: خمس نقرات.
 let loginEagleTaps=0,loginEagleTimer=null;
 function loginEagleTap(){
   loginEagleTaps++;
@@ -1200,7 +1200,7 @@ function showOwnerCodeDialog(){
   if($('#owner-code-overlay'))return;
   const overlay=document.createElement('div');overlay.id='owner-code-overlay';
   overlay.style.cssText='position:fixed;inset:0;z-index:1000000;background:#090414d9;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl';
-  overlay.innerHTML=`<div class="card" style="width:min(100%,380px);background:#24133c;border:1px solid #d5a83c;box-shadow:0 20px 70px #0009"><div style="font-size:28px;text-align:center">🦅</div><h3 style="text-align:center;margin:8px 0 14px">تفعيل صلاحية المالك</h3><p class="mu" style="text-align:center">أدخل كود المالك للمتابعة</p><input id="owner-code-input" class="in" type="password" inputmode="text" dir="ltr" autocomplete="off" placeholder="كود المالك"><div id="owner-code-error" class="err" style="min-height:22px"></div><div class="row"><button id="owner-code-cancel" class="btn o grow">إلغاء</button><button id="owner-code-submit" class="btn g grow">تأكيد</button></div></div>`;
+  overlay.innerHTML=`<div class="card" style="width:min(100%,380px);background:#24133c;border:1px solid #d5a83c;box-shadow:0 20px 70px #0009"><div style="font-size:28px;text-align:center">👑</div><h3 style="text-align:center;margin:8px 0 14px">تفعيل صلاحية المالك</h3><p class="mu" style="text-align:center">أدخل كود المالك للمتابعة</p><input id="owner-code-input" class="in" type="password" inputmode="text" dir="ltr" autocomplete="off" placeholder="كود المالك"><div id="owner-code-error" class="err" style="min-height:22px"></div><div class="row"><button id="owner-code-cancel" class="btn o grow">إلغاء</button><button id="owner-code-submit" class="btn g grow">تأكيد</button></div></div>`;
   document.body.appendChild(overlay);
   const input=$('#owner-code-input');input.focus();
   const close=()=>overlay.remove();
