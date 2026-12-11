@@ -58,13 +58,16 @@ test("restored slot games settle only through server routes with stable idempote
   }
 });
 
-test("approved login reference stays square-logo purple and gold without changing auth controls", () => {
+test("MOWJ login uses the approved green-and-gold animated screen without changing auth controls", () => {
   const frontend = read("index.html");
-  assert.match(frontend, /migo-auth-reference-match-v1/);
-  assert.match(frontend, /border-radius:48px;border:2px solid #b8a36b/);
-  assert.match(frontend, /#bin\{height:94px/);
-  assert.match(frontend, /linear-gradient\(100deg,#b58fe7 0%,#c7a4e6 52%,#efd19c 100%\)/);
-  assert.match(frontend, /#bsw\{height:92px/);
+  assert.match(frontend, /--primary:#00C853/);
+  assert.match(frontend, /--dark-green:#003B24/);
+  assert.match(frontend, /class="mowj-screen"/);
+  assert.match(frontend, /class="mowj-logo"/);
+  assert.match(frontend, /mowj-polished-login-effects-v1/);
+  assert.match(frontend, /@keyframes mowjAuroraDrift/);
+  assert.match(frontend, /@keyframes mowjGoldPulse/);
+  assert.match(frontend, /mowj-remove-email-alias-field/);
   assert.match(frontend, /id="u"/);
   assert.match(frontend, /id="bin"/);
 });
