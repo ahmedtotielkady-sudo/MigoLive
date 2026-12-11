@@ -504,7 +504,7 @@
     phoneInput.insertAdjacentElement('afterend', emailInput);
 
     let allCountries = [{ country: 'EG', callingCode: '+20', name: 'مصر' }];
-    const flagFor = code => String(code || '').toUpperCase().replace(/[A-Z]/g, c => String.fromCodePoint(127397 + c.charCodeAt(0)));
+
     const renderCountries = () => {
       const previous = countrySelect.value || 'EG';
       const list = allCountries;
