@@ -444,3 +444,5 @@ jobs:
 # Rebuild with corrected true edge-to-edge viewport sizing.
 
 # Rebuild after Android full-viewport sizing correction.
+
+# Rebuild after enabling vertical scrolling for all login sections.
