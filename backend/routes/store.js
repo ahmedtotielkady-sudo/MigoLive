@@ -35,7 +35,7 @@ function validate(raw) {
 router.get("/catalog",async(req,res,next)=>{try{
   res.set("Cache-Control","no-store");
   let items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean();
-  if(!items.length && !(await StoreItem.exists({}))) { await StoreItem.insertMany(STARTER_ITEMS); items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean(); }
+  if(!items.length && !(await StoreItem.exists({}))) { await StoreItem.bulkWrite(STARTER_ITEMS.map(item=>({updateOne:{filter:{itemId:item.itemId},update:{$setOnInsert:item},upsert:true}}))); items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean(); }
   const owned=await StorePurchase.find({userId:req.auth.sub}).select("itemId").lean();
   return res.json({ok:true,items:items.map(publicItem),owned:owned.map(x=>x.itemId)});
 }catch(e){next(e)}});
@@ -72,7 +72,7 @@ router.post("/purchase",async(req,res)=>{
     });
     const io=req.app.get("io"); if(io&&result) io.to("user:"+String(req.auth.sub)).emit("wallet:updated",{coins:result.coins});
     return res.json({ok:true,...result});
-  }catch(error){return res.status(error.status||500).json({ok:false,message:error.status?error.message:"تعذر إتمام الشراء"});}
+  }catch(error){if(error && error.code===11000)return res.status(409).json({ok:false,message:"أنت تمتلك هذا العنصر بالفعل أو أن عملية الشراء مسجلة"});return res.status(error.status||500).json({ok:false,message:error.status?error.message:"تعذر إتمام الشراء"});}
   finally{await session.endSession();}
 });
 router.put("/owner/items",ownerOnly,async(req,res)=>{try{
