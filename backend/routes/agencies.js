@@ -13,6 +13,22 @@ const HostAgencyTransfer = require("../models/HostAgencyTransfer");
 const Wallet = require("../models/Wallet");
 const WalletTransaction = require("../models/WalletTransaction");
 const AgencySettlement = require("../models/AgencySettlement");
+const HostSalaryAccount = require("../models/HostSalaryAccount");
+const HostSalaryTransaction = require("../models/HostSalaryTransaction");
+
+const HOST_TARGET_SALARY = [
+  [45000,1000,100],[60000,1400,200],[80000,1800,300],[100000,2200,400],[150000,2600,500],
+  [200000,3000,600],[280000,3400,700],[350000,3800,800],[450000,4200,900],[550000,4600,1000],
+  [650000,5000,1100],[750000,5400,1200],[850000,5800,1300],[1000000,6200,1400],
+  [1200000,6600,1500],[1450000,7000,1600],[1700000,7400,1700],[2000000,7800,1800],
+  [2400000,8200,1900],[2800000,8600,2000]
+];
+function salaryForGiftCoins(giftCoins) {
+  const amount = Number(giftCoins) || 0;
+  let tier = null;
+  for (const row of HOST_TARGET_SALARY) if (amount >= row[0]) tier = row;
+  return tier ? { targetCoins: tier[0], salaryCents: tier[1], agencySalaryCents: tier[2] } : { targetCoins: 0, salaryCents: 0, agencySalaryCents: 0 };
+}
 
 const router = express.Router();
 router.use(requireAuth);
@@ -323,11 +339,17 @@ router.post("/owner/manage/:agencyId/settle", async (req, res) => {
       const giftByUser = new Map(snapshot.byUser.map(row => [String(row._id), row]));
       const hostBreakdown = validMembers.map(row => {
         const user = row.userId, gift = giftByUser.get(String(user._id));
+        const giftCoins = Number(gift && gift.giftCoins) || 0;
+        const salary = salaryForGiftCoins(giftCoins);
         return {
+          userId: user._id,
           uid: user.uid || Number(user.legacyUid) || 0,
           name: user.displayName || user.username || String(user.uid || user.legacyUid || ""),
-          giftCoins: Number(gift && gift.giftCoins) || 0,
-          giftCount: Number(gift && gift.giftCount) || 0
+          giftCoins,
+          giftCount: Number(gift && gift.giftCount) || 0,
+          targetCoins: salary.targetCoins,
+          salaryUsd: salary.salaryCents / 100,
+          agencySalaryUsd: salary.agencySalaryCents / 100
         };
       });
       const [settlement] = await AgencySettlement.create([{
@@ -335,6 +357,21 @@ router.post("/owner/manage/:agencyId/settle", async (req, res) => {
         settledAt: now, settledBy: actor._id, hostCount: validMembers.length,
         giftCoins: snapshot.giftCoins, giftCount: snapshot.giftCount, hostBreakdown
       }], { session });
+      for (const host of hostBreakdown) {
+        const salaryCents = Math.round(Number(host.salaryUsd || 0) * 100);
+        if (!host.userId || salaryCents <= 0) continue;
+        await HostSalaryAccount.updateOne(
+          { userId: host.userId },
+          { $setOnInsert: { userId: host.userId }, $inc: { balanceCents: salaryCents, lifetimeEarnedCents: salaryCents } },
+          { upsert: true, session }
+        );
+        await HostSalaryTransaction.create([{
+          userId: host.userId, kind: "earned", amountCents: salaryCents,
+          settlementId: settlement._id,
+          idempotencyKey: "settlement-" + String(settlement._id) + "-" + String(host.userId),
+          description: "راتب تارجت المضيف عن تسوية الوكالة"
+        }], { session });
+      }
       await audit(session, actor, "agency.gifts.settled", "agency", agency._id,
         period === "weekly" ? "تسوية هدايا الوكالة أسبوعيًا" : "تسوية هدايا الوكالة شهريًا",
         { period, periodStart: window.start, periodEnd: now, giftCoins: snapshot.giftCoins, giftCount: snapshot.giftCount, hostCount: validMembers.length, settlementId: String(settlement._id) });
