@@ -955,7 +955,15 @@ body.auth-screen #auth .mowj-social-btn:active{transform:scale(.985)!important;b
  body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path{animation:mowjWave 8s ease-in-out infinite alternate!important}
 }
 </style>
-</head>
+<style id="migo-games-fullscreen-no-shadows-v2">
+html,body{margin:0!important;padding:0!important;width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+body.game-active{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;height:100vh!important;overflow:hidden!important}
+body.game-active #app,body.game-active .top,body.game-active #tabs,body.game-active .tabs{display:none!important}
+body.game-active #gm,body.game-active #gm:not(.hide){display:block!important;position:fixed!important;inset:0!important;z-index:2147482000!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-width:100vw!important;min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;filter:none!important;transform:none!important}
+body.game-active #gf,body.game-active #gm iframe{display:block!important;position:absolute!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-width:100vw!important;min-height:100vh!important;min-height:100dvh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;filter:none!important}
+body.game-active #gx{position:fixed!important;z-index:2147483000!important;box-shadow:none!important;text-shadow:none!important;filter:none!important}
+body.games-screen .gg,body.games-screen .gt,body.games-screen .gi{box-shadow:none!important;text-shadow:none!important;filter:none!important}
+</style></head>
 <body class="auth-screen">
 
 <section id="auth" class="scr">
