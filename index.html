@@ -732,19 +732,23 @@ body.auth-screen #auth .sp{display:none}
 <body class="auth-screen">
 
 <section id="auth" class="scr">
-  <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">👑</span></div>
-  <h1 class="t">موج</h1>
-  <p class="sub">حيث تلتقي الأصوات.. وتُصنع الصداقات</p>
+  <div class="auth-language" aria-label="لغة التطبيق">⌄ العربية 🌐</div>
+  <div class="auth-brand">
+    <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">👑</span></div>
+    <h1 class="t">موج</h1>
+    <p class="sub">حيث تلتقي الأصوات.. وتُصنع الصداقات</p>
+  </div>
+  <h2 class="auth-welcome">تسجيل الدخول</h2>
+  <p class="auth-hint">مرحباً بك في موج لايف</p>
   <div class="fld"><i aria-hidden="true">👤</i><input id="u" class="in" type="text" placeholder="رقم ID" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="رقم ID" inputmode="numeric" dir="ltr"><button type="button" id="login-mode-toggle" class="eye" style="position:static;flex:0 0 auto;width:auto;min-width:48px;padding:0 9px;font-size:11px;white-space:nowrap" aria-label="التبديل بين ID والهاتف">ID ⇄ هاتف</button></div>
   <input id="reg-phone" class="in hide" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف (اختياري)" aria-label="رقم الهاتف">
   <div class="fld"><i>🔒</i><input id="p" class="in" type="password" placeholder="كلمة المرور" autocomplete="current-password" aria-label="كلمة المرور"><button type="button" class="eye" id="eye" aria-label="إظهار كلمة المرور">👁</button></div>
   <input id="ic" class="in hide" dir="ltr" placeholder="كود دعوة (اختياري)" aria-label="كود الدعوة" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <button class="lnk" id="fg">نسيت كلمة المرور؟</button>
   <div class="err" id="aerr" role="alert"></div>
   <button class="btn w" id="bin">تسجيل الدخول</button>
-  <div class="sp"></div>
   <div class="or">أو</div>
   <button class="btn o w" id="bsw">إنشاء حساب جديد</button>
-  <button class="lnk" id="fg">نسيت كلمة المرور؟</button>
 </section>
 
 <section id="app" class="scr hide">
@@ -3536,3 +3540,34 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 
 </body>
 </html>
+
+<style id="mowj-login-layout-reference-v3">
+body.auth-screen #auth{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;box-sizing:border-box!important;width:100%!important;max-width:560px!important;min-height:100dvh!important;padding:14px clamp(20px,6vw,38px) calc(36px + env(safe-area-inset-bottom,0px))!important}
+body.auth-screen #auth .auth-language{align-self:flex-end;margin:0 0 8px;padding:8px 18px;border:1.5px solid #b9e9ce;border-radius:28px;background:rgba(0,18,12,.72);color:#fff;font-size:17px;font-weight:800;box-shadow:0 0 14px rgba(0,255,120,.16)}
+body.auth-screen #auth .auth-brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 0 8px}
+body.auth-screen #auth .auth-brand .logo{margin:0 auto 2px!important}
+body.auth-screen #auth .auth-brand h1.t{margin:0!important}
+body.auth-screen #auth .auth-brand .sub{margin:3px 0 12px!important}
+body.auth-screen #auth .auth-welcome{margin:4px 0 0;text-align:center;color:#fff;font-size:clamp(30px,8vw,42px);font-weight:900;text-shadow:0 2px 8px #00170d}
+body.auth-screen #auth .auth-hint{margin:0 0 22px;text-align:center;color:#f0fff5;font-size:clamp(19px,5vw,25px);font-weight:700}
+body.auth-screen #auth .fld{width:100%;margin:0 0 14px!important}
+body.auth-screen #auth #reg-phone,body.auth-screen #auth #ic{width:100%;margin:0 0 14px!important}
+body.auth-screen #auth #fg{order:20;align-self:flex-end;width:auto!important;min-height:0!important;margin:0 0 16px!important;padding:2px 4px!important;text-align:right!important;color:#fff0a8!important;font-size:17px!important;text-decoration:none!important}
+body.auth-screen #auth #aerr{order:21;width:100%;margin:0 0 8px!important}
+body.auth-screen #auth #bin{order:22;width:100%;margin:0 0 18px!important}
+body.auth-screen #auth .or{order:23;width:100%;margin:0 0 14px!important}
+body.auth-screen #auth #bsw{order:24;width:100%;margin:0 0 8px!important}
+body.auth-screen #auth .sp{display:none!important}
+@media(max-height:760px){
+ body.auth-screen #auth{padding-top:8px!important}
+ body.auth-screen #auth .auth-language{margin-bottom:2px;padding:5px 14px;font-size:14px}
+ body.auth-screen #auth .auth-brand .logo{font-size:42px!important}
+ body.auth-screen #auth .auth-brand h1.t{font-size:32px!important}
+ body.auth-screen #auth .auth-brand .sub{margin-bottom:5px!important}
+ body.auth-screen #auth .auth-welcome{font-size:28px}
+ body.auth-screen #auth .auth-hint{margin-bottom:12px;font-size:18px}
+ body.auth-screen #auth .fld{margin-bottom:9px!important}
+ body.auth-screen #auth #bin{margin-bottom:10px!important}
+ body.auth-screen #auth .or{margin-bottom:8px!important}
+}
+</style>
