@@ -34,8 +34,8 @@ function validate(raw) {
 }
 router.get("/catalog",async(req,res,next)=>{try{
   res.set("Cache-Control","no-store");
-  let items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean();
-  if(!items.length && !(await StoreItem.exists({}))) { await StoreItem.bulkWrite(STARTER_ITEMS.map(item=>({updateOne:{filter:{itemId:item.itemId},update:{$setOnInsert:item},upsert:true}}))); items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean(); }
+  await StoreItem.bulkWrite(STARTER_ITEMS.map(item=>({updateOne:{filter:{itemId:item.itemId},update:{$setOnInsert:item},upsert:true}})));
+  const items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean();
   const owned=await StorePurchase.find({userId:req.auth.sub}).select("itemId").lean();
   return res.json({ok:true,items:items.map(publicItem),owned:owned.map(x=>x.itemId)});
 }catch(e){next(e)}});
