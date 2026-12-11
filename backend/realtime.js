@@ -404,7 +404,7 @@ async function seatSnapshot(room) {
             icon: String(item.icon || "🎁"), style: String(item.style || "default"),
             expiresAt: purchase.expiresAt };
         }).filter(Boolean);
-        emitRoom(roomCode, "room:store-effects", { uid: Number(socket.data.uid), displayName: String(socket.data.displayName || ""),
+        emitRoom(roomCode, "room:store-effects", { roomCode, uid: Number(socket.data.uid), displayName: String(socket.data.displayName || ""),
           effects });
         return ack({ ok: true, effects });
       } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
