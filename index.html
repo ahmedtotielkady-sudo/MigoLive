@@ -2813,7 +2813,7 @@ function agencyOwnerBind(m){
         const p=periodSelect&&periodSelect.value||period;
         if(!confirm('تأكيد تسوية '+(p==='weekly'?'الأسبوع':'الشهر')+' الحالي؟ سيتم حفظ الإحصائيات وبدء عداد جديد دون حذف سجل الهدايا.'))return;
         settle.disabled=true;
-        try{const result=await api('/agencies/owner/manage/'+encodeURIComponent(selectedManagedAgency.id)+'/settle',{method:'POST',headers:{'Idempotency-Key':key()},body:JSON.stringify({period:p})});toast(result.message||'تمت التسوية');await renderManagedAgency(p);}
+        try{const result=await api('/agencies/owner/manage/'+encodeURIComponent(selectedManagedAgency.id)+'/settle',{method:'POST',body:JSON.stringify({period:p})});toast(result.message||'تمت التسوية');await renderManagedAgency(p);}
         catch(e){toast(e.message||'تعذرت التسوية');}
         finally{settle.disabled=false;}
       };
