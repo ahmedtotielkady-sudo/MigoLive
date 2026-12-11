@@ -30,3 +30,14 @@ test("all inline JavaScript in every game page parses", () => {
     }
   }
 });
+
+
+test("game launcher uses full-screen embedded viewport without stripping game effects", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../../index.html"), "utf8");
+  assert.match(html, /const migoGameViewportCss=/);
+  assert.match(html, /\.app,#app\{width:100vw!important/);
+  assert.match(html, /max-width:none!important;height:100dvh!important/);
+  assert.match(html, /body:has\(\.needle\) \.stage/);
+  assert.match(html, /body:has\(\.wheelbox\) \.wheelbox/);
+  assert.doesNotMatch(html, /\*::before,\*::after\{box-shadow:none!important/);
+});
