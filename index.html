@@ -934,17 +934,17 @@ body.auth-screen #auth .mowj-social-btn:active{transform:scale(.985)!important;b
 @keyframes mowjFieldBreath{0%,100%{box-shadow:inset 0 1px 6px #fff2,0 4px 14px #0005}50%{box-shadow:inset 0 1px 8px #fff3,0 4px 18px #2dff8f22}}
 /* The login screen keeps its requested ambient effects even when the OS reduces motion. */
 @media(prefers-reduced-motion:reduce){
- body.auth-screen #auth .mowj-screen:before,
- body.auth-screen #auth .mowj-screen:after,
- body.auth-screen #auth .mowj-logo-wrap,
- body.auth-screen #auth .mowj-logo,
- body.auth-screen #auth .mowj-logo .ring,
- body.auth-screen #auth .mowj-screen>.scene path[stroke="url(#gold)"],
- body.auth-screen #auth .mowj-brand,
- body.auth-screen #auth .mowj-login,
- body.auth-screen #auth .mowj-field .in,
- body.auth-screen #auth .mowj-sparks i,
- body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path{animation-duration:8s!important;animation-iteration-count:infinite!important}
+ body.auth-screen #auth .mowj-screen:before{animation:mowjAmbient 8s ease-in-out infinite alternate!important}
+ body.auth-screen #auth .mowj-screen:after{animation:mowjAuroraDrift 10s ease-in-out infinite alternate!important}
+ body.auth-screen #auth .mowj-logo-wrap{animation:mowjLogoHalo 8s ease-in-out infinite!important}
+ body.auth-screen #auth .mowj-logo{animation:mowjLogoFloat 8s ease-in-out infinite,mowjLogoGlow 8s ease-in-out infinite!important}
+ body.auth-screen #auth .mowj-logo .ring{animation:mowjGoldPulse 8s ease-in-out infinite alternate!important}
+ body.auth-screen #auth .mowj-screen>.scene path[stroke="url(#gold)"]{animation:mowjGoldPulse 8s ease-in-out infinite alternate!important}
+ body.auth-screen #auth .mowj-brand{animation:mowjGoldText 8s ease-in-out infinite!important}
+ body.auth-screen #auth .mowj-login{animation:mowjButtonGlow 8s ease-in-out infinite,mowjButtonSweep 10s ease-in-out infinite!important}
+ body.auth-screen #auth .mowj-field .in{animation:mowjFieldBreath 8s ease-in-out infinite!important}
+ body.auth-screen #auth .mowj-sparks i{animation-name:mowjSparkRise!important;animation-duration:12s!important;animation-iteration-count:infinite!important}
+ body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path{animation:mowjWave 8s ease-in-out infinite alternate!important}
 }
 </style>
 </head>
