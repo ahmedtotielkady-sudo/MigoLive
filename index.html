@@ -748,7 +748,11 @@ body.auth-screen #auth .sp{display:none}
   <div class="err" id="aerr" role="alert"></div>
   <button class="btn w" id="bin">تسجيل الدخول</button>
   <div class="or">أو</div>
-  <button class="btn o w" id="bsw">إنشاء حساب جديد</button>
+  <div class="auth-social" aria-label="خيارات تسجيل الدخول الاجتماعي">
+    <button class="auth-social-btn" type="button" disabled aria-label="تسجيل بواسطة Google"><span class="auth-google-mark">G</span><span>تسجيل بواسطة <b>Google</b></span></button>
+    <button class="auth-social-btn" type="button" disabled aria-label="تسجيل بواسطة Facebook"><span class="auth-facebook-mark">f</span><span>تسجيل بواسطة <b>Facebook</b></span></button>
+  </div>
+  <div class="auth-signup"><span>ليس لديك حساب؟</span><button class="lnk" id="bsw">إنشاء حساب جديد</button></div>
 </section>
 
 <section id="app" class="scr hide">
@@ -3541,33 +3545,53 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 </body>
 </html>
 
-<style id="mowj-login-layout-reference-v3">
-body.auth-screen #auth{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;box-sizing:border-box!important;width:100%!important;max-width:560px!important;min-height:100dvh!important;padding:14px clamp(20px,6vw,38px) calc(36px + env(safe-area-inset-bottom,0px))!important}
-body.auth-screen #auth .auth-language{align-self:flex-end;margin:0 0 8px;padding:8px 18px;border:1.5px solid #b9e9ce;border-radius:28px;background:rgba(0,18,12,.72);color:#fff;font-size:17px;font-weight:800;box-shadow:0 0 14px rgba(0,255,120,.16)}
-body.auth-screen #auth .auth-brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 0 8px}
-body.auth-screen #auth .auth-brand .logo{margin:0 auto 2px!important}
-body.auth-screen #auth .auth-brand h1.t{margin:0!important}
-body.auth-screen #auth .auth-brand .sub{margin:3px 0 12px!important}
-body.auth-screen #auth .auth-welcome{margin:4px 0 0;text-align:center;color:#fff;font-size:clamp(30px,8vw,42px);font-weight:900;text-shadow:0 2px 8px #00170d}
-body.auth-screen #auth .auth-hint{margin:0 0 22px;text-align:center;color:#f0fff5;font-size:clamp(19px,5vw,25px);font-weight:700}
-body.auth-screen #auth .fld{width:100%;margin:0 0 14px!important}
-body.auth-screen #auth #reg-phone,body.auth-screen #auth #ic{width:100%;margin:0 0 14px!important}
-body.auth-screen #auth #fg{order:20;align-self:flex-end;width:auto!important;min-height:0!important;margin:0 0 16px!important;padding:2px 4px!important;text-align:right!important;color:#fff0a8!important;font-size:17px!important;text-decoration:none!important}
-body.auth-screen #auth #aerr{order:21;width:100%;margin:0 0 8px!important}
-body.auth-screen #auth #bin{order:22;width:100%;margin:0 0 18px!important}
-body.auth-screen #auth .or{order:23;width:100%;margin:0 0 14px!important}
-body.auth-screen #auth #bsw{order:24;width:100%;margin:0 0 8px!important}
+<style id="mowj-login-layout-reference-v4">
+/* Match the supplied portrait login composition and its vertical section order. */
+body.auth-screen #auth{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:0!important;box-sizing:border-box!important;width:100%!important;max-width:560px!important;min-height:100svh!important;height:100svh!important;margin:0 auto!important;padding:10px clamp(18px,5.4vw,34px) calc(14px + env(safe-area-inset-bottom,0px))!important;overflow-y:auto!important;overflow-x:hidden!important}
+body.auth-screen #auth .auth-language{align-self:flex-end;flex:0 0 auto;margin:0 0 4px;padding:6px 15px;border:1.5px solid #d4f2df;border-radius:28px;background:rgba(0,13,8,.86);color:#fff;font-size:clamp(14px,3.8vw,18px);font-weight:800;line-height:1.25;box-shadow:0 0 14px rgba(0,255,120,.16)}
+body.auth-screen #auth .auth-brand{display:flex;flex-direction:column;align-items:center;text-align:center;flex:0 0 auto;margin:0 0 4px}
+body.auth-screen #auth .auth-brand .logo{margin:0 auto!important;font-size:clamp(62px,17vw,100px)!important;line-height:1!important}
+body.auth-screen #auth .auth-brand .logo span{width:clamp(88px,25vw,126px)!important;height:clamp(88px,25vw,126px)!important}
+body.auth-screen #auth .auth-brand h1.t{font-size:clamp(37px,9vw,54px)!important;line-height:1.08!important;margin:0!important}
+body.auth-screen #auth .auth-brand .sub{font-size:clamp(14px,3.9vw,19px)!important;line-height:1.2!important;margin:1px 0 5px!important}
+body.auth-screen #auth .auth-welcome{flex:0 0 auto;margin:2px 0 0!important;text-align:center;color:#fff;font-size:clamp(29px,7.5vw,40px)!important;line-height:1.15;font-weight:900;text-shadow:0 2px 8px #00170d}
+body.auth-screen #auth .auth-hint{flex:0 0 auto;margin:0 0 13px!important;text-align:center;color:#f0fff5;font-size:clamp(18px,4.7vw,24px)!important;line-height:1.25;font-weight:700}
+body.auth-screen #auth .fld{position:relative;flex:0 0 auto;width:100%;margin:0 0 11px!important}
+body.auth-screen #auth #reg-phone,body.auth-screen #auth #ic{flex:0 0 auto;width:100%;margin:0 0 11px!important}
+body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{box-sizing:border-box;width:100%;height:clamp(56px,8.3svh,66px)!important;min-height:54px!important;padding:12px 54px!important;border-radius:36px!important;border:1.5px solid rgba(240,255,246,.94)!important;background:linear-gradient(110deg,rgba(11,57,43,.94),rgba(28,89,69,.82))!important;color:#fff!important;font-size:clamp(16px,4.3vw,21px)!important;text-align:right!important;box-shadow:inset 0 0 18px rgba(0,255,136,.12),0 5px 16px rgba(0,0,0,.24)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body.auth-screen #auth .fld .in::placeholder,body.auth-screen #auth>input.in::placeholder{color:#effff5!important;opacity:.96}
+body.auth-screen #auth .fld i{position:absolute;z-index:2;inset-inline-start:18px;top:50%;transform:translateY(-50%);font-size:25px;opacity:1;pointer-events:none}
+body.auth-screen #auth .fld .eye{position:absolute;z-index:3;top:50%;transform:translateY(-50%);inset-inline-end:13px;font-size:21px;color:#fff;background:transparent;border:0}
+body.auth-screen #auth #login-mode-toggle{position:absolute!important;inset-inline-start:48px!important;top:50%!important;transform:translateY(-50%)!important;min-width:70px!important;height:26px!important;padding:0 5px!important;color:#fff!important;font-size:10px!important;background:rgba(0,0,0,.2)!important;border-radius:18px!important}
+body.auth-screen #auth #u{padding-inline-start:126px!important}
+body.auth-screen #auth #fg{order:0!important;align-self:flex-end!important;flex:0 0 auto!important;width:auto!important;min-height:0!important;margin:-1px 2px 10px!important;padding:1px 4px!important;text-align:right!important;color:#fff0a8!important;font-size:clamp(15px,4vw,18px)!important;text-decoration:none!important}
+body.auth-screen #auth #aerr{order:0!important;flex:0 0 auto!important;width:100%;min-height:0!important;margin:0 0 5px!important;color:#ffe4a4;text-align:center;font-size:13px}
+body.auth-screen #auth #bin{order:0!important;flex:0 0 auto!important;width:100%;height:clamp(58px,8.8svh,70px)!important;min-height:56px!important;margin:0 0 12px!important;border:2px solid #ffe28a!important;border-radius:40px!important;background:linear-gradient(180deg,#12f477 0%,#00a94d 52%,#006b35 100%)!important;box-shadow:0 0 0 4px rgba(255,206,73,.13),0 0 25px rgba(0,255,120,.4),inset 0 2px 5px rgba(255,255,255,.5)!important;color:#fff!important;font-size:clamp(22px,5.8vw,29px)!important;font-weight:900!important;text-shadow:0 2px 4px #004c2a}
+body.auth-screen #auth .or{order:0!important;display:flex!important;align-items:center;justify-content:center;gap:13px;flex:0 0 auto;width:100%;margin:0 0 10px!important;color:#fff;font-size:20px!important;line-height:1.2}
+body.auth-screen #auth .or:before,body.auth-screen #auth .or:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#d8c078,transparent)}
+body.auth-screen #auth .auth-social{display:flex;flex-direction:column;gap:9px;flex:0 0 auto;width:100%;margin:0 0 12px}
+body.auth-screen #auth .auth-social-btn{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;height:clamp(50px,7.3svh,62px);min-height:48px;border:1.5px solid #f4fff8;border-radius:36px;background:linear-gradient(120deg,rgba(8,67,48,.94),rgba(20,91,67,.86));color:#fff;font-size:clamp(16px,4.5vw,22px);font-weight:800;box-shadow:inset 0 0 16px rgba(0,255,140,.12),0 5px 16px rgba(0,0,0,.22);opacity:.72;cursor:not-allowed}
+body.auth-screen #auth .auth-google-mark,body.auth-screen #auth .auth-facebook-mark{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:50%;font-family:Arial,sans-serif;font-size:30px;font-weight:900;background:#fff;color:#4285f4;text-shadow:1px 1px #fbbc05,-1px -1px #34a853}
+body.auth-screen #auth .auth-facebook-mark{background:#1877f2;color:#fff;text-shadow:none;font-size:34px;align-items:end}
+body.auth-screen #auth .auth-signup{order:0!important;display:flex;align-items:center;justify-content:center;gap:10px;flex:0 0 auto;margin:auto 0 0;padding:7px 0 2px;color:#fff;font-size:clamp(16px,4.4vw,21px);font-weight:700;text-align:center}
+body.auth-screen #auth .auth-signup #bsw{width:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#ffe000!important;font-size:inherit!important;font-weight:900!important;text-decoration:underline;text-underline-offset:4px}
 body.auth-screen #auth .sp{display:none!important}
-@media(max-height:760px){
- body.auth-screen #auth{padding-top:8px!important}
- body.auth-screen #auth .auth-language{margin-bottom:2px;padding:5px 14px;font-size:14px}
- body.auth-screen #auth .auth-brand .logo{font-size:42px!important}
- body.auth-screen #auth .auth-brand h1.t{font-size:32px!important}
- body.auth-screen #auth .auth-brand .sub{margin-bottom:5px!important}
- body.auth-screen #auth .auth-welcome{font-size:28px}
- body.auth-screen #auth .auth-hint{margin-bottom:12px;font-size:18px}
- body.auth-screen #auth .fld{margin-bottom:9px!important}
- body.auth-screen #auth #bin{margin-bottom:10px!important}
- body.auth-screen #auth .or{margin-bottom:8px!important}
+@media(max-height:740px){
+ body.auth-screen #auth{padding-top:6px!important;padding-bottom:8px!important}
+ body.auth-screen #auth .auth-language{padding:4px 12px;margin-bottom:2px}
+ body.auth-screen #auth .auth-brand .logo{font-size:55px!important}
+ body.auth-screen #auth .auth-brand .logo span{width:78px!important;height:78px!important}
+ body.auth-screen #auth .auth-brand h1.t{font-size:34px!important}
+ body.auth-screen #auth .auth-brand .sub{font-size:13px!important;margin-bottom:2px!important}
+ body.auth-screen #auth .auth-welcome{font-size:27px!important}
+ body.auth-screen #auth .auth-hint{font-size:16px!important;margin-bottom:8px!important}
+ body.auth-screen #auth .fld{margin-bottom:7px!important}
+ body.auth-screen #auth .fld .in{height:52px!important;min-height:50px!important}
+ body.auth-screen #auth #fg{margin-bottom:6px!important}
+ body.auth-screen #auth #bin{height:54px!important;min-height:52px!important;margin-bottom:7px!important}
+ body.auth-screen #auth .or{margin-bottom:6px!important}
+ body.auth-screen #auth .auth-social{gap:6px;margin-bottom:6px}
+ body.auth-screen #auth .auth-social-btn{height:46px;min-height:44px}
+ body.auth-screen #auth .auth-signup{padding-top:3px}
 }
 </style>
