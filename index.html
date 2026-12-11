@@ -1009,7 +1009,7 @@ addEventListener('message',e=>{const d=e.data;
   }
   else if(d.t==='wallet'){closeGame();tab='wallet';try{history.replaceState(null,'','#wallet')}catch(e){}render()}});
 function rImg(f,mx,cb){if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.8))};im.onerror=()=>toast('الملف ليس صورة');im.src=rd.result};rd.readAsDataURL(f)}
-const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security'];
+const TABS=['rooms','games','msgs','wallet','me','owner','agent','agency','hostperf','vip','friends','notes','invite','security','store'];
 function nav(h){const roomRoute=typeof h==='string'&&/^room-\d+$/.test(h);if(roomRoute){if(location.hash.slice(1)!==h){try{history.pushState({migoRoom:true},'','#'+h)}catch(e){location.hash=h}}route();return}if(!TABS.includes(h)||h===tab)return;if(room){tab=h;render();return}tab=h;try{if(location.hash.slice(1)!==h)history.pushState(null,'','#'+h)}catch(e){}render()}
 function route(){if(!me)return;if(gameOn)return;const h=location.hash.slice(1),r=h.startsWith('room-')&&DB.rooms.find(x=>x.id==h.slice(5));
   if(r){roomMinimized=false;normRoom(r);const g=gate(r);if(g){toast(({kicked:'تم طردك من هذه الغرفة',vip:`غرفة VIP تتطلب مستوى ${r.vipMin} أو أعلى`,pass:'الغرفة مقفلة بكلمة مرور'})[g]);if(room)leaveRoom(true);tab='rooms';try{history.replaceState(null,'','#rooms')}catch(e){}return render()}
@@ -1070,9 +1070,9 @@ function render(){
   const mav=$('#myav');mav.textContent=okAv(u)?'':u.name[0].toUpperCase();mav.style.cssText=(okAv(u)?`background:url('${u.avatar}') center/cover no-repeat;`:'')+(VFRAME[vipLv(u)]||'');$('#myname').innerHTML=uName(u);
   $('#mycoins').textContent=u.coins;
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const nn=DB.notes.filter(n=>n.to===me&&!n.read).length,nb=$('#nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none'}
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security'].includes(tab)?'me':tab)&&!room));
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security','store'].includes(tab)?'me':tab)&&!room));
   const m=$('#main');document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping'].includes(tab));
-  ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity})[tab](m);
+  ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity,store:rStore})[tab](m);
   let roomFloat=$('#room-float');
   if(room){
     if(!roomFloat){roomFloat=document.createElement('div');roomFloat.id='room-float';roomFloat.innerHTML='<div id="room-float-panel" role="dialog" aria-modal="true" aria-label="الغرفة الصوتية"></div><button id="room-float-mini" type="button" aria-label="العودة إلى الغرفة">🎙️ العودة إلى الغرفة</button>';document.body.appendChild(roomFloat);}
@@ -1327,6 +1327,32 @@ function rInvite(m){const u=U(),code=invCode(u),inv=Object.values(DB.users).filt
   $('#bk').onclick=()=>goBack('me');
   $('#icp').onclick=()=>{try{navigator.clipboard.writeText(code);toast('تم نسخ الكود')}catch(e){toast('انسخ الكود يدوياً: '+code)}};
   $('#ish').onclick=async()=>{const t=`انضم إلى مايجو لايف واستخدم كود الدعوة ${code} لتحصل على مكافأة 🎁`;try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('تم نسخ رسالة الدعوة')}}catch(e){}}}
+
+function storeMoney(n){return Math.max(0,Math.floor(Number(n)||0)).toLocaleString('en-US')}
+function storeCategoryLabel(c){return c==='frame'?'إطارات':c==='entry'?'دخوليات':'زخارف'}
+function storeKey(){const a=new Uint8Array(18);crypto.getRandomValues(a);return 'store-'+Array.from(a,b=>b.toString(16).padStart(2,'0')).join('')}
+function rStore(m){
+ m.innerHTML='<div class="row" style="margin-bottom:12px"><button class="btn o s" id="store-back">← رجوع</button><div class="grow"><b style="font-size:20px">🛍️ متجر ميجو</b><div class="mu">إطارات ودخوليات وزخارف مميزة</div></div></div><div class="card row"><div class="grow"><div class="mu">رصيد العملات</div><b id="store-balance" style="font-size:24px;color:var(--gd)">🪙 '+storeMoney(U().coins)+'</b></div><button class="btn o s" id="store-wallet">شحن الرصيد</button></div><div class="sec" style="margin:12px 0"><button class="pill on" data-store-filter="all">الكل</button><button class="pill" data-store-filter="frame">الإطارات</button><button class="pill" data-store-filter="entry">الدخوليات</button><button class="pill" data-store-filter="decoration">الزخارف</button><button class="pill" data-store-filter="mine">مشترياتي</button></div><div id="store-status" class="mu">جارٍ تحميل المتجر…</div><div id="store-grid" class="gg"></div>';
+ m.querySelector('#store-back').onclick=()=>{tab='me';render()};
+ m.querySelector('#store-wallet').onclick=()=>{tab='wallet';render()};
+ const grid=m.querySelector('#store-grid'),status=m.querySelector('#store-status');let catalog=[],owned=[],filter='all',busy=false;
+ const draw=()=>{
+  const rows=filter==='mine'?catalog.filter(x=>owned.includes(x.itemId)):catalog.filter(x=>filter==='all'||x.category===filter);
+  grid.innerHTML=rows.map(x=>'<article class="card" style="margin:0;text-align:center"><div style="font-size:42px;margin:8px">'+(x.assetUrl?'<img src="'+esc(x.assetUrl)+'" alt="" style="width:68px;height:68px;object-fit:contain">':esc(x.icon||'✨'))+'</div><b>'+esc(x.name)+'</b><div class="mu">'+storeCategoryLabel(x.category)+'</div><p class="mu" style="min-height:36px;margin:6px 0">'+esc(x.description||'عنصر مميز في ميجو لايف')+'</p><b style="display:block;color:var(--gd);margin:8px 0">🪙 '+storeMoney(x.price)+'</b>'+(owned.includes(x.itemId)?'<button class="btn o w s" disabled>تم الشراء ✓</button>':'<button class="btn g w s" data-buy="'+esc(x.itemId)+'">شراء الآن</button>')+'</article>').join('')||'<div class="card mu" style="grid-column:1/-1;text-align:center">لا توجد عناصر في هذا القسم حالياً.</div>';
+  grid.querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{if(busy)return;if(!confirm('تأكيد شراء '+(catalog.find(x=>x.itemId===b.dataset.buy)?.name||'العنصر')+'؟ سيتم خصم العملات من رصيدك.'))return;busy=true;b.disabled=true;status.textContent='جارٍ تنفيذ الشراء بأمان…';try{const data=await window.migoApi('/store/purchase',{method:'POST',headers:{'Idempotency-Key':storeKey()},body:JSON.stringify({itemId:b.dataset.buy})});owned.push(b.dataset.buy);U().coins=Number(data.coins);$('#mycoins').textContent=U().coins;$('#store-balance').textContent='🪙 '+storeMoney(U().coins);window.dispatchEvent(new Event('migo:wallet-updated'));status.textContent=data.repeated?'تم تأكيد عملية الشراء السابقة.':'تم الشراء بنجاح!';draw()}catch(e){status.textContent=e.message||'تعذر إتمام الشراء';toast(status.textContent)}finally{busy=false}});
+ };
+ m.querySelectorAll('[data-store-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.storeFilter;m.querySelectorAll('[data-store-filter]').forEach(x=>x.classList.toggle('on',x===b));draw()});
+ (async()=>{try{const [a,b]=await Promise.all([window.migoApi('/store/catalog'),window.migoApi('/store/mine')]);catalog=Array.isArray(a.items)?a.items:[];owned=[...new Set([...(a.owned||[]),...(b.items||[]).map(x=>x.itemId)])];status.textContent='اختر العنصر المناسب لك.';draw()}catch(e){status.textContent='تعذر الاتصال بمتجر الخادم: '+(e.message||'خطأ في الاتصال')}})();
+}
+function storeOwnerHTML(){return '<section class="card"><b>🛍️ إدارة عناصر المتجر</b><p class="mu" style="margin:6px 0">أضف إطاراً أو دخولية أو زينة، وحدد السعر بالعملات. الحذف هنا إيقاف للعرض مع الاحتفاظ بسجل المشتريات.</p><div class="sp"></div><input class="in" id="so-id" placeholder="معرّف العنصر بالإنجليزية مثال frame-blue"><input class="in" id="so-name" placeholder="اسم العنصر"><select class="in" id="so-category"><option value="frame">إطار</option><option value="entry">دخولية</option><option value="decoration">زخرفة</option></select><input class="in" id="so-price" type="number" min="1" placeholder="السعر بالعملات"><input class="in" id="so-icon" maxlength="16" placeholder="رمز أو إيموجي ✨"><input class="in" id="so-image" type="url" placeholder="رابط صورة HTTPS اختياري"><textarea class="in" id="so-description" rows="2" maxlength="180" placeholder="وصف العنصر"></textarea><div class="err" id="so-error"></div><button class="btn g w" id="so-save">حفظ العنصر</button></section><div class="card"><div class="row"><b class="grow">العناصر الحالية</b><button class="btn o s" id="so-refresh">تحديث</button></div><div id="so-list" class="sp">جارٍ التحميل…</div></div>'}
+async function storeOwnerBind(m){
+ if(!U()||U().role!=='owner')return toast('إدارة المتجر للمالك فقط');
+ const $s=id=>m.querySelector('#so-'+id),list=$s('list'),err=$s('error');let items=[];
+ const load=async()=>{list.textContent='جارٍ تحميل العناصر…';try{const d=await window.migoApi('/store/owner/items');items=d.items||[];list.innerHTML=items.map(x=>'<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="grow"><b>'+esc(x.icon||'✨')+' '+esc(x.name)+'</b><div class="mu">'+storeCategoryLabel(x.category)+' · '+storeMoney(x.price)+' عملة · '+(x.active?'نشط':'متوقف')+'</div></div><button class="btn o s" data-edit="'+esc(x.itemId)+'">تعديل</button><button class="btn r s" data-disable="'+esc(x.itemId)+'" '+(!x.active?'disabled':'')+'>إيقاف</button></div>').join('')||'<p class="mu">لا توجد عناصر.</p>';list.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const x=items.find(z=>z.itemId===b.dataset.edit);if(!x)return;$s('id').value=x.itemId;$s('name').value=x.name;$s('category').value=x.category;$s('price').value=x.price;$s('icon').value=x.icon||'';$s('image').value=x.assetUrl||'';$s('description').value=x.description||'';window.scrollTo({top:0,behavior:'smooth'})});list.querySelectorAll('[data-disable]').forEach(b=>b.onclick=async()=>{if(!confirm('إيقاف عرض هذا العنصر؟'))return;b.disabled=true;try{await window.migoApi('/store/owner/items/'+encodeURIComponent(b.dataset.disable),{method:'DELETE'});toast('تم إيقاف العنصر');await load()}catch(e){toast(e.message||'تعذر الإيقاف');b.disabled=false}})}catch(e){list.textContent='تعذر تحميل العناصر: '+(e.message||'خطأ') }};
+ $s('save').onclick=async()=>{err.textContent='';const item={itemId:$s('id').value.trim(),name:$s('name').value.trim(),category:$s('category').value,price:Number($s('price').value),icon:$s('icon').value.trim()||'✨',assetUrl:$s('image').value.trim(),description:$s('description').value.trim(),active:true};if(!item.itemId||!item.name||!Number.isSafeInteger(item.price)||item.price<1){err.textContent='أدخل المعرّف والاسم وسعراً صحيحاً.';return}const b=$s('save');b.disabled=true;try{await window.migoApi('/store/owner/items',{method:'PUT',body:JSON.stringify(item)});toast('تم حفظ عنصر المتجر');['id','name','price','icon','image','description'].forEach(k=>$s(k).value='');await load()}catch(e){err.textContent=e.message||'تعذر حفظ العنصر'}finally{b.disabled=false}};
+ $s('refresh').onclick=load;await load();
+}
+
 function rSecurity(m){const u=U(),acts=(u.act||[]).slice(0,30),mt=DB.tickets.filter(x=>x.user===me);
   m.innerHTML=`<button class="btn o s" id="bk">← رجوع</button><h3 style="margin:10px 0">🔒 الأمان والنشاط والدعم</h3>
   <div class="card"><b>تغيير كلمة المرور</b><div class="sp"></div><input class="in" id="pw0" type="password" placeholder="كلمة المرور الحالية" autocomplete="current-password"><input class="in" id="pw1" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocomplete="new-password"><input class="in" id="pw2" type="password" placeholder="تأكيد كلمة المرور الجديدة" autocomplete="new-password"><div class="err" id="pwe" role="alert"></div><button class="btn g w" id="pws">تغيير كلمة المرور</button></div>
@@ -1890,6 +1916,7 @@ function rMe(m){
       <button class="btn o" id="gfr" style="padding:12px 3px;min-height:70px;display:flex;flex-direction:column;gap:5px;align-items:center">👥<small>الأصدقاء</small></button>
       <button class="btn o" id="ginv" style="padding:12px 3px;min-height:70px;display:flex;flex-direction:column;gap:5px;align-items:center">🎁<small>الدعوات</small></button>
       <button class="btn o" id="gsec" style="padding:12px 3px;min-height:70px;display:flex;flex-direction:column;gap:5px;align-items:center">🔒<small>الأمان</small></button>
+      <button class="btn o" id="gstore" style="padding:12px 3px;min-height:70px;display:flex;flex-direction:column;gap:5px;align-items:center">🛍️<small>المتجر</small></button>
     </div>
   </div>
   <div class="card" style="padding:14px">
@@ -1921,7 +1948,7 @@ function rMe(m){
     save();toast('تم حفظ تعديلات الحساب');render();
   };
   if($('#go'))$('#go').onclick=()=>{tab='owner';render()};
-  $('#gvip').onclick=()=>{tab='vip';render()};if($('#wallet-shortcut'))$('#wallet-shortcut').onclick=()=>{tab='wallet';render()};$('#gfr').onclick=()=>{tab='friends';render()};$('#ginv').onclick=()=>{tab='invite';render()};$('#gsec').onclick=()=>{tab='security';render()};
+  $('#gvip').onclick=()=>{tab='vip';render()};if($('#wallet-shortcut'))$('#wallet-shortcut').onclick=()=>{tab='wallet';render()};$('#gfr').onclick=()=>{tab='friends';render()};$('#ginv').onclick=()=>{tab='invite';render()};$('#gsec').onclick=()=>{tab='security';render()};$('#gstore').onclick=()=>{tab='store';render()};
   const agencyShortcuts=$('#server-agency-shortcuts');
   if(agencyShortcuts){
     const loadAgencyShortcuts=async()=>{
@@ -2432,7 +2459,7 @@ function rOwner(m){
   if(!isStaff(U())){tab='me';return render()}
   if(ot==='appupdate'&&(!U()||U().role!=='owner')){ot='dash';toast('التحكم في تحديث التطبيق متاح للمالك فقط')}
   const users=Object.entries(DB.users),agents=users.filter(([,x])=>x.role==='agent');
-  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
+  const tabsO=staffTabs([['dash','📊 الرئيسية'],['tp','طلبات الشحن'],['set','الإعدادات'],['coins','العملات'],['finance','💰 السجل المالي'],['agents','الوكلاء'],['users','الأعضاء'],['hosts','سجل المضيفين'],['alog','سجل الوكلاء'],['ag','وكالات المضيفين'],['ship','وكالات الشحن'],['ledger','دفاتر الحسابات'],['vip','VIP'],['gifts','الهدايا'],['broadcast','رسائل النظام'],['events','الفعاليات'],['staff','الصلاحيات'],['appupdate','📲 تحديث التطبيق'],['maintenance','🛠️ وضع الصيانة'],['versions','📦 إدارة الإصدارات'],['games','🎮 مركز مراقبة الألعاب'],['devices','📱 الأجهزة والحظر'],['audit','🧾 سجل الرقابة'],['countries','طلبات تغيير البلد'],['support','الدعم'],['store','🛍️ المتجر']].filter(([k])=>!['appupdate','maintenance','versions','devices','games'].includes(k)||U().role==='owner'))
   let body='';
   if(ot==='dash')body=ownerDashboardHTML(tabsO);
   if(ot==='ship')body=shippingOwnerHTML();
@@ -2456,6 +2483,7 @@ function rOwner(m){
   if(ot==='staff')body=staffOwnerHTML();
   if(ot==='countries')body=(U().role==='owner'?(DB.countryRequests||[]).filter(x=>x.status==='pending').map(x=>{const u=DB.users[x.user];return `<div class="card"><b>${esc(u?u.name:x.user)}</b><div class="mu">ID: ${u?u.uid:'-'} · البلد المطلوب: ${esc(x.country)} · الرسوم: 100,000 عملة</div><div class="row" style="margin-top:8px"><button class="btn g s grow" data-country-ok="${x.id}">موافقة وخصم الرسوم</button><button class="btn r s grow" data-country-no="${x.id}">رفض</button></div></div>`}).join('')||'<p class="mu">لا توجد طلبات تغيير بلد معلقة.</p>':'<p class="mu">طلبات تغيير البلد متاحة للمالك فقط.</p>');
   if(ot==='support')body=supportOwnerHTML();
+  if(ot==='store')body=storeOwnerHTML();
   if(ot==='appupdate')body=appUpdateOwnerHTML();
   if(ot==='games')body=ownerGamesHTML();
   if(ot==='versions')body=ownerVersionsHTML();
@@ -2480,6 +2508,7 @@ function rOwner(m){
   if(ot==='gifts')giftsOwnerBind(m);
   if(ot==='staff')staffOwnerBind(m);
   if(ot==='support')supportOwnerBind(m);
+  if(ot==='store')storeOwnerBind(m);
   if(ot==='appupdate')appUpdateOwnerBind(m);
   if(ot==='maintenance')maintenanceOwnerBind(m);
   if(ot==='versions')ownerVersionsBind(m);
