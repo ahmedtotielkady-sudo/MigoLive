@@ -85,8 +85,9 @@ jobs:
 
       - name: Prepare web assets
         run: |
-          mkdir -p www
+          mkdir -p www/assets
           cp index.html www/index.html
+          cp assets/room-gift.webp assets/room-games.webp www/assets/
           cp migolive-back-navigation.js www/migolive-back-navigation.js
           cp api-bridge.js www/api-bridge.js
           cp voice-room.js www/voice-room.js
