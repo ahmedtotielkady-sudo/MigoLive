@@ -212,7 +212,7 @@ router.get("/owner/manage/:agencyId", async (req, res) => {
     }).populate("userId", "uid legacyUid username displayName status").lean() : [];
     const validMembers = memberships.filter(row => row.userId);
     const userIds = validMembers.map(row => row.userId._id);
-    const latest = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: window.start }).sort({ settledAt: -1 }).lean();
+    const latest = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: { $gte: window.start, $lt: window.end } }).sort({ settledAt: -1 }).lean();
     const from = latest && latest.settledAt > window.start ? latest.settledAt : window.start;
     const [current, allTime] = await Promise.all([
       agencyGiftSnapshot(userIds, from, new Date()),
@@ -309,15 +309,17 @@ router.post("/owner/manage/:agencyId/settle", async (req, res) => {
       if (agency.type !== "host") throw httpError(409, "تسوية الهدايا متاحة لوكالات المضيفين فقط");
       const period = String(req.body.period || "");
       const window = agencyPeriodWindow(period);
-      const existing = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: window.start }).session(session).lean();
-      if (existing) throw httpError(409, "تمت تسوية هذه الفترة بالفعل");
+      const latest = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: { $gte: window.start, $lt: window.end } }).sort({ settledAt: -1 }).session(session).lean();
+      const counterFrom = latest && latest.settledAt > window.start ? latest.settledAt : window.start;
+      const existing = await AgencySettlement.findOne({ agencyId: agency._id, period, periodStart: counterFrom }).session(session).lean();
+      if (existing) throw httpError(409, "تم تنفيذ التسوية لهذا العداد بالفعل");
       const members = await AgencyMembership.find({
         agencyId: agency._id, memberType: "host", status: "active"
       }).populate("userId", "uid legacyUid username displayName").session(session).lean();
       const validMembers = members.filter(row => row.userId);
       const userIds = validMembers.map(row => row.userId._id);
       const now = new Date();
-      const snapshot = await agencyGiftSnapshot(userIds, window.start, now, session);
+      const snapshot = await agencyGiftSnapshot(userIds, counterFrom, now, session);
       const giftByUser = new Map(snapshot.byUser.map(row => [String(row._id), row]));
       const hostBreakdown = validMembers.map(row => {
         const user = row.userId, gift = giftByUser.get(String(user._id));
@@ -329,7 +331,7 @@ router.post("/owner/manage/:agencyId/settle", async (req, res) => {
         };
       });
       const [settlement] = await AgencySettlement.create([{
-        agencyId: agency._id, period, periodStart: window.start, periodEnd: now,
+        agencyId: agency._id, period, periodStart: counterFrom, periodEnd: now,
         settledAt: now, settledBy: actor._id, hostCount: validMembers.length,
         giftCoins: snapshot.giftCoins, giftCount: snapshot.giftCount, hostBreakdown
       }], { session });
