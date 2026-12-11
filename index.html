@@ -740,7 +740,7 @@ body.auth-screen #auth .sp{display:none}
   </div>
   <h2 class="auth-welcome">تسجيل الدخول</h2>
   <p class="auth-hint">مرحباً بك في موج لايف</p>
-  <div class="fld"><i aria-hidden="true">👤</i><input id="u" class="in" type="text" placeholder="رقم ID" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="رقم ID" inputmode="numeric" dir="ltr"><button type="button" id="login-mode-toggle" class="eye" style="position:static;flex:0 0 auto;width:auto;min-width:48px;padding:0 9px;font-size:11px;white-space:nowrap" aria-label="التبديل بين ID والهاتف">ID ⇄ هاتف</button></div>
+  <div class="fld"><i aria-hidden="true">👤</i><input id="u" class="in" type="text" placeholder="رقم ID" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="رقم ID" inputmode="numeric" dir="ltr"></div>
   <input id="reg-phone" class="in hide" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف (اختياري)" aria-label="رقم الهاتف">
   <div class="fld"><i>🔒</i><input id="p" class="in" type="password" placeholder="كلمة المرور" autocomplete="current-password" aria-label="كلمة المرور"><button type="button" class="eye" id="eye" aria-label="إظهار كلمة المرور">👁</button></div>
   <input id="ic" class="in hide" dir="ltr" placeholder="كود دعوة (اختياري)" aria-label="كود الدعوة" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -1126,10 +1126,8 @@ const logIt=(type,txt)=>{DB.log.unshift({t:now(),type,txt});DB.log=DB.log.slice(
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
 async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return btoa(unescape(encodeURIComponent(s)))}}
 
-let loginMode='id';
-function updateLoginMode(){const phone=loginMode==='phone',user=$('#u'),regPhone=$('#reg-phone');user.disabled=false;user.readOnly=false;user.type='text';user.placeholder=reg?'اسم المستخدم (3 إلى 24 حرفاً)':(phone?'رقم الهاتف':'رقم ID');user.setAttribute('aria-label',reg?'اسم المستخدم':(phone?'رقم الهاتف':'رقم ID'));user.inputMode=reg?'text':(phone?'tel':'numeric');user.dir=reg?'auto':'ltr';user.autocomplete='off';user.setAttribute('autocapitalize','none');user.spellcheck=false;if(reg){user.setAttribute('minlength','3');user.setAttribute('maxlength','24')}else{user.removeAttribute('minlength');user.removeAttribute('maxlength')}user.setAttribute('aria-describedby','aerr');regPhone.disabled=false;regPhone.readOnly=false;regPhone.type='tel';regPhone.autocomplete='off';$('#login-mode-toggle').textContent=phone?'هاتف ⇄ ID':'ID ⇄ هاتف';$('#login-mode-toggle').style.display=reg?'none':'inline-flex';regPhone.classList.toggle('hide',!reg);}
-$('#login-mode-toggle').onclick=()=>{loginMode=loginMode==='id'?'phone':'id';$('#u').value='';updateLoginMode();$('#u').focus()};
-$('#bsw').onclick=()=>{reg=!reg;$('#ic').classList.toggle('hide',!reg);$('#bin').textContent=reg?'إنشاء الحساب':'تسجيل الدخول';$('#bsw').textContent=reg?'لدي حساب بالفعل':'إنشاء حساب جديد';$('#aerr').textContent='';if(reg){$('#u').value='';$('#reg-phone').value='';$('#p').value='';loginMode='id'}updateLoginMode();if(reg)setTimeout(()=>$('#u').focus(),80)};
+function updateLoginMode(){const user=$('#u'),regPhone=$('#reg-phone');user.disabled=false;user.readOnly=false;user.type='text';user.placeholder=reg?'اسم المستخدم (3 إلى 24 حرفاً)':'رقم الهاتف أو البريد الإلكتروني أو ID';user.setAttribute('aria-label',reg?'اسم المستخدم':'رقم الهاتف أو البريد الإلكتروني أو ID');user.inputMode='text';user.dir='auto';user.autocomplete='username';user.setAttribute('autocapitalize','none');user.spellcheck=false;if(reg){user.setAttribute('minlength','3');user.setAttribute('maxlength','24')}else{user.removeAttribute('minlength');user.removeAttribute('maxlength')}user.setAttribute('aria-describedby','aerr');regPhone.disabled=false;regPhone.readOnly=false;regPhone.type='tel';regPhone.autocomplete='off';regPhone.classList.toggle('hide',!reg);$('#ic').classList.toggle('hide',!reg);}
+$('#bsw').onclick=()=>{reg=!reg;$('#ic').classList.toggle('hide',!reg);$('#bin').textContent=reg?'إنشاء الحساب':'تسجيل الدخول';$('#bsw').textContent=reg?'لدي حساب بالفعل':'إنشاء حساب جديد';$('#aerr').textContent='';if(reg){$('#u').value='';$('#reg-phone').value='';$('#p').value=''}updateLoginMode();if(reg)setTimeout(()=>$('#u').focus(),80)};
 updateLoginMode();
 $('#bin').onclick=async()=>{
   const raw=$('#u').value.trim(),phone=normalizeEgyptPhone($('#reg-phone').value),password=$('#p').value,e=$('#aerr');
@@ -1139,15 +1137,17 @@ $('#bin').onclick=async()=>{
     if(!/^[\p{L}\p{N}_.-]{3,24}$/u.test(raw))return e.textContent='اسم المستخدم يجب أن يكون من 3 إلى 24 حرفًا أو رقمًا';
     if(phone&&!/^\+?[0-9]{7,15}$/.test(phone))return e.textContent='رقم الهاتف غير صحيح';
   } else {
-    if(loginMode==='phone'&&!/^\+?[0-9]{7,15}$/.test(normalizeEgyptPhone(raw)))return e.textContent='أدخل رقم هاتف صحيحاً';
-    if(loginMode==='id'&&!/^\d{5,10}$/.test(raw))return e.textContent='أدخل رقم ID الصحيح فقط';
+    const isEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+    const isPhone=/^\+?[0-9٠-٩۰-۹\s()-]{7,20}$/.test(raw);
+    const isId=/^\d{5,10}$/.test(raw);
+    if(!isEmail&&!isPhone&&!isId)return e.textContent='أدخل رقم الهاتف أو البريد الإلكتروني أو ID بشكل صحيح';
   }
   $('#bin').disabled=true;
   const oldLabel=$('#bin').textContent; $('#bin').textContent='جارٍ الاتصال...';
   try {
     const result=reg
       ? await apiRequest('/auth/register',{method:'POST',body:JSON.stringify({username:raw,displayName:raw,phone,password})})
-      : await apiRequest('/auth/login',{method:'POST',body:JSON.stringify({identifier:loginMode==='phone'?normalizeEgyptPhone(raw):raw,password})});
+      : await apiRequest('/auth/login',{method:'POST',body:JSON.stringify({identifier:raw,password})});
     if(!result.token||!result.user)throw new Error('تعذر إكمال تسجيل الدخول');
     localStorage.setItem('migolive_token',result.token);
     applyServerUser(result.user,await hash(password));
@@ -3594,4 +3594,16 @@ body.auth-screen #auth .sp{display:none!important}
  body.auth-screen #auth .auth-social-btn{height:46px;min-height:44px}
  body.auth-screen #auth .auth-signup{padding-top:3px}
 }
+</style>
+
+<style id="mowj-login-reference-clean-fields-v5">
+/* Login mode: keep the reference screen to exactly two credential fields. */
+body.auth-screen #auth #reg-phone.hide,
+body.auth-screen #auth #ic.hide{display:none!important;visibility:hidden!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important}
+body.auth-screen #auth #reg-phone:not(.hide),
+body.auth-screen #auth #ic:not(.hide){display:block!important;visibility:visible!important}
+body.auth-screen #auth .fld #u{padding-inline-start:54px!important;padding-inline-end:54px!important;text-align:right!important}
+body.auth-screen #auth .fld:first-of-type>i{inset-inline-start:18px!important;inset-inline-end:auto!important}
+body.auth-screen #auth .fld:first-of-type .in{padding-inline-start:54px!important;padding-inline-end:54px!important}
+body.auth-screen #auth .auth-social-btn{opacity:1!important;cursor:default!important}
 </style>
