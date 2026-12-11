@@ -62,3 +62,30 @@ test("monthly host performance is presented as a dedicated page, not generic sta
   assert.match(client, /الأيام السارية/);
   assert.match(client, /إجمالي/);
 });
+
+
+test("host target salary table and settlement credit are persisted for each host", () => {
+  const agencies = fs.readFileSync(path.join(root, "routes/agencies.js"), "utf8");
+  const settlement = fs.readFileSync(path.join(root, "models/AgencySettlement.js"), "utf8");
+  assert.match(agencies, /\[45000,1000,100\]/);
+  assert.match(agencies, /\[2800000,8600,2000\]/);
+  assert.match(agencies, /salaryForGiftCoins\(giftCoins\)/);
+  assert.match(agencies, /HostSalaryAccount\.updateOne/);
+  assert.match(agencies, /HostSalaryTransaction\.create/);
+  assert.match(settlement, /userId: \{ type: mongoose\.Schema\.Types\.ObjectId/);
+  assert.match(settlement, /salaryUsd: \{ type: Number/);
+});
+
+test("host salary withdrawal converts USD to coins using the approved fixed rates", () => {
+  const route = fs.readFileSync(path.join(root, "routes/host-performance.js"), "utf8");
+  const wallet = fs.readFileSync(path.join(root, "models/WalletTransaction.js"), "utf8");
+  const client = fs.readFileSync(path.join(root, "..", "index.html"), "utf8");
+  assert.match(route, /SALARY_USD_TO_EGP = 45/);
+  assert.match(route, /COIN_PRICE_EGP_PER_1000 = 25/);
+  assert.match(route, /COINS_PER_USD_CENT = 18/);
+  assert.match(route, /balanceCents: \{ \$gte: amountCents \}/);
+  assert.match(route, /type: "salary_withdrawal"/);
+  assert.match(wallet, /"salary_withdrawal"/);
+  assert.match(client, /سحب الراتب عملات/);
+  assert.match(client, /cents\*18/);
+});
