@@ -50,6 +50,7 @@ app.use("/api/maintenance", rateLimit({ windowMs: 60_000, limit: 60, standardHea
 app.use("/api", require("./middleware/maintenanceGate"));
 
 app.use("/api/gifts", rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false }), require("./routes/gifts"));
+app.use("/api/store", rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: true, legacyHeaders: false }), require("./routes/store"));
 
 app.use("/api/wallet", require("./routes/wallet"));
 app.use("/api/app-update", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false }), require("./routes/app-update"));
