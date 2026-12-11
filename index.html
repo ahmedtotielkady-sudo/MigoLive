@@ -1457,9 +1457,9 @@ function storeCard(item,owned){
 async function rStore(m){
  m.innerHTML='<div class="row"><button class="btn o s" id="store-back">← رجوع</button><h3 class="grow">🛍️ متجر ميجو</h3><b style="color:var(--gd)">🪙 '+Number(U().coins||0).toLocaleString('en-US')+'</b></div><div class="row" style="margin:12px 0;gap:6px;flex-wrap:wrap"><button class="btn o s" data-store-filter="all">الكل</button><button class="btn o s" data-store-filter="frame">إطارات الصور</button><button class="btn o s" data-store-filter="entry">الدخوليات</button><button class="btn o s" data-store-filter="decoration">الزخارف</button><button class="btn o s" data-store-filter="mine">مشترياتي</button></div><div id="store-list" class="mu">جارٍ تحميل المتجر…</div>';
  m.querySelector('#store-back').onclick=()=>nav('me');
- let catalog=[],owned=[];const list=m.querySelector('#store-list');
+ let catalog=[],owned=[],mineItems=[];const list=m.querySelector('#store-list');
  const renderList=(filter)=>{
-  const rows=catalog.filter(x=>filter==='mine'?owned.includes(x.itemId):filter==='all'||x.category===filter);
+  const rows=filter==='mine'?mineItems:catalog.filter(x=>filter==='all'||x.category===filter);
   list.innerHTML=rows.length?rows.map(x=>storeCard(x,owned.includes(x.itemId))).join(''):'<div class="card mu">'+(filter==='mine'?'لم تشترِ أي عناصر بعد.':'لا توجد عناصر في هذا القسم حاليًا.')+'</div>';
   list.querySelectorAll('[data-store-preview]').forEach(b=>b.onclick=()=>{const item=catalog.find(x=>x.itemId===b.dataset.storePreview);if(!item)return;const modal=document.createElement('div');modal.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:20px';const visual=item.assetUrl?'<img src="'+esc(item.assetUrl)+'" alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:18px">':'<div style="height:180px;display:grid;place-items:center;font-size:88px;background:linear-gradient(135deg,#39205f,#171027);border-radius:18px">'+esc(item.icon||'✨')+'</div>';modal.innerHTML='<div class="card" style="width:min(420px,100%);max-height:85vh;overflow:auto"><div class="row"><b class="grow">معاينة العنصر</b><button class="btn o s" data-preview-close>إغلاق ✕</button></div>'+visual+'<h3>'+esc(item.name)+'</h3><p class="mu">'+esc(item.description||'')+'</p><b style="color:var(--gd)">🪙 '+Number(item.price).toLocaleString('en-US')+' عملة</b><div class="row" style="margin-top:14px"><button class="btn o grow" data-preview-close>رجوع</button>'+(owned.includes(item.itemId)?'<span class="badge">تملكه بالفعل</span>':'<button class="btn g grow" data-preview-buy>شراء الآن</button>')+'</div></div>';document.body.appendChild(modal);modal.querySelectorAll('[data-preview-close]').forEach(x=>x.onclick=()=>modal.remove());const buy=modal.querySelector('[data-preview-buy]');if(buy)buy.onclick=()=>{modal.remove();const target=[...list.querySelectorAll('[data-store-buy]')].find(x=>x.dataset.storeBuy===item.itemId);if(target)target.click()};modal.onclick=e=>{if(e.target===modal)modal.remove()};});
   list.querySelectorAll('[data-store-buy]').forEach(b=>b.onclick=async()=>{
@@ -1469,12 +1469,12 @@ async function rStore(m){
    try{
     const key=(crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):'migo'+Date.now()+Math.random().toString(36).slice(2));
     const result=await window.migoApi('/store/purchase',{method:'POST',headers:{'idempotency-key':key},body:JSON.stringify({itemId:id})});
-    owned.push(id);U().coins=Number(result.coins);save();$('#mycoins').textContent=U().coins;toast('تم شراء '+item.name+' بنجاح');renderList(filter);
+    owned.push(id);mineItems.unshift({...item,purchasedAt:new Date().toISOString()});U().coins=Number(result.coins);save();$('#mycoins').textContent=U().coins;toast('تم شراء '+item.name+' بنجاح');renderList(filter);
    }catch(error){toast(error.message||'تعذر إتمام الشراء');b.disabled=false;b.textContent='شراء';}
   });
  };
  m.querySelectorAll('[data-store-filter]').forEach(b=>b.onclick=()=>renderList(b.dataset.storeFilter));
- try{const data=await window.migoApi('/store/catalog');catalog=Array.isArray(data.items)?data.items:[];owned=Array.isArray(data.owned)?data.owned:[];renderList('all');}
+ try{const [data,mine]=await Promise.all([window.migoApi('/store/catalog'),window.migoApi('/store/mine')]);catalog=Array.isArray(data.items)?data.items:[];owned=Array.isArray(data.owned)?data.owned:[];mineItems=Array.isArray(mine.items)?mine.items.map(x=>({...catalog.find(c=>c.itemId===x.itemId),...x,icon:(catalog.find(c=>c.itemId===x.itemId)||{}).icon||'✨',assetUrl:(catalog.find(c=>c.itemId===x.itemId)||{}).assetUrl||'',description:(catalog.find(c=>c.itemId===x.itemId)||{}).description||'عنصر في مشترياتك'})):[];renderList('all');}
  catch(error){list.innerHTML='<div class="card err">'+esc(error.message||'تعذر تحميل المتجر')+'</div>';}
 }
 function storeOwnerHTML(){
