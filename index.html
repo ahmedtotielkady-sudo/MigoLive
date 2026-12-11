@@ -728,31 +728,138 @@ body.auth-screen #auth .sp{display:none}
 @media(max-height:720px){body.auth-screen #auth{padding-top:16px}body.auth-screen #auth .logo{font-size:70px;margin-bottom:3px}body.auth-screen #auth .logo span{width:82px;height:82px}body.auth-screen #auth .sub{margin-bottom:15px}body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{height:56px;min-height:54px}body.auth-screen #auth .fld i{top:12px}body.auth-screen #auth .fld .eye{top:8px}body.auth-screen #auth #bin{height:60px;min-height:60px;margin-top:6px}body.auth-screen #auth .or{margin:14px 0}body.auth-screen #auth #bsw{height:54px;min-height:54px}}
 </style>
 
+<style id="mowj-login-final-v9">
+body.auth-screen{background:#010b07!important;color:#fff!important}
+body.auth-screen #auth{display:block!important;width:100%!important;min-height:100svh!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;margin:0 auto!important;background:#010b07!important}
+body.auth-screen .mowj-screen{position:relative;width:100%;max-width:480px;min-height:100svh;margin:0 auto;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#0b6a3c 0%,#06351f 45%,#021208 100%)}
+body.auth-screen .mowj-screen .scene{position:absolute;inset:0;width:100%;height:100%;min-height:100%;z-index:0;pointer-events:none}
+body.auth-screen .mowj-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;width:100%;padding:calc(12px + env(safe-area-inset-top,0px)) 7% calc(28px + env(safe-area-inset-bottom,0px));}
+body.auth-screen .mowj-lang{align-self:flex-end;display:flex;align-items:center;gap:7px;min-height:40px;padding:5px 15px;border:2px solid #2dff8f;border-radius:28px;background:rgba(2,30,18,.88);color:#ffe9a3;font:700 15px inherit;box-shadow:0 0 14px #2dff8f44}
+body.auth-screen .mowj-logo-wrap{position:relative;width:150px;height:132px;display:grid;place-items:center;margin:8px auto 0}
+body.auth-screen .mowj-logo{width:100%;height:100%;max-width:150px;filter:drop-shadow(0 0 14px #2dff8f77);animation:mowjFloat 4.5s ease-in-out infinite}
+body.auth-screen #login-owner-eagle{position:absolute;inset:0;z-index:5;display:block!important;width:100%!important;height:100%!important;opacity:.01;cursor:pointer}
+body.auth-screen .mowj-brand{margin:-4px 0 0;font:900 clamp(46px,14vw,64px)/1.05 'Cairo','Segoe UI',sans-serif;text-align:center;background:linear-gradient(#fff6c8 10%,#ffd54a 50%,#d4900b 95%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #0a4a28) drop-shadow(0 0 10px #ffc82870)}
+body.auth-screen .mowj-tagline{font:600 clamp(14px,4vw,17px)/1.5 'Cairo','Segoe UI',sans-serif;color:#e6f5ec;text-align:center;margin:0 0 12px}
+body.auth-screen .mowj-title{text-align:center;margin:8px 0 12px}
+body.auth-screen .mowj-title .auth-welcome{margin:0;color:#fff;font:900 clamp(31px,9vw,40px)/1.18 'Cairo','Segoe UI',sans-serif;text-shadow:0 3px 8px #0009}
+body.auth-screen .mowj-title .auth-hint{margin:0;color:#fff;font:700 clamp(18px,5vw,22px)/1.35 'Cairo','Segoe UI',sans-serif}
+body.auth-screen .mowj-form{display:flex;flex-direction:column;gap:12px;width:100%;margin:4px 0 0}
+body.auth-screen .mowj-field{position:relative;width:100%;margin:0}
+body.auth-screen .mowj-field .in{width:100%!important;height:64px!important;min-height:64px!important;margin:0!important;padding:0 58px!important;border:1.5px solid rgba(225,255,238,.88)!important;border-radius:38px!important;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(0,70,42,.42))!important;box-shadow:inset 0 1px 6px #fff2,0 4px 14px #0005!important;color:#fff!important;font:600 clamp(16px,4.7vw,19px) 'Cairo','Segoe UI',sans-serif!important;text-align:right!important;outline:none!important}
+body.auth-screen .mowj-field .in::placeholder{color:#e6f5ec!important;opacity:1}
+body.auth-screen .mowj-field>i{position:absolute;top:17px;inset-inline-start:18px;z-index:2;color:#ffe9a3;font-size:25px;font-style:normal}
+body.auth-screen .mowj-field .eye{position:absolute;top:10px;inset-inline-end:12px;z-index:3;min-width:42px;min-height:42px;border:0;background:transparent;color:#fff;font-size:24px}
+body.auth-screen .mowj-extra{width:100%!important;height:60px!important;min-height:60px!important;padding:0 22px!important;border:1.5px solid #d9f6e4!important;border-radius:34px!important;background:#ffffff16!important;color:#fff!important;font:600 17px 'Cairo','Segoe UI',sans-serif!important}
+body.auth-screen .mowj-forgot{align-self:flex-end!important;margin:0 4px 2px!important;padding:4px!important;color:#ffe9a3!important;background:none!important;border:0!important;font:700 16px 'Cairo','Segoe UI',sans-serif!important}
+body.auth-screen .mowj-error{min-height:0;margin:0 8px;color:#ffb4a8;font-size:13px}
+body.auth-screen .mowj-login{width:100%!important;height:72px!important;min-height:72px!important;margin:0!important;border:3px solid #f6c744!important;border-radius:42px!important;background:linear-gradient(180deg,#2fd46f 0%,#0f9a47 48%,#066a2d 100%)!important;color:#fff!important;font:900 clamp(25px,7vw,30px) 'Cairo','Segoe UI',sans-serif!important;box-shadow:0 0 20px #f6c74488,inset 0 3px 8px #ffffff70,0 6px 16px #0008!important;text-shadow:0 2px 4px #0008!important}
+body.auth-screen .mowj-login:disabled{opacity:.7}
+body.auth-screen .mowj-or{display:flex!important;align-items:center!important;gap:14px!important;margin:4px 4% 0!important;color:#fff!important;font:700 20px 'Cairo','Segoe UI',sans-serif!important}
+body.auth-screen .mowj-or:before,body.auth-screen .mowj-or:after{content:""!important;display:block!important;flex:1!important;height:1.5px!important;background:linear-gradient(90deg,transparent,#2dff8f,transparent)!important}
+body.auth-screen .mowj-or span{display:grid;place-items:center;width:46px;height:46px;border:2px solid #2dff8f;border-radius:50%;background:#04321e;color:#fff}
+body.auth-screen .mowj-social{display:flex!important;flex-direction:column!important;gap:9px!important;width:100%!important;margin:0!important}
+body.auth-screen .mowj-social-btn{position:relative!important;width:100%!important;height:56px!important;min-height:56px!important;margin:0!important;border:1.5px solid #b4e6c8aa!important;border-radius:34px!important;background:linear-gradient(180deg,#ffffff20,#ffffff08)!important;color:#fff!important;font:700 18px 'Cairo','Segoe UI',sans-serif!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:12px!important}
+body.auth-screen .mowj-social-btn:disabled{opacity:1!important}
+body.auth-screen .mowj-social-btn .auth-google-mark,body.auth-screen .mowj-social-btn .auth-facebook-mark{position:absolute!important;left:14%!important;top:50%!important;transform:translateY(-50%)!important;width:38px!important;height:38px!important;border-radius:50%!important;display:grid!important;place-items:center!important;background:#fff!important;color:#4285f4!important;font:bold 25px Arial!important}
+body.auth-screen .mowj-social-btn .auth-facebook-mark{background:#1877f2!important;color:white!important}
+body.auth-screen .mowj-signup{display:flex!important;justify-content:center!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;margin:2px 0 0!important;color:#fff!important;font:600 17px 'Cairo','Segoe UI',sans-serif!important}
+body.auth-screen .mowj-signup .lnk{color:#ffe16b!important;font-weight:900!important}
+body.auth-screen .mowj-sparks{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+body.auth-screen .mowj-sparks i{position:absolute;bottom:-10px;width:var(--s);height:var(--s);border-radius:50%;background:#ffe9a3;box-shadow:0 0 8px #ffd54a;opacity:0;animation:mowjDrift var(--t) linear var(--dl) infinite}
+@keyframes mowjFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes mowjDrift{0%{transform:translate(0,0);opacity:0}10%{opacity:.8}100%{transform:translate(var(--x),-100svh);opacity:0}}
+@media(max-height:760px){body.auth-screen .mowj-content{padding-top:5px}body.auth-screen .mowj-logo-wrap{width:104px;height:94px;margin-top:3px}body.auth-screen .mowj-brand{font-size:43px}body.auth-screen .mowj-title{margin:3px 0 7px}body.auth-screen .mowj-form{gap:8px}body.auth-screen .mowj-field .in{height:55px!important;min-height:55px!important}body.auth-screen .mowj-field>i{top:13px}body.auth-screen .mowj-login{height:60px!important;min-height:60px!important}body.auth-screen .mowj-social-btn{height:48px!important;min-height:48px!important}}
+@media(prefers-reduced-motion:reduce){body.auth-screen .mowj-logo,body.auth-screen .mowj-sparks i{animation:none!important}}
+</style>
 </head>
 <body class="auth-screen">
 
 <section id="auth" class="scr">
-  <div class="auth-language" aria-label="لغة التطبيق">⌄ العربية 🌐</div>
-  <div class="auth-brand">
-    <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">👑</span></div>
-    <h1 class="t">موج</h1>
-    <p class="sub">حيث تلتقي الأصوات.. وتُصنع الصداقات</p>
+  <div class="mowj-screen">
+    <div class="mowj-sparks" id="sparks" aria-hidden="true"></div>
+    <svg class="scene" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <radialGradient id="lamp"><stop offset="0" stop-color="#fff6c0"/><stop offset=".5" stop-color="#ffc844" stop-opacity=".8"/><stop offset="1" stop-color="#ffc844" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#e5a80f"/><stop offset="1" stop-color="#8a5a05"/></linearGradient>
+    <linearGradient id="sofa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9ccd0"/><stop offset="1" stop-color="#6c7378"/></linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b44bff"/><stop offset="1" stop-color="#4a1380"/></linearGradient>
+    <g id="palm"><path d="M0 0 C30 -30 60 -20 80 10 C55 -5 30 -5 0 0Z M0 0 C20 -50 55 -60 85 -45 C55 -45 30 -30 0 0Z M0 0 C-10 -40 5 -75 30 -95 C15 -65 10 -35 0 0Z M0 0 C-30 -25 -60 -20 -80 5 C-55 -8 -30 -8 0 0Z" fill="#2f9a2a"/></g>
+    <g id="lampost"><rect x="-3" y="0" width="6" height="70" fill="url(#gold)"/><ellipse cx="0" cy="72" rx="22" ry="6" fill="url(#gold)"/><circle cx="0" cy="-12" r="34" fill="url(#lamp)"/><circle cx="0" cy="-12" r="13" fill="#ffe9a3"/><path d="M-10 -12 L0 -24 L10 -12 L0 0Z" fill="#fff" opacity=".7"/></g>
+    <g id="sofag"><rect x="0" y="30" width="120" height="60" rx="14" fill="url(#sofa)"/><rect x="0" y="10" width="28" height="80" rx="12" fill="#b5b9be"/><rect x="26" y="0" width="46" height="52" rx="8" transform="rotate(-8 49 26)" fill="#0b4a2a" stroke="#d9a721" stroke-width="2"/><path d="M38 28 l5 -10 l6 8 l6 -8 l5 10z" fill="#f6c744"/></g>
+  </defs>
+  <rect width="400" height="800" fill="#031f12"/>
+  <!-- قوس خلفي -->
+  <path d="M70 460 V160 C70 70 130 25 200 25 C270 25 330 70 330 160 V460" fill="none" stroke="url(#gold)" stroke-width="10" opacity=".9"/>
+  <path d="M85 460 V165 C85 85 140 40 200 40 C260 40 315 85 315 165 V460" fill="#04361f" opacity=".6"/>
+  <!-- أعمدة بنفسجية -->
+  <rect x="48" y="190" width="42" height="170" fill="url(#purple)" opacity=".85"/><rect x="310" y="190" width="42" height="170" fill="url(#purple)" opacity=".85"/>
+  <!-- نخيل -->
+  <use href="#palm" transform="translate(-6 120) scale(1.2)"/><use href="#palm" transform="translate(406 130) scale(-1.2 1.2)"/>
+  <!-- أرائك -->
+  <use href="#sofag" transform="translate(-10 260)"/><use href="#sofag" transform="translate(290 260) scale(1.0)"/>
+  <use href="#sofag" transform="translate(-60 565) scale(1.1)"/><use href="#sofag" transform="translate(342 565) scale(1.1)"/>
+  <!-- مصابيح -->
+  <use href="#lampost" transform="translate(22 340)"/><use href="#lampost" transform="translate(378 340)"/>
+  <use href="#lampost" transform="translate(22 640) scale(1.15)"/><use href="#lampost" transform="translate(378 640) scale(1.15)"/>
+  <!-- قوس أخضر أمامي لمنطقة الفورم -->
+  <path d="M-10 800 V430 C-10 330 90 300 200 300 C310 300 410 330 410 430 V800Z" fill="#073f24" opacity=".72"/>
+  <path d="M-4 800 V440 C0 345 90 310 200 310" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <path d="M404 800 V440 C400 345 310 310 200 310" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <ellipse cx="200" cy="790" rx="175" ry="34" fill="none" stroke="#2dff8f" stroke-width="2" opacity=".55"/>
+  <ellipse cx="200" cy="790" rx="140" ry="24" fill="none" stroke="#2dff8f" stroke-width="1.5" opacity=".35"/>
+  <g fill="#fff6c0" opacity=".9"><circle cx="30" cy="330" r="2"/><circle cx="372" cy="325" r="2"/><circle cx="50" cy="625" r="2.5"/><circle cx="352" cy="625" r="2.5"/><circle cx="90" cy="90" r="1.8"/><circle cx="310" cy="80" r="1.8"/></g>
+</svg>
+    <button class="mowj-lang" id="mowjLang" type="button">🌐 <span>العربية</span>⌄</button>
+    <main class="mowj-content">
+      <div class="mowj-logo-wrap">
+        <svg class="mowj-logo" viewBox="0 0 220 200" aria-label="Mawj logo">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2b0"/><stop offset=".5" stop-color="#f2b820"/><stop offset="1" stop-color="#9a6506"/></linearGradient>
+      <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f8f4a"/><stop offset="1" stop-color="#03361d"/></linearGradient>
+    </defs>
+    <circle class="ring" cx="110" cy="105" r="50"/><circle class="ring" cx="110" cy="105" r="50" style="animation-delay:1.4s"/>
+    <!-- موجات -->
+    <g stroke="#2dff8f" stroke-linecap="round" stroke-width="3" opacity=".9">
+      <path d="M12 110v-8M20 118V92M28 126V82M36 122V86M44 116V96M52 112v-8"/>
+      <path d="M208 110v-8M200 118V92M192 126V82M184 122V86M176 116V96M168 112v-8"/>
+    </g>
+    <!-- تاج -->
+    <path d="M78 52 L84 14 L100 34 L110 6 L120 34 L136 14 L142 52Z" fill="url(#g1)" stroke="#8a5a05" stroke-width="2" stroke-linejoin="round"/>
+    <rect x="78" y="50" width="64" height="9" rx="3" fill="url(#g1)" stroke="#8a5a05" stroke-width="2"/>
+    <g fill="#fff4b8"><circle cx="84" cy="12" r="5"/><circle cx="110" cy="4" r="5"/><circle cx="136" cy="12" r="5"/></g>
+    <!-- سماعة -->
+    <path d="M52 140 C40 70 70 60 110 60 C150 60 180 70 168 140" fill="none" stroke="url(#g1)" stroke-width="9" stroke-linecap="round"/>
+    <rect x="30" y="88" width="42" height="72" rx="20" fill="url(#g2)" stroke="url(#g1)" stroke-width="6"/>
+    <rect x="148" y="88" width="42" height="72" rx="20" fill="url(#g2)" stroke="url(#g1)" stroke-width="6"/>
+    <path d="M178 112 l3 -6 l4 5 l4 -5 l3 6z" fill="#f6c744" transform="translate(-9 6)"/>
+    <!-- مايك -->
+    <rect x="88" y="66" width="44" height="82" rx="22" fill="url(#g1)" stroke="#8a5a05" stroke-width="2"/>
+    <g stroke="#6b4204" stroke-width="2.5" stroke-linecap="round"><path d="M94 82h32M92 92h36M92 102h36M92 112h36M94 122h32M98 132h24"/></g>
+    <path d="M110 148 v16" stroke="url(#g1)" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="110" cy="168" rx="14" ry="5" fill="url(#g1)"/>
+  </svg>
+        <span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title=""> </span>
+      </div>
+      <div class="mowj-brand">موج</div>
+      <div class="mowj-tagline">حيث تلتقي الأصوات.. وتُصنع الصداقات</div>
+      <div class="mowj-title"><h2 class="auth-welcome">تسجيل الدخول</h2><p class="auth-hint">مرحباً بك في موج لايف</p></div>
+      <div class="mowj-form">
+        <div class="fld mowj-field"><i aria-hidden="true">✉</i><input id="u" class="in" type="text" placeholder="رقم الهاتف أو البريد الإلكتروني أو ID" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="رقم الهاتف أو البريد الإلكتروني أو ID" inputmode="text" dir="auto"></div>
+        <input id="reg-phone" class="in hide mowj-extra" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف (اختياري)" aria-label="رقم الهاتف">
+        <div class="fld mowj-field"><i aria-hidden="true">🔒</i><input id="p" class="in" type="password" placeholder="كلمة المرور" autocomplete="current-password" aria-label="كلمة المرور"><button type="button" class="eye" id="eye" aria-label="إظهار كلمة المرور">◉</button></div>
+        <input id="ic" class="in hide mowj-extra" dir="ltr" placeholder="كود دعوة (اختياري)" aria-label="كود الدعوة" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button class="lnk mowj-forgot" id="fg">نسيت كلمة المرور؟</button>
+        <div class="err mowj-error" id="aerr" role="alert"></div>
+        <button class="btn w mowj-login" id="bin">تسجيل الدخول</button>
+        <div class="or mowj-or"><span>أو</span></div>
+        <div class="auth-social mowj-social" aria-label="خيارات تسجيل الدخول الاجتماعي">
+          <button class="auth-social-btn mowj-social-btn" type="button" disabled aria-label="تسجيل بواسطة Google"><span class="auth-google-mark">G</span><span>تسجيل بواسطة <b>Google</b></span></button>
+          <button class="auth-social-btn mowj-social-btn" type="button" disabled aria-label="تسجيل بواسطة Facebook"><span class="auth-facebook-mark">f</span><span>تسجيل بواسطة <b>Facebook</b></span></button>
+        </div>
+        <div class="auth-signup mowj-signup"><span>ليس لديك حساب؟</span><button class="lnk" id="bsw">إنشاء حساب جديد</button></div>
+      </div>
+    </main>
   </div>
-  <h2 class="auth-welcome">تسجيل الدخول</h2>
-  <p class="auth-hint">مرحباً بك في موج لايف</p>
-  <div class="fld"><i aria-hidden="true">✉️</i><input id="u" class="in" type="text" placeholder="رقم ID" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="رقم ID" inputmode="numeric" dir="ltr"></div>
-  <input id="reg-phone" class="in hide" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف (اختياري)" aria-label="رقم الهاتف">
-  <div class="fld"><i>🔒</i><input id="p" class="in" type="password" placeholder="كلمة المرور" autocomplete="current-password" aria-label="كلمة المرور"><button type="button" class="eye" id="eye" aria-label="إظهار كلمة المرور">👁</button></div>
-  <input id="ic" class="in hide" dir="ltr" placeholder="كود دعوة (اختياري)" aria-label="كود الدعوة" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <button class="lnk" id="fg">نسيت كلمة المرور؟</button>
-  <div class="err" id="aerr" role="alert"></div>
-  <button class="btn w" id="bin">تسجيل الدخول</button>
-  <div class="or">أو</div>
-  <div class="auth-social" aria-label="خيارات تسجيل الدخول الاجتماعي">
-    <button class="auth-social-btn" type="button" disabled aria-label="تسجيل بواسطة Google"><span class="auth-google-mark">G</span><span>تسجيل بواسطة <b>Google</b></span></button>
-    <button class="auth-social-btn" type="button" disabled aria-label="تسجيل بواسطة Facebook"><span class="auth-facebook-mark">f</span><span>تسجيل بواسطة <b>Facebook</b></span></button>
-  </div>
-  <div class="auth-signup"><span>ليس لديك حساب؟</span><button class="lnk" id="bsw">إنشاء حساب جديد</button></div>
 </section>
 
 <section id="app" class="scr hide">
