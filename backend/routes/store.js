@@ -10,6 +10,14 @@ const requireAuth = require("../middleware/requireAuth");
 const router = express.Router();
 router.use(requireAuth);
 const CATEGORIES = new Set(["frame", "entry", "decoration"]);
+const STARTER_ITEMS = [
+ {itemId:"frame-silver",name:"إطار فضي",category:"frame",price:1200,icon:"🩶",description:"إطار أنيق للصورة الشخصية",sortOrder:1},
+ {itemId:"frame-gold",name:"إطار ذهبي",category:"frame",price:2500,icon:"🌟",description:"إطار ذهبي فاخر",sortOrder:2},
+ {itemId:"frame-fire",name:"إطار ناري",category:"frame",price:4000,icon:"🔥",description:"إطار بتوهج ناري",sortOrder:3},
+ {itemId:"entry-lightning",name:"دخول البرق",category:"entry",price:5000,icon:"⚡",description:"تأثير دخول مميز",sortOrder:4},
+ {itemId:"entry-rose",name:"دخول الورود",category:"entry",price:3500,icon:"🌹",description:"تأثير ورود عند الدخول",sortOrder:5},
+ {itemId:"deco-vip",name:"شارة VIP",category:"decoration",price:1800,icon:"👑",description:"شارة مميزة بجوار الاسم",sortOrder:6}
+];
 const publicItem = item => ({ itemId:item.itemId, name:item.name, category:item.category, price:item.price, icon:item.icon, assetUrl:item.assetUrl, description:item.description, active:item.active, sortOrder:item.sortOrder });
 async function ownerOnly(req,res,next) {
   try { const user=await User.findById(req.auth.sub).select("role status"); if(!user || user.status!=="active" || user.role!=="owner") return res.status(403).json({ok:false,message:"إدارة المتجر للمالك فقط"}); next(); }
@@ -26,7 +34,9 @@ function validate(raw) {
 }
 router.get("/catalog",async(req,res,next)=>{try{
   res.set("Cache-Control","no-store");
-  const [items,owned]=await Promise.all([StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean(),StorePurchase.find({userId:req.auth.sub}).select("itemId").lean()]);
+  let items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean();
+  if(!items.length && !(await StoreItem.exists({}))) { await StoreItem.insertMany(STARTER_ITEMS); items=await StoreItem.find({active:true}).sort({sortOrder:1,createdAt:1}).lean(); }
+  const owned=await StorePurchase.find({userId:req.auth.sub}).select("itemId").lean();
   return res.json({ok:true,items:items.map(publicItem),owned:owned.map(x=>x.itemId)});
 }catch(e){next(e)}});
 router.get("/mine",async(req,res,next)=>{try{
