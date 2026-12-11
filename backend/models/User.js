@@ -10,6 +10,8 @@ const userSchema = new mongoose.Schema({
   coins: { type: Number, default: 0, min: 0 },
   role: { type: String, enum: ["user", "admin", "owner", "gm", "mod", "agm", "sup"], default: "user" },
   avatar: { type: String, default: "" },
+  cosmetics: { type: [String], default: [] },
+  equippedCosmetics: { type: mongoose.Schema.Types.Mixed, default: {} },
   status: { type: String, enum: ["active", "banned"], default: "active" },
   lastLoginAt: { type: Date, default: null },
   activeSessionId: { type: String, default: null, select: false },
