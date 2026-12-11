@@ -731,24 +731,24 @@ body.auth-screen #auth #fg{font-size:17px;margin-top:12px}
  body.auth-screen #auth #bsw{height:72px;min-height:72px}
 }
 
-/* MOWJ minimal luxury section atmospheres — no ocean imagery, no repeated app wordmark */
+/* MOWJ section artwork backgrounds — no baked-in captions or section labels */
 #main{position:relative;isolation:isolate;border-radius:22px;background-color:transparent}
-#main[data-section]{
- background-repeat:no-repeat;
- background-size:100% 100%;
- transition:background .2s ease;
-}
-#main[data-section="rooms"]{background-image:radial-gradient(ellipse at 12% 8%,rgba(109,70,170,.17),transparent 48%),radial-gradient(ellipse at 90% 85%,rgba(202,164,91,.09),transparent 42%)}
-#main[data-section="games"]{background-image:radial-gradient(ellipse at 82% 12%,rgba(118,73,184,.19),transparent 46%),radial-gradient(ellipse at 10% 90%,rgba(82,64,126,.12),transparent 44%)}
-#main[data-section="msgs"]{background-image:radial-gradient(ellipse at 8% 18%,rgba(103,82,154,.15),transparent 48%),radial-gradient(ellipse at 92% 88%,rgba(198,168,111,.08),transparent 42%)}
-#main[data-section="wallet"]{background-image:radial-gradient(ellipse at 88% 10%,rgba(194,155,83,.14),transparent 44%),radial-gradient(ellipse at 10% 90%,rgba(107,74,155,.15),transparent 48%)}
-#main[data-section="me"],#main[data-section="vip"]{background-image:radial-gradient(ellipse at 50% 0%,rgba(142,99,191,.19),transparent 52%),radial-gradient(ellipse at 95% 95%,rgba(206,173,108,.10),transparent 42%)}
-#main[data-section="owner"],#main[data-section="security"]{background-image:radial-gradient(ellipse at 8% 8%,rgba(190,151,83,.13),transparent 46%),radial-gradient(ellipse at 92% 92%,rgba(102,72,146,.15),transparent 48%)}
-#main[data-section="agency"],#main[data-section="agent"],#main[data-section="shipping"]{background-image:radial-gradient(ellipse at 90% 12%,rgba(116,82,157,.17),transparent 46%),radial-gradient(ellipse at 8% 92%,rgba(192,158,91,.09),transparent 46%)}
-#main[data-section="friends"],#main[data-section="invite"]{background-image:radial-gradient(ellipse at 12% 10%,rgba(117,83,162,.15),transparent 46%),radial-gradient(ellipse at 90% 90%,rgba(202,165,103,.08),transparent 44%)}
-#main[data-section="notes"],#main[data-section="family"],#main[data-section="hostperf"]{background-image:radial-gradient(ellipse at 50% 8%,rgba(117,87,158,.14),transparent 48%),radial-gradient(ellipse at 85% 92%,rgba(195,162,99,.08),transparent 42%)}
-#main .card{backdrop-filter:blur(3px)}
-
+#main[data-section]{background-repeat:no-repeat;background-size:cover;background-position:center top;transition:background .2s ease}
+#main[data-section="rooms"]{background-image:url("assets/backgrounds/mowj-voice-rooms.svg")}
+#main[data-section="gifts"]{background-image:url("assets/backgrounds/mowj-gifts.svg")}
+#main[data-section="games"]{background-image:url("assets/backgrounds/mowj-games.svg")}
+#main[data-section="msgs"]{background-image:url("assets/backgrounds/mowj-home.svg")}
+#main[data-section="wallet"]{background-image:url("assets/backgrounds/mowj-wallet.svg")}
+#main[data-section="me"],#main[data-section="vip"]{background-image:url("assets/backgrounds/mowj-profile.svg")}
+#main[data-section="owner"],#main[data-section="security"]{background-image:url("assets/backgrounds/mowj-control-panel.svg")}
+#main[data-section="agency"],#main[data-section="agent"],#main[data-section="shipping"]{background-image:url("assets/backgrounds/mowj-agencies.svg")}
+#main[data-section="friends"],#main[data-section="invite"]{background-image:url("assets/backgrounds/mowj-home.svg")}
+#main[data-section="notes"],#main[data-section="family"],#main[data-section="hostperf"]{background-image:url("assets/backgrounds/mowj-vip.svg")}
+body.auth-screen #auth{background-image:url("assets/backgrounds/mowj-login.svg");background-size:cover;background-position:center;background-repeat:no-repeat}
+/* Keep the artwork visible through section panels; the old solid card fill hid it. */
+#main{background-color:#100b20!important;background-attachment:scroll}
+#main .card{background:rgba(18,14,35,.48)!important;background-color:rgba(18,14,35,.48)!important;border-color:rgba(174,139,230,.34);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);box-shadow:0 10px 30px rgba(0,0,0,.16)}
+#main .owner-control-stat,#main .owner-device-row{background:rgba(18,14,35,.48)!important}
 </style>
 
 </head>
@@ -1192,7 +1192,7 @@ function render(){
   $('#mycoins').textContent=u.coins;
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const unread=DB.notes.filter(n=>n.to===me&&!n.read),nn=unread.filter(n=>n.type!=='msg').length,mn=unread.filter(n=>n.type==='msg').length,nb=$('#nb'),mb=$('#msg-nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none';mb.textContent=mn||'';mb.style.display=mn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security'].includes(tab)?'me':tab)&&!room));
-  const m=$('#main');m.dataset.section=tab;document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
+  const m=$('#main');m.dataset.section=tab==='owner'&&ot==='gifts'?'gifts':tab;document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
   ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity,family:rFamily})[tab](m);
   let roomFloat=$('#room-float');
   if(room){
