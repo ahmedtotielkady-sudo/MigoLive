@@ -43,6 +43,7 @@ router.get("/mine",async(req,res,next)=>{try{
   const owned=await StorePurchase.find({userId:req.auth.sub}).sort({createdAt:-1}).lean();
   return res.json({ok:true,items:owned.map(x=>({itemId:x.itemId,name:x.itemName,category:x.category,price:x.price,purchasedAt:x.createdAt}))});
 }catch(e){next(e)}});
+router.get("/owner/items",ownerOnly,async(_req,res,next)=>{try{const items=await StoreItem.find({}).sort({sortOrder:1,createdAt:1}).lean();return res.json({ok:true,items:items.map(publicItem)});}catch(e){next(e)}});
 router.post("/purchase",async(req,res)=>{
   const itemId=String(req.body.itemId||"").trim(), key=String(req.get("idempotency-key")||"");
   if(!/^[A-Za-z0-9_-]{2,80}$/.test(itemId)) return res.status(400).json({ok:false,message:"العنصر غير صالح"});
