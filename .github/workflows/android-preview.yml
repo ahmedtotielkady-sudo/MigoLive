@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - mowj-android-build
       - android-preview
       - feature/agency-owner-approval
       - feature/permanent-dark-server-wallet
@@ -230,13 +231,15 @@ jobs:
           echo "Verified game assets:"
           ls -lh www/games/big-warrior.html
 
-      - name: Apply purple gold backgrounds to requested sections
+      - name: Keep MOWJ green gold palette and motion assets
         run: |
           mkdir -p www/assets
           cp assets/migo-motion.css www/assets/migo-motion.css
-          cp assets/migo-purple-background.svg www/assets/migo-purple-background.svg
           cp assets/migo-concert-stage.svg www/assets/migo-concert-stage.svg
-          python3 scripts/apply-purple-background.py
+          test -s www/index.html
+          grep -q -- '--primary:#00C853' www/index.html
+          grep -q -- '--background:#07130D' www/index.html
+          echo "Verified MOWJ green gold palette in Android web assets"
 
       - name: Apply lightweight motion layer to app and games
         run: python3 scripts/apply-motion-assets.py
