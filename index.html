@@ -701,54 +701,31 @@ body.inroom #room-float-panel #ch.expanded .chat-drag-handle small{font-size:11p
 </style>
 <!-- Migo Live premium visual theme revision: obsidian-amethyst-champagne -->
 
-<style id="migo-auth-reference-match-v1">
-/* Login screen: match the supplied purple/gold reference while keeping auth logic intact. */
-body.auth-screen{max-width:none!important;width:100%!important;min-height:100dvh;background:radial-gradient(ellipse at 50% 36%,#2b174f 0%,#1b142a 43%,#090811 100%) fixed!important}
-body.auth-screen #auth{width:100%;max-width:720px;min-height:100dvh;margin:0 auto;padding:clamp(82px,13.5vh,190px) 30px calc(24px + env(safe-area-inset-bottom,0px));}
-body.auth-screen #auth .logo{margin:0 0 30px;text-align:center;font-size:clamp(88px,18vw,130px);line-height:1}
-body.auth-screen #auth .logo span{width:min(34vw,232px);height:min(34vw,232px);border-radius:48px;border:2px solid #b8a36b;background:radial-gradient(circle,#24243a 0%,#151525 78%);box-shadow:0 0 24px #8c65b944,inset 0 0 24px #7c3aed22}
-body.auth-screen #auth h1.t{font-size:clamp(48px,10.5vw,76px);line-height:1.18;margin:0 0 12px;letter-spacing:0;color:#f3d7a2}
-body.auth-screen #auth .sub{font-size:clamp(17px,4vw,28px);margin:8px 0 44px;color:#a99acb}
-body.auth-screen #auth .fld,body.auth-screen #auth>.in{margin-bottom:18px}
-body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{height:100px;min-height:84px;padding:20px 58px 20px 20px;border-radius:26px;border:2px solid #3b2570;background:#151724;color:#f0edf6;font-size:clamp(20px,4.4vw,29px);box-shadow:inset 0 1px 0 #ffffff08}
-body.auth-screen #auth .fld i{inset-inline-start:26px;top:27px;font-size:32px;opacity:1}
-body.auth-screen #auth .fld .eye{top:23px;inset-inline-end:20px;font-size:28px}
-body.auth-screen #auth #login-mode-toggle{position:absolute!important;inset-inline-start:8px!important;top:26px!important;min-width:110px!important;color:#eee!important;font-size:16px!important}
-body.auth-screen #auth #u{padding-inline-start:135px!important}
-body.auth-screen #auth #bin{height:94px;min-height:94px;margin-top:54px;border-radius:28px;background:linear-gradient(100deg,#b58fe7 0%,#c7a4e6 52%,#efd19c 100%);box-shadow:0 0 24px #9b36e955;color:#171020;font-size:30px}
-body.auth-screen #auth .or{margin:44px 0 48px;font-size:24px}
-body.auth-screen #auth .or:before,body.auth-screen #auth .or:after{background:#3b2570;height:2px}
-body.auth-screen #auth #bsw{height:92px;min-height:92px;border:2px solid #a855f7;border-radius:28px;background:linear-gradient(145deg,#201b38,#171426);color:#f3ecff;font-size:28px}
-body.auth-screen #auth #fg{font-size:17px;margin-top:12px}
-@media(max-height:760px){
- body.auth-screen #auth{padding-top:42px}
- body.auth-screen #auth .logo span{width:min(25vw,150px);height:min(25vw,150px);border-radius:34px}
- body.auth-screen #auth .logo{margin-bottom:18px}
- body.auth-screen #auth .sub{margin-bottom:24px}
- body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{height:72px;min-height:72px}
- body.auth-screen #auth #bin{margin-top:24px;height:72px;min-height:72px}
- body.auth-screen #auth .or{margin:24px 0}
- body.auth-screen #auth #bsw{height:72px;min-height:72px}
-}
-
-/* MOWJ section artwork backgrounds — no baked-in captions or section labels */
-#main{position:relative;isolation:isolate;border-radius:22px;background-color:transparent}
-#main[data-section]{background-repeat:no-repeat;background-size:cover;background-position:center top;transition:background .2s ease}
-#main[data-section="rooms"]{background-image:url("assets/backgrounds/mowj-voice-rooms.svg")}
-#main[data-section="gifts"]{background-image:url("assets/backgrounds/mowj-gifts.svg")}
-#main[data-section="games"]{background-image:url("assets/backgrounds/mowj-games.svg")}
-#main[data-section="msgs"]{background-image:url("assets/backgrounds/mowj-home.svg")}
-#main[data-section="wallet"]{background-image:url("assets/backgrounds/mowj-wallet.svg")}
-#main[data-section="me"],#main[data-section="vip"]{background-image:url("assets/backgrounds/mowj-profile.svg")}
-#main[data-section="owner"],#main[data-section="security"]{background-image:url("assets/backgrounds/mowj-control-panel.svg")}
-#main[data-section="agency"],#main[data-section="agent"],#main[data-section="shipping"]{background-image:url("assets/backgrounds/mowj-agencies.svg")}
-#main[data-section="friends"],#main[data-section="invite"]{background-image:url("assets/backgrounds/mowj-home.svg")}
-#main[data-section="notes"],#main[data-section="family"],#main[data-section="hostperf"]{background-image:url("assets/backgrounds/mowj-vip.svg")}
-body.auth-screen #auth{background-image:url("assets/backgrounds/mowj-login.svg");background-size:cover;background-position:center;background-repeat:no-repeat}
-/* Keep the artwork visible through section panels; the old solid card fill hid it. */
-#main{background-color:#100b20!important;background-attachment:scroll}
-#main .card{background:rgba(18,14,35,.48)!important;background-color:rgba(18,14,35,.48)!important;border-color:rgba(174,139,230,.34);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);box-shadow:0 10px 30px rgba(0,0,0,.16)}
-#main .owner-control-stat,#main .owner-device-row{background:rgba(18,14,35,.48)!important}
+<style id="mowj-auth-royal-green-v2">
+/* MOWJ login: royal emerald + warm gold, inspired by the supplied reference. */
+body.auth-screen{max-width:none!important;width:100%!important;min-height:100dvh;background:radial-gradient(ellipse at 50% 25%,#075638 0%,#032d20 44%,#03130e 100%) fixed!important;color:#fff!important}
+body.auth-screen #auth{box-sizing:border-box;width:100%;max-width:560px;min-height:100dvh;margin:0 auto;padding:clamp(22px,5vh,58px) clamp(20px,6vw,38px) calc(26px + env(safe-area-inset-bottom,0px));background-image:url("assets/backgrounds/mowj-login.svg");background-size:cover;background-position:center top;background-repeat:no-repeat;position:relative;isolation:isolate;overflow:hidden}
+body.auth-screen #auth:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,18,12,.16),rgba(0,23,15,.48) 48%,rgba(0,15,10,.74));pointer-events:none}
+body.auth-screen #auth .logo{margin:0 auto 8px;text-align:center;font-size:clamp(76px,19vw,112px);line-height:1;filter:drop-shadow(0 0 18px rgba(255,190,45,.45))}
+body.auth-screen #auth .logo span{position:relative;display:inline-grid;place-items:center;width:min(29vw,142px);height:min(29vw,142px);border-radius:50%;border:2px solid #f6cf68;background:radial-gradient(circle at 50% 35%,#087b4b 0%,#033e2b 65%,#012319 100%);box-shadow:0 0 0 5px rgba(255,211,92,.12),0 0 34px rgba(0,255,127,.26),inset 0 0 25px rgba(255,211,92,.2)}
+body.auth-screen #auth .logo span:after{content:"🎙️";position:absolute;inset:0;display:grid;place-items:center;font-size:.56em;transform:translateY(15%);filter:drop-shadow(0 3px 4px #00170e)}
+body.auth-screen #auth h1.t{font-size:clamp(42px,10vw,62px);line-height:1.15;margin:4px 0 5px;letter-spacing:0;color:#fff1bd;text-align:center;text-shadow:0 3px 0 #80541b,0 0 18px rgba(255,204,75,.55)}
+body.auth-screen #auth .sub{font-size:clamp(15px,4vw,21px);margin:4px 0 28px;color:#e7fff1;text-align:center;text-shadow:0 2px 8px #00180f}
+body.auth-screen #auth .fld,body.auth-screen #auth>.in{position:relative;margin-bottom:14px}
+body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{box-sizing:border-box;width:100%;height:68px;min-height:60px;padding:14px 58px 14px 54px;border-radius:36px;border:1.5px solid rgba(230,255,240,.9);background:linear-gradient(110deg,rgba(11,57,43,.92),rgba(28,89,69,.76));color:#fff;font-size:clamp(17px,4.3vw,22px);text-align:right;box-shadow:inset 0 0 18px rgba(0,255,136,.12),0 5px 16px rgba(0,0,0,.24);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body.auth-screen #auth .fld .in::placeholder,body.auth-screen #auth>input.in::placeholder{color:#effff5;opacity:.94}
+body.auth-screen #auth .fld i{position:absolute;z-index:2;inset-inline-start:20px;top:17px;font-size:27px;opacity:1;pointer-events:none}
+body.auth-screen #auth .fld .eye{position:absolute;z-index:3;top:13px;inset-inline-end:15px;font-size:23px;color:#fff;background:transparent;border:0}
+body.auth-screen #auth #login-mode-toggle{position:absolute!important;inset-inline-start:53px!important;top:20px!important;min-width:74px!important;height:28px!important;padding:0 5px!important;color:#fff!important;font-size:11px!important;background:rgba(0,0,0,.2)!important;border-radius:18px!important}
+body.auth-screen #auth #u{padding-inline-start:132px!important}
+body.auth-screen #auth #aerr{color:#ffe4a4;text-align:center;font-size:14px;min-height:18px;margin:0 0 3px}
+body.auth-screen #auth #bin{width:100%;height:72px;min-height:72px;margin-top:12px;border:2px solid #ffe28a;border-radius:40px;background:linear-gradient(180deg,#12f477 0%,#00a94d 52%,#006b35 100%);box-shadow:0 0 0 4px rgba(255,206,73,.13),0 0 25px rgba(0,255,120,.4),inset 0 2px 5px rgba(255,255,255,.5);color:#fff;font-size:clamp(23px,6vw,30px);font-weight:900;text-shadow:0 2px 4px #004c2a}
+body.auth-screen #auth .or{display:flex;align-items:center;gap:14px;margin:24px 0 18px;font-size:20px;color:#fff;justify-content:center}
+body.auth-screen #auth .or:before,body.auth-screen #auth .or:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#d8c078,transparent)}
+body.auth-screen #auth #bsw{width:100%;height:64px;min-height:64px;border:1.5px solid #f5d47c;border-radius:36px;background:linear-gradient(120deg,rgba(8,67,48,.94),rgba(20,91,67,.82));color:#fff;font-size:clamp(18px,4.8vw,23px);font-weight:800;box-shadow:inset 0 0 16px rgba(0,255,140,.12),0 5px 16px rgba(0,0,0,.22)}
+body.auth-screen #auth #fg{display:block;margin:12px auto 0;color:#ffe58d;font-size:16px;text-decoration:underline;text-underline-offset:4px}
+body.auth-screen #auth .sp{display:none}
+@media(max-height:720px){body.auth-screen #auth{padding-top:16px}body.auth-screen #auth .logo{font-size:70px;margin-bottom:3px}body.auth-screen #auth .logo span{width:82px;height:82px}body.auth-screen #auth .sub{margin-bottom:15px}body.auth-screen #auth .fld .in,body.auth-screen #auth>input.in{height:56px;min-height:54px}body.auth-screen #auth .fld i{top:12px}body.auth-screen #auth .fld .eye{top:8px}body.auth-screen #auth #bin{height:60px;min-height:60px;margin-top:6px}body.auth-screen #auth .or{margin:14px 0}body.auth-screen #auth #bsw{height:54px;min-height:54px}}
 </style>
 
 </head>
