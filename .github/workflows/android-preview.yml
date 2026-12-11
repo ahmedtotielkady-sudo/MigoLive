@@ -24,6 +24,7 @@ on:
       - fix/owner-agency-server-database-live
       - fix/persist-staff-roles-on-server
       - fix/owner-agency-create-server-user-lookup
+      - feature/server-backed-store
   pull_request:
     paths:
       - "android/**"
