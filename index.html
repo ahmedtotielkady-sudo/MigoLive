@@ -1442,8 +1442,12 @@ $('#bin').onclick=async()=>{
 };
 function U(){return DB.users[me]}
 const DAY=86400000;
+let myActiveStoreItems=[];
+function activeStoreItem(type){const now=Date.now();return myActiveStoreItems.find(x=>x&&x.type===type&&x.activated!==false&&new Date(x.expiresAt).getTime()>now)||null}
+function storeFrameCss(u){const frame=u&&u.storeFrame&&u.storeFrame.style?u.storeFrame:(u===U()?activeStoreItem('frame'):null);if(!frame)return '';const c=frame.style==='gold'?'#f6c744':frame.style==='emerald'?'#20d98b':frame.style==='silver'?'#d8e1e8':'#c5a3ff';return 'border:4px solid '+c+'!important;box-shadow:0 0 12px '+c+',0 0 24px '+c+'88!important;'}
+async function refreshMyStoreItems(){if(!window.migoApi||!localStorage.getItem('migolive_token'))return [];try{const data=await window.migoApi('/store/mine');myActiveStoreItems=Array.isArray(data.items)?data.items:[];const u=U();if(u){const frame=activeStoreItem('frame');if(frame)u.storeFrame={itemId:frame.itemId,style:frame.style,icon:frame.icon};else delete u.storeFrame;}const avatar=document.getElementById('myav');if(avatar&&U())avatar.style.cssText+=(storeFrameCss(U()));const profileAvatar=document.getElementById('avp');if(profileAvatar&&U())profileAvatar.style.cssText+=(storeFrameCss(U()));return myActiveStoreItems}catch(_){return myActiveStoreItems}}
 const okAv=u=>!!(u&&typeof u.avatar==='string'&&/^data:image\//.test(u.avatar));
-const avS=u=>{const p=[];if(okAv(u))p.push(`background-image:url('${u.avatar}')!important;background-position:center;background-size:cover;background-repeat:no-repeat;color:transparent`);const l=vipLv(u);if(l>=2)p.push(VFRAME[l]);return p.length?` style="${p.join(';')}"`:''};
+const avS=u=>{const p=[];if(okAv(u))p.push(`background-image:url('${u.avatar}')!important;background-position:center;background-size:cover;background-repeat:no-repeat;color:transparent`);const l=vipLv(u);if(l>=2)p.push(VFRAME[l]);const frame=storeFrameCss(u);if(frame)p.push(frame);return p.length?` style="${p.join(';')}"`:''};
 const avL=u=>okAv(u)?'':esc(((u&&u.name)||'?')[0].toUpperCase());
 function isBanned(x){if(!x||!x.banned)return false;if(x.banUntil&&Date.now()>=x.banUntil){x.banned=false;x.banUntil=0;save();return false}return true}
 const fmtD=t=>new Date(t).toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'});
@@ -1451,12 +1455,12 @@ const banTxt=x=>x.banUntil?'محظور حتى '+fmtD(x.banUntil):'محظور ن�
 let banFor=null;
 function goBack(fb){if(history.length>1)history.back();else nav(fb)}
 function forceOut(msg){leaveRoom(true);me=null;try{localStorage.removeItem('mygo_session');localStorage.removeItem('mygo_remember_login')}catch(_){}document.body.classList.add('auth-screen');$('#app').classList.add('hide');$('#auth').classList.remove('hide');$('#p').value='';$('#aerr').textContent=msg||''}
-async function start(){const current=U();if(!current){forceOut('انتهت جلسة الحساب؛ سجّل الدخول مرة أخرى');return}current.last=Date.now();act('تسجيل دخول');save();document.body.classList.remove('auth-screen');$('#auth').classList.add('hide');$('#app').classList.remove('hide');tab='rooms';room=null;lastKey='';try{history.replaceState(null,'','#rooms')}catch(e){}try{await syncGiftCatalog()}catch(_){}route()}
+async function start(){const current=U();if(!current){forceOut('انتهت جلسة الحساب؛ سجّل الدخول مرة أخرى');return}current.last=Date.now();act('تسجيل دخول');save();document.body.classList.remove('auth-screen');$('#auth').classList.add('hide');$('#app').classList.remove('hide');tab='rooms';room=null;lastKey='';try{history.replaceState(null,'','#rooms')}catch(e){}try{await syncGiftCatalog()}catch(_){}try{await refreshMyStoreItems()}catch(_){}route()}
 function render(){
   const u=U();
   if(!u){forceOut('تعذر تحميل بيانات الحساب؛ سجّل الدخول مرة أخرى');return}
   if(isBanned(u)){forceOut('هذا الحساب '+banTxt(u));return}
-  const mav=$('#myav');mav.textContent=okAv(u)?'':u.name[0].toUpperCase();mav.style.cssText=(okAv(u)?`background:url('${u.avatar}') center/cover no-repeat;`:'')+(VFRAME[vipLv(u)]||'');$('#myname').innerHTML=uName(u);
+  const mav=$('#myav');mav.textContent=okAv(u)?'':u.name[0].toUpperCase();mav.style.cssText=(okAv(u)?`background:url('${u.avatar}') center/cover no-repeat;`:'')+(VFRAME[vipLv(u)]||'')+storeFrameCss(u);$('#myname').innerHTML=uName(u);
   $('#mycoins').textContent=u.coins;
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const unread=DB.notes.filter(n=>n.to===me&&!n.read),nn=unread.filter(n=>n.type!=='msg').length,mn=unread.filter(n=>n.type==='msg').length,nb=$('#nb'),mb=$('#msg-nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none';mb.textContent=mn||'';mb.style.display=mn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security','store'].includes(tab)?'me':tab)&&!room));
@@ -1677,7 +1681,7 @@ function payInvite(k){const u=DB.users[k];if(!u||!u.invBy||u.invPaid)return;cons
   if(Object.values(DB.users).filter(x=>x.invBy===u.invBy&&x.invPaid&&new Date(x.invAt).toDateString()===td).length>=20)return;
   const rw=DB.settings.invReward!=null?DB.settings.invReward:100;u.invPaid=true;u.invAt=Date.now();u.coins+=rw;a.coins+=rw;a.invEarn=(a.invEarn||0)+rw;
   notify(u.invBy,`مكافأة دعوة: انضم ${u.name} وحصلت على ${fmt(rw)} عملة`,'sys');notify(k,`حصلت على مكافأة دعوة ${fmt(rw)} عملة`,'sys');act(`مكافأة دعوة +${rw}`,k);act(`مكافأة دعوة (${u.name}) +${rw}`,u.invBy);logIt('دعوة',`${a.name} ← ${u.name}: ${rw} عملة لكل منهما`)}
-function roomEntryTicker(username){const old=document.getElementById('mygo-entry-ticker');if(old)old.remove();const d=document.createElement('div');d.id='mygo-entry-ticker';d.className='mygo-entry-ticker';d.textContent=`${username} دخل الغرفة`;document.body.appendChild(d);setTimeout(()=>d.remove(),5200)}
+function roomEntryTicker(username,effect){const old=document.getElementById('mygo-entry-ticker');if(old)old.remove();const d=document.createElement('div');d.id='mygo-entry-ticker';d.className='mygo-entry-ticker';if(effect){d.innerHTML='<span style="font-size:30px;margin-inline-end:9px">'+esc(effect.icon||'✨')+'</span><span><b>'+esc(effect.name||'دخول مميز')+'</b><small style="display:block">'+esc(username)+' دخل الغرفة</small></span>';d.style.display='flex';d.style.alignItems='center'}else d.textContent=`${username} دخل الغرفة`;document.body.appendChild(d);setTimeout(()=>d.remove(),5200)}
 function roomEnter(r){if(r.online.includes(me))return;r.online.push(me);const u=U();roomEntryTicker(u.name);
   Object.entries(DB.users).forEach(([k,x])=>{if(k!==me&&(x.friends||[]).includes(me))notify(k,`صديقك ${u.name} دخل غرفة ${r.name}`,'friend')});
   act(`دخول غرفة ${r.name}`);payInvite(me);save()}
@@ -1939,6 +1943,22 @@ function rsBg(el,r){
 function roomRealtimeBind(r){
   if(!r||!r.serverBacked||!window.migoLiveSocket)return;
   const socket=window.migoLiveSocket,roomCode=Number(r.serverId||r.id);
+  if(!socket.__migoStoreEffectsBound){
+    socket.__migoStoreEffectsBound=true;
+    socket.on('room:store-effects',payload=>{
+      if(!payload||Number(payload.roomCode||socket.__migoJoinedRoomCode)!==Number(socket.__migoJoinedRoomCode))return;
+      const key=Object.keys(DB.users||{}).find(k=>Number(DB.users[k]&&DB.users[k].uid)===Number(payload.uid));
+      if(key&&Array.isArray(payload.effects)){
+        const frame=payload.effects.find(x=>x.type==='frame');
+        if(frame)DB.users[key].storeFrame={itemId:frame.itemId,style:frame.style,icon:frame.icon};
+        else delete DB.users[key].storeFrame;
+        save();
+        if(room)render();
+        const entrance=payload.effects.find(x=>x.type==='entrance');
+        if(entrance)roomEntryTicker(payload.displayName||DB.users[key].name,entrance);
+      }
+    });
+  }
   if(!socket.__migoGiftCatalogBound){
     socket.__migoGiftCatalogBound=true;
     socket.on('gifts:catalog-updated',()=>syncGiftCatalog().catch(()=>{}));
@@ -2034,6 +2054,7 @@ socket.on('room:mic-lock-state',payload=>{
     socket.__migoJoiningRoomCode=null;
     if(!ack||!ack.ok){socket.__migoJoinedRoomCode=null;console.warn('Room chat join failed:',ack&&ack.error);return}
     socket.__migoJoinedRoomCode=roomCode;
+    socket.emit('room:store-effects:request',{},()=>{});
     const active=room&&normRoom(room);
     if(!active||Number(active.serverId||active.id)!==roomCode)return;
     active.chat=[];
@@ -2331,7 +2352,7 @@ async function rStore(m){
  m.innerHTML='<div class="card"><div class="row"><b class="grow">🛍️ متجر موج</b><b style="color:var(--gd)">🪙 '+fmt(U().coins)+'</b></div><p class="mu">اشترِ عناصر مميزة باستخدام العملات من رصيدك. اختر مدة الصلاحية؛ التجديد يضيف المدة الجديدة إلى المتبقي.</p><div class="mu">خصومات المدة: 3 أيام 5% · 15 يوماً 15% · 30 يوماً 25%</div></div><div id="store-content" class="mu">جارٍ تحميل المتجر…</div>';
  const box=m.querySelector('#store-content'),api=window.migoApi;if(!api){box.textContent='خدمة المتجر غير متاحة حالياً';return}
  try{const data=await api('/store/catalog'),items=Array.isArray(data.items)?data.items:[],owned=new Map((data.ownedDetails||[]).map(x=>[x.itemId,x]));const groups=[['إطارات الصور','frame'],['الدخوليات','entrance'],['الشارات والألقاب','badge'],['الزخارف','decoration']];box.innerHTML=groups.map(([label,type])=>{const rows=items.filter(x=>x.type===type);return rows.length?'<section class="card"><b>'+label+'</b><div class="sp"></div>'+rows.map(item=>{const current=owned.get(item.id);return '<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:12px">'+storeItemPreview(item)+'<div class="grow"><b>'+esc(item.name)+'</b><div class="mu">'+fmt(item.price)+' عملة / يوم</div>'+(current?'<div class="mu" style="color:#7ee8b0">موجود في أدواتي · '+storeExpiryLabel(current.expiresAt)+'</div>':'')+'</div></div><div class="row" style="gap:8px;margin-top:10px"><select class="in grow" style="margin:0;min-width:0" data-duration="'+esc(item.id)+'"><option value="1">يوم واحد · '+fmt(storeDurationPrice(item.price,1))+'</option><option value="3">3 أيام · '+fmt(storeDurationPrice(item.price,3))+' (خصم 5%)</option><option value="15">15 يوماً · '+fmt(storeDurationPrice(item.price,15))+' (خصم 15%)</option><option value="30">30 يوماً · '+fmt(storeDurationPrice(item.price,30))+' (خصم 25%)</option></select><button class="btn g s" data-buy-store="'+esc(item.id)+'">'+(current?'تجديد':'شراء')+'</button></div></div>'}).join('')+'</section>':''}).join('')||'<div class="card">لا توجد عناصر متاحة حالياً.</div>';
- box.querySelectorAll('[data-buy-store]').forEach(btn=>btn.onclick=async()=>{const item=items.find(x=>x.id===btn.dataset.buyStore),select=box.querySelector('[data-duration="'+btn.dataset.buyStore+'"]'),days=Number(select&&select.value),price=storeDurationPrice(item&&item.price,days);if(!item||![1,3,15,30].includes(days)||!confirm('شراء '+item.name+' لمدة '+days+' يوم مقابل '+fmt(price)+' عملة؟'+(owned.has(item.id)?' ستضاف المدة إلى صلاحية العنصر الحالية.':'')))return;btn.disabled=true;try{const result=await api('/store/purchase',{method:'POST',headers:{'Idempotency-Key':storeIdempotencyKey()},body:JSON.stringify({itemId:item.id,durationDays:days})});const meUser=U();meUser.coins=Number(result.coins);save();toast('تم شراء '+item.name+' لمدة '+days+' يوم بنجاح');window.dispatchEvent(new Event('migo:wallet-updated'));render()}catch(e){toast(e.message||'تعذر إتمام الشراء');btn.disabled=false}});
+ box.querySelectorAll('[data-buy-store]').forEach(btn=>btn.onclick=async()=>{const item=items.find(x=>x.id===btn.dataset.buyStore),select=box.querySelector('[data-duration="'+btn.dataset.buyStore+'"]'),days=Number(select&&select.value),price=storeDurationPrice(item&&item.price,days);if(!item||![1,3,15,30].includes(days)||!confirm('شراء '+item.name+' لمدة '+days+' يوم مقابل '+fmt(price)+' عملة؟'+(owned.has(item.id)?' ستضاف المدة إلى صلاحية العنصر الحالية.':'')))return;btn.disabled=true;try{const result=await api('/store/purchase',{method:'POST',headers:{'Idempotency-Key':storeIdempotencyKey()},body:JSON.stringify({itemId:item.id,durationDays:days})});const meUser=U();meUser.coins=Number(result.coins);save();await refreshMyStoreItems();toast('تم شراء '+item.name+' لمدة '+days+' يوم بنجاح');window.dispatchEvent(new Event('migo:wallet-updated'));render()}catch(e){toast(e.message||'تعذر إتمام الشراء');btn.disabled=false}});
  }catch(e){box.innerHTML='<div class="card err">'+esc(e.message||'تعذر تحميل عناصر المتجر')+'</div>'}
 }
 async function rTools(m){
@@ -2339,7 +2360,7 @@ async function rTools(m){
  const box=m.querySelector('#my-tools-list'),api=window.migoApi;if(!api){box.textContent='خدمة المتجر غير متاحة حالياً';return}
  const load=async()=>{try{const data=await api('/store/mine'),items=Array.isArray(data.items)?data.items:[];box.innerHTML=items.length?items.map(x=>'<div class="card"><div class="row" style="gap:12px">'+storeItemPreview({type:x.type||'frame',style:x.style||'default',icon:x.icon||'🎁'})+'<div class="grow"><b>'+esc(x.itemName)+'</b><div class="mu">'+Number(x.durationDays||30)+' يوم · '+storeExpiryLabel(x.expiresAt)+'</div><div class="mu" style="color:'+(x.activated===false?'#f6c744':'#7ee8b0')+'">'+(x.activated===false?'غير مفعّل':'مفعّل')+'</div></div></div><button class="btn '+(x.activated===false?'g':'o')+' s w" data-tool-toggle="'+esc(x.itemId)+'" data-active="'+(x.activated===false?'false':'true')+'">'+(x.activated===false?'تفعيل العنصر':'إلغاء التفعيل')+'</button></div>').join(''):'<div class="card" style="text-align:center;padding:28px"><div style="font-size:38px">🧰</div><b>لا توجد أدوات حالياً</b><p class="mu">اشترِ عنصراً من المتجر وسيظهر هنا حتى انتهاء صلاحيته.</p><button class="btn g" id="tools-go-store">الذهاب إلى المتجر</button></div>';
  const go=box.querySelector('#tools-go-store');if(go)go.onclick=()=>nav('store');
- box.querySelectorAll('[data-tool-toggle]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{await api('/store/mine/'+encodeURIComponent(btn.dataset.toolToggle),{method:'PATCH',body:JSON.stringify({activated:btn.dataset.active==='false'})});toast('تم تحديث حالة العنصر');await load()}catch(e){toast(e.message||'تعذر تحديث العنصر');btn.disabled=false}})}catch(e){box.innerHTML='<div class="card err">'+esc(e.message||'تعذر تحميل أدواتك')+'</div>'}};
+ box.querySelectorAll('[data-tool-toggle]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{await api('/store/mine/'+encodeURIComponent(btn.dataset.toolToggle),{method:'PATCH',body:JSON.stringify({activated:btn.dataset.active==='false'})});await refreshMyStoreItems();toast('تم تحديث حالة العنصر');await load()}catch(e){toast(e.message||'تعذر تحديث العنصر');btn.disabled=false}})}catch(e){box.innerHTML='<div class="card err">'+esc(e.message||'تعذر تحميل أدواتك')+'</div>'}};
  await load();
 }
 function ownerStoreHTML(){return '<div class="card"><b>🛍️ إدارة عناصر متجر موج</b><p class="mu">أضف عناصر جديدة وحدد سعرها بالعملات، أو عدّل العناصر وأوقف ظهورها أو احذفها. التغييرات تحفظ على الخادم وتظهر للمستخدمين.</p><label class="mu">اسم العنصر</label><input class="in" id="store-name" maxlength="40" placeholder="مثال: إطار التنين"><label class="mu">نوع العنصر</label><select class="in" id="store-type"><option value="frame">إطار صورة</option><option value="entrance">دخولية</option><option value="badge">شارة / لقب</option><option value="decoration">زخرفة</option></select><label class="mu">سعر اليوم الواحد بالعملات</label><input class="in" id="store-price" type="number" min="1" step="1" placeholder="السعر"><label class="mu">الرمز / الإيموجي</label><input class="in" id="store-icon" maxlength="12" value="🎁"><label class="mu">معرّف الشكل (اختياري)</label><input class="in" id="store-style" maxlength="40" placeholder="gold / silver / emerald"><div class="err" id="store-error"></div><button class="btn g w" id="store-add">إضافة العنصر</button></div><div id="owner-store-list" class="mu">جارٍ تحميل العناصر…</div>'}
@@ -2353,7 +2374,7 @@ function rMe(m){
   const walletCoins=Math.max(0,Math.floor(+u.coins||0));
   m.innerHTML=`<section class="card" style="padding:18px;background:linear-gradient(135deg,rgba(124,58,237,.22),rgba(21,13,46,.96));border:1px solid var(--line)">
     <div class="row" style="align-items:center;gap:14px">
-      <div class="av" id="avp" style="width:76px;height:76px;flex:0 0 76px;font-size:29px;margin:0;border:2px solid var(--gd);box-shadow:0 0 18px #a855f755;${okAv(u)?"background:url('"+u.avatar+"') center/cover no-repeat;color:transparent":''};${VFRAME[vipLv(u)]||''}">${avL(u)}</div>
+      <div class="av" id="avp" style="width:76px;height:76px;flex:0 0 76px;font-size:29px;margin:0;border:2px solid var(--gd);box-shadow:0 0 18px #a855f755;${okAv(u)?"background:url('"+u.avatar+"') center/cover no-repeat;color:transparent":''};${VFRAME[vipLv(u)]||''}${storeFrameCss(u)}">${avL(u)}</div>
       <div class="grow" style="min-width:0">
         <div class="row" style="justify-content:flex-start;gap:8px;align-items:center"><b style="font-size:18px;overflow-wrap:anywhere">${uName(u)}</b><button type="button" class="btn o s" id="profile-edit-open" aria-label="تعديل الحساب" title="تعديل الحساب">✏️</button></div>
         <div class="mu">${vipLv(u)?VBADGE[vipLv(u)]+' '+esc(vipCfg(vipLv(u)).name)+' · ':''}${$('#myrole').textContent}</div>
@@ -2390,6 +2411,7 @@ function rMe(m){
     <div class="row"><b class="grow">حسابك وخدماتك</b><span class="mu">⚙️</span></div>
     ${isStaff(u)?`<button class="btn o w" id="go" style="margin-top:10px">${u.role==='owner'?'👑 لوحة المالك':'🛠️ لوحة الإدارة'}${u.role==='owner'?ownerTotalBadge():''}</button>`:''}
     <div id="server-agency-shortcuts"><div class="mu" style="margin-top:10px"></div></div>
+    <button class="btn o w" id="profile-my-tools" style="margin-top:10px">🧰 أدواتي · مشترياتي</button>
     <button class="btn o w" id="lo" style="margin-top:10px">🚪 تسجيل الخروج</button>
   </div>`;
   $('#profile-edit-open').onclick=()=>$('#profile-edit-panel').classList.remove('hide');$('#profile-edit-close').onclick=()=>$('#profile-edit-panel').classList.add('hide');
@@ -2415,7 +2437,7 @@ function rMe(m){
     save();toast('تم حفظ تعديلات الحساب');render();
   };
   if($('#go'))$('#go').onclick=()=>{tab='owner';render()};
-  $('#gvip').onclick=()=>{tab='vip';render()};if($('#wallet-shortcut'))$('#wallet-shortcut').onclick=()=>{tab='wallet';render()};$('#gfr').onclick=()=>{tab='friends';render()};$('#ginv').onclick=()=>{tab='invite';render()};$('#gsec').onclick=()=>{tab='security';render()};$('#gstore').onclick=()=>{tab='store';render()};
+  $('#gvip').onclick=()=>{tab='vip';render()};if($('#wallet-shortcut'))$('#wallet-shortcut').onclick=()=>{tab='wallet';render()};$('#gfr').onclick=()=>{tab='friends';render()};$('#ginv').onclick=()=>{tab='invite';render()};$('#gsec').onclick=()=>{tab='security';render()};$('#gstore').onclick=()=>{tab='store';render()};$('#profile-my-tools').onclick=()=>nav('tools');
   const agencyShortcuts=$('#server-agency-shortcuts');
   if(agencyShortcuts){
     const loadAgencyShortcuts=async()=>{
