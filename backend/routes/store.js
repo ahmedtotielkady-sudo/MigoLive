@@ -81,7 +81,7 @@ router.put("/owner/items",ownerOnly,async(req,res)=>{try{
   const io=req.app.get("io");if(io)io.emit("store:catalog-updated",{item:publicItem(saved)});
   return res.json({ok:true,item:publicItem(saved)});
 }catch(e){return res.status(e.status||500).json({ok:false,message:e.status?e.message:"تعذر حفظ العنصر"});}});
-router.delete("/owner/items/:itemId",ownerOnly,async(req,res)=>{try{
+router.delete("/owner/items/:itemId",ownerOnly,async(req,res,next)=>{try{
   const item=await StoreItem.findOneAndUpdate({itemId:req.params.itemId},{$set:{active:false}},{new:true});
   if(!item)return res.status(404).json({ok:false,message:"العنصر غير موجود"});
   const io=req.app.get("io");if(io)io.emit("store:catalog-updated",{item:publicItem(item)});
