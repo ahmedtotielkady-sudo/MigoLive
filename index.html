@@ -12,6 +12,14 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{background:radial-gradient(circle at 50% -10%,#003B24 0,var(--bg) 58%) no-repeat var(--bg);color:var(--tx);font-family:system-ui,'Noto Sans Arabic',Tahoma,sans-serif;max-width:520px;margin:auto;overflow-x:hidden}
+body.games-screen{max-width:none!important;width:100%!important;overflow:hidden!important}
+body.games-screen .top,body.games-screen #tabs,body.games-screen .tabs{display:none!important}
+body.games-screen #app{width:100vw!important;max-width:none!important;height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
+body.games-screen #main{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;overflow-y:auto!important;overflow-x:hidden!important;padding:calc(env(safe-area-inset-top,0px) + 18px) 14px calc(env(safe-area-inset-bottom,0px) + 22px)!important;margin:0!important;background:var(--bg)!important;box-sizing:border-box!important}
+body.games-screen .gg{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;width:100%!important;margin:14px 0!important}
+body.games-screen .gt{width:100%!important;min-height:112px!important;padding:16px!important;border:1px solid var(--line)!important;border-radius:14px!important;background:var(--card)!important;box-shadow:none!important;text-shadow:none!important;filter:none!important}
+body.games-screen .gi{width:76px!important;height:76px!important;border-radius:12px!important;background:transparent!important;border:0!important;box-shadow:none!important;filter:none!important}
+body.games-screen #main *{text-shadow:none!important;filter:none!important}
 body.auth-screen #tabs{display:none!important}
 body.game-active .top,body.game-active #tabs,body.game-active .tabs{display:none!important}
 body.game-active #gm{position:fixed!important;inset:0!important;z-index:1000!important;width:100vw!important;height:100dvh!important;height:100vh!important}body.game-active #gm iframe{width:100%!important;height:100%!important}body.game-active #gx{z-index:1001!important}#gx{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;left:auto;z-index:1002!important}
@@ -1322,7 +1330,7 @@ try{
  }
  const gameReportUi = '<style>#migo-game-report{position:fixed;z-index:2147483000;top:8px;left:8px;border:1px solid #c7a45b;border-radius:20px;padding:7px 11px;background:#241044;color:#fff;font:700 12px sans-serif}</style><button id="migo-game-report" type="button">⚠️ إبلاغ عن مشكلة</button>';
 // Keep the injected report control in one valid JavaScript string expression.
-const offlineGameHtml=gameSource.replace(/<link\b[^>]*href=["']https?:\/\/[^"']+["'][^>]*>/gi,'').replace(/<\/body>/i,gameReportUi.replace('__GAME_ID__',({slot777:'slot-777',ocean:'ocean-storm',wheel:'wheel-animals',cleopatra:'cleopatra-gold',warrior:'big-warrior',fruit:'fruit-luck',rocket:'rocket-crash'}[k]||k))+'</bo'+'dy>');
+const offlineGameHtml=gameSource.replace(/<link\b[^>]*href=["']https?:\/\/[^"']+["'][^>]*>/gi,'').replace(/<\/head>/i,"<style id=\"migo-fullscreen-clean\">html,body{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;max-width:none!important}body{box-shadow:none!important;text-shadow:none!important;filter:none!important}*,*::before,*::after{box-shadow:none!important;text-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}canvas{max-width:100vw!important;max-height:100dvh!important}</style>"+'</head>').replace(/<\/body>/i,gameReportUi.replace('__GAME_ID__',({slot777:'slot-777',ocean:'ocean-storm',wheel:'wheel-animals',cleopatra:'cleopatra-gold',warrior:'big-warrior',fruit:'fruit-luck',rocket:'rocket-crash'}[k]||k))+'</bo'+'dy>');
  $('#gf').onload=()=>{if(gameOn===k&&me)try{$('#gf').contentWindow.postMessage({t:'get'},'*')}catch(e){};const reportButton=$('#gf').contentDocument&&$('#gf').contentDocument.getElementById('migo-game-report');if(reportButton)reportButton.onclick=async()=>{const message=prompt('اكتب المشكلة التي واجهتك في اللعبة:');if(!message||message.trim().length<5){if(message!==null)alert('اكتب وصفاً أوضح للمشكلة');return;}const category=prompt('نوع المشكلة: crash / result / wallet / performance / display / other','other')||'other';try{await window.migoApi('/game-control/reports',{method:'POST',body:JSON.stringify({gameId:({slot777:'slot-777',ocean:'ocean-storm',wheel:'wheel-animals',cleopatra:'cleopatra-gold',warrior:'big-warrior',fruit:'fruit-luck',rocket:'rocket-crash'}[k]||k),message:message.trim().slice(0,1000),category,severity:'medium',appVersion:'embedded-client'})});toast('تم إرسال بلاغ المشكلة إلى إدارة الألعاب')}catch(error){toast(error.message||'تعذر إرسال البلاغ')}}};
  $('#gf').srcdoc=offlineGameHtml;
  $('#gm').classList.remove('hide');
@@ -1463,7 +1471,7 @@ function render(){
   $('#mycoins').textContent=u.coins;
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const unread=DB.notes.filter(n=>n.to===me&&!n.read),nn=unread.filter(n=>n.type!=='msg').length,mn=unread.filter(n=>n.type==='msg').length,nb=$('#nb'),mb=$('#msg-nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none';mb.textContent=mn||'';mb.style.display=mn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security','store'].includes(tab)?'me':tab)&&!room));
-  const m=$('#main');m.dataset.section=tab==='owner'&&ot==='gifts'?'gifts':tab;document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
+  const m=$('#main');m.dataset.section=tab==='owner'&&ot==='gifts'?'gifts':tab;document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));document.body.classList.toggle('games-screen',tab==='games'&&!room);
   ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,tools:rTools,store:rStore,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity,family:rFamily})[tab](m);
   let roomFloat=$('#room-float');
   if(room){
