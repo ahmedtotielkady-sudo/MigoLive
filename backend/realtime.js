@@ -399,7 +399,7 @@ async function seatSnapshot(room) {
           ? settings.public.storeItems : [];
         const effects = purchases.map(purchase => {
           const item = catalog.find(entry => String(entry.id) === String(purchase.itemId) && entry.active !== false);
-          if (!item || !["frame", "entrance"].includes(String(item.type))) return null;
+          if (!item || !["frame", "entrance", "badge", "decoration"].includes(String(item.type))) return null;
           return { itemId: String(item.id), name: String(item.name || "عنصر"), type: String(item.type),
             icon: String(item.icon || "🎁"), style: String(item.style || "default"),
             expiresAt: purchase.expiresAt };
