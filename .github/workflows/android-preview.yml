@@ -1,5 +1,6 @@
 name: Build MigoLive local Android APK
 # Rebuild Android preview for the current MigoLive app.
+# Login layout refresh is built on every push to the MOWJ preview branch.
 
 on:
   push:
