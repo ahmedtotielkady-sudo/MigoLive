@@ -8,6 +8,8 @@ const MicLease = require("./models/MicLease");
 const RoomPresence = require("./models/RoomPresence");
 const RoomActivity = require("./models/RoomActivity");
 const RoomMessage = require("./models/RoomMessage");
+const StorePurchase = require("./models/StorePurchase");
+const AppSettings = require("./models/AppSettings");
 const { RoomServiceClient, TrackSource } = require("livekit-server-sdk");
 
 function attachRealtime(httpServer, allowedOrigins) {
@@ -380,6 +382,32 @@ async function seatSnapshot(room) {
           socketId: socket.id, uid: ctx.user.uid, displayName: ctx.user.displayName, isOwner: ctx.isOwner
         });
       } catch (_error) { ack({ ok: false, error: "SERVER_ERROR" }); }
+    });
+
+    socket.on("room:store-effects:request", async (_payload = {}, ack = () => {}) => {
+      try {
+        const roomCode = Number(socket.data.roomCode);
+        if (!Number.isSafeInteger(roomCode) || !await memberContext(socket, roomCode)) {
+          return ack({ ok: false, error: "NOT_IN_ROOM" });
+        }
+        const now = new Date();
+        const [purchases, settings] = await Promise.all([
+          StorePurchase.find({ userId: socket.auth.sub, activated: true, expiresAt: { $gt: now } }).lean(),
+          AppSettings.findById("global").lean()
+        ]);
+        const catalog = Array.isArray(settings && settings.public && settings.public.storeItems)
+          ? settings.public.storeItems : [];
+        const effects = purchases.map(purchase => {
+          const item = catalog.find(entry => String(entry.id) === String(purchase.itemId) && entry.active !== false);
+          if (!item || !["frame", "entrance"].includes(String(item.type))) return null;
+          return { itemId: String(item.id), name: String(item.name || "عنصر"), type: String(item.type),
+            icon: String(item.icon || "🎁"), style: String(item.style || "default"),
+            expiresAt: purchase.expiresAt };
+        }).filter(Boolean);
+        emitRoom(roomCode, "room:store-effects", { uid: Number(socket.data.uid), displayName: String(socket.data.displayName || ""),
+          effects });
+        return ack({ ok: true, effects });
+      } catch (_error) { return ack({ ok: false, error: "SERVER_ERROR" }); }
     });
 
     socket.on("room:leave", async (_payload = {}, ack = () => {}) => {
