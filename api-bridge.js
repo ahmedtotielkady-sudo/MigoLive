@@ -416,17 +416,81 @@
   function installInternationalContactFields() {
     const phoneInput = $id('reg-phone');
     if (!phoneInput || $id('reg-country')) return;
+    const flagFor = code => String(code || '').toUpperCase().replace(/[A-Z]/g, c => String.fromCodePoint(127397 + c.charCodeAt(0)));
     const countryWrap = document.createElement('div');
     countryWrap.id = 'reg-phone-country-wrap';
-    countryWrap.style.cssText = 'display:flex;gap:8px;align-items:center;margin:8px 0;width:100%';
+    countryWrap.className = 'mowj-country-picker';
+    countryWrap.setAttribute('dir', 'rtl');
+
+    const countryFlag = document.createElement('span');
+    countryFlag.id = 'reg-country-flag';
+    countryFlag.className = 'mowj-country-flag';
+    countryFlag.setAttribute('aria-hidden', 'true');
+    countryFlag.textContent = '🇪🇬';
+
     const countrySelect = document.createElement('select');
     countrySelect.id = 'reg-country';
-    countrySelect.className = 'in';
+    countrySelect.className = 'mowj-country-select';
     countrySelect.setAttribute('aria-label', 'دولة رقم الهاتف');
-    countrySelect.style.cssText = 'flex:1;min-width:0;margin:0;direction:rtl';
-    countrySelect.innerHTML = '<option value="EG">🇪🇬 مصر (+20)</option>';
-    countryWrap.append(countrySelect);
+    countrySelect.innerHTML = '<option value="EG">مصر</option>';
+
+    const countryCode = document.createElement('span');
+    countryCode.id = 'reg-country-code';
+    countryCode.className = 'mowj-country-code';
+    countryCode.textContent = '+20';
+
+    const countryChevron = document.createElement('span');
+    countryChevron.className = 'mowj-country-chevron';
+    countryChevron.setAttribute('aria-hidden', 'true');
+    countryChevron.textContent = '⌄';
+
+    countryWrap.append(countryFlag, countrySelect, countryCode, countryChevron);
     phoneInput.insertAdjacentElement('beforebegin', countryWrap);
+
+    if (!$id('mowj-country-picker-style')) {
+      const style = document.createElement('style');
+      style.id = 'mowj-country-picker-style';
+      style.textContent = `
+        body.auth-screen #auth .mowj-country-picker{
+          box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;
+          min-height:66px;margin:8px 0 12px;padding:9px 13px;
+          border:1.7px solid rgba(190,255,220,.82);border-radius:25px;
+          background:linear-gradient(120deg,rgba(3,65,38,.94),rgba(9,91,52,.76),rgba(3,55,34,.94));
+          box-shadow:inset 0 0 16px rgba(43,255,147,.10),0 0 13px rgba(255,203,65,.13);
+          direction:rtl;position:relative;z-index:4;transition:border-color .25s,box-shadow .25s;
+        }
+        body.auth-screen #auth .mowj-country-picker:focus-within{
+          border-color:#f4d46e;box-shadow:inset 0 0 18px rgba(43,255,147,.14),0 0 17px rgba(255,203,65,.24);
+        }
+        body.auth-screen #auth .mowj-country-flag{
+          display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;
+          border-radius:15px;border:1px solid rgba(255,215,105,.85);
+          background:linear-gradient(145deg,rgba(255,221,125,.18),rgba(0,75,40,.7));
+          box-shadow:0 0 12px rgba(255,205,75,.17);font-size:24px;line-height:1;
+        }
+        body.auth-screen #auth .mowj-country-select{
+          appearance:none;-webkit-appearance:none;flex:1 1 auto;width:1%;min-width:0;
+          margin:0!important;padding:10px 4px!important;border:0!important;outline:0!important;
+          background:transparent!important;color:#f4ffe9!important;font:inherit!important;
+          font-size:17px!important;font-weight:700!important;box-shadow:none!important;direction:rtl;
+        }
+        body.auth-screen #auth .mowj-country-select option{background:#063b25;color:#fff}
+        body.auth-screen #auth .mowj-country-code{
+          flex:0 0 auto;padding:9px 12px;border:1px solid rgba(255,216,111,.8);
+          border-radius:14px;color:#ffe39a;font-weight:800;font-size:16px;
+          background:rgba(4,44,27,.72);text-shadow:0 0 8px rgba(255,211,92,.28);
+        }
+        body.auth-screen #auth .mowj-country-chevron{color:#f5d46f;font-size:25px;line-height:1;padding:0 3px}
+        body.auth-screen #auth #reg-phone{
+          box-sizing:border-box;border:1.6px solid rgba(190,255,220,.78)!important;
+          border-radius:25px!important;background:rgba(5,73,43,.72)!important;
+          color:#f5fff4!important;box-shadow:inset 0 0 15px rgba(35,255,142,.08)!important;
+          min-height:66px;padding-inline:22px!important;
+        }
+        body.auth-screen #auth #reg-phone::placeholder{color:rgba(226,239,228,.58)!important}
+      `;
+      document.head.append(style);
+    }
 
     const emailInput = document.createElement('input');
     emailInput.id = 'reg-email';
@@ -440,7 +504,7 @@
     phoneInput.insertAdjacentElement('afterend', emailInput);
 
     let allCountries = [{ country: 'EG', callingCode: '+20', name: 'مصر' }];
-    const flagFor = code => String(code || '').toUpperCase().replace(/[A-Z]/g, c => String.fromCodePoint(127397 + c.charCodeAt(0)));
+
     const renderCountries = () => {
       const previous = countrySelect.value || 'EG';
       const list = allCountries;
@@ -448,13 +512,25 @@
       list.forEach(c => {
         const option = document.createElement('option');
         option.value = c.country;
-        option.textContent = flagFor(c.country) + ' ' + c.name + ' (' + c.callingCode + ')';
+        option.textContent = c.name;
         countrySelect.append(option);
       });
       if (list.some(c => c.country === previous)) countrySelect.value = previous;
       else if (list.some(c => c.country === 'EG')) countrySelect.value = 'EG';
       else if (list.length) countrySelect.value = list[0].country;
+      const selected = list.find(c => c.country === countrySelect.value) || list[0];
+      if (selected) {
+        countryFlag.textContent = flagFor(selected.country);
+        countryCode.textContent = selected.callingCode;
+      }
     };
+    countrySelect.addEventListener('change', () => {
+      const selected = allCountries.find(c => c.country === countrySelect.value);
+      if (selected) {
+        countryFlag.textContent = flagFor(selected.country);
+        countryCode.textContent = selected.callingCode;
+      }
+    });
     api('/auth/phone-countries').then(data => {
       if (Array.isArray(data.countries) && data.countries.length) {
         allCountries = data.countries;
