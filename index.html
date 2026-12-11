@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="assets/migo-motion.css" data-migo-motion="v1">
-<title>مايجو لايف</title>
+<title>موج | MOWJ</title>
 
 <style>
 :root{color-scheme:dark;--bg:#0a0618;--card:#150d2e;--line:#3b2570;--tx:#f3ecff;--mu:#a392d0;--pu:#7c3aed;--pu2:#a855f7;--gd:#ffc24a;--gd2:#f59e0b;--rd:#e11d48;--gr:#a3e635;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -730,14 +730,33 @@ body.auth-screen #auth #fg{font-size:17px;margin-top:12px}
  body.auth-screen #auth .or{margin:24px 0}
  body.auth-screen #auth #bsw{height:72px;min-height:72px}
 }
+
+/* MOWJ minimal luxury section atmospheres — no ocean imagery, no repeated app wordmark */
+#main{position:relative;isolation:isolate;border-radius:22px;background-color:transparent}
+#main[data-section]{
+ background-repeat:no-repeat;
+ background-size:100% 100%;
+ transition:background .2s ease;
+}
+#main[data-section="rooms"]{background-image:radial-gradient(ellipse at 12% 8%,rgba(109,70,170,.17),transparent 48%),radial-gradient(ellipse at 90% 85%,rgba(202,164,91,.09),transparent 42%)}
+#main[data-section="games"]{background-image:radial-gradient(ellipse at 82% 12%,rgba(118,73,184,.19),transparent 46%),radial-gradient(ellipse at 10% 90%,rgba(82,64,126,.12),transparent 44%)}
+#main[data-section="msgs"]{background-image:radial-gradient(ellipse at 8% 18%,rgba(103,82,154,.15),transparent 48%),radial-gradient(ellipse at 92% 88%,rgba(198,168,111,.08),transparent 42%)}
+#main[data-section="wallet"]{background-image:radial-gradient(ellipse at 88% 10%,rgba(194,155,83,.14),transparent 44%),radial-gradient(ellipse at 10% 90%,rgba(107,74,155,.15),transparent 48%)}
+#main[data-section="me"],#main[data-section="vip"]{background-image:radial-gradient(ellipse at 50% 0%,rgba(142,99,191,.19),transparent 52%),radial-gradient(ellipse at 95% 95%,rgba(206,173,108,.10),transparent 42%)}
+#main[data-section="owner"],#main[data-section="security"]{background-image:radial-gradient(ellipse at 8% 8%,rgba(190,151,83,.13),transparent 46%),radial-gradient(ellipse at 92% 92%,rgba(102,72,146,.15),transparent 48%)}
+#main[data-section="agency"],#main[data-section="agent"],#main[data-section="shipping"]{background-image:radial-gradient(ellipse at 90% 12%,rgba(116,82,157,.17),transparent 46%),radial-gradient(ellipse at 8% 92%,rgba(192,158,91,.09),transparent 46%)}
+#main[data-section="friends"],#main[data-section="invite"]{background-image:radial-gradient(ellipse at 12% 10%,rgba(117,83,162,.15),transparent 46%),radial-gradient(ellipse at 90% 90%,rgba(202,165,103,.08),transparent 44%)}
+#main[data-section="notes"],#main[data-section="family"],#main[data-section="hostperf"]{background-image:radial-gradient(ellipse at 50% 8%,rgba(117,87,158,.14),transparent 48%),radial-gradient(ellipse at 85% 92%,rgba(195,162,99,.08),transparent 42%)}
+#main .card{backdrop-filter:blur(3px)}
+
 </style>
 
 </head>
 <body class="auth-screen">
 
 <section id="auth" class="scr">
-  <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">🦅</span></div>
-  <h1 class="t">مايجو لايف</h1>
+  <div class="logo"><span id="login-owner-eagle" role="button" tabindex="0" aria-label="تفعيل المالك" title="">👑</span></div>
+  <h1 class="t">موج</h1>
   <p class="sub">حيث تلتقي الأصوات.. وتُصنع الصداقات</p>
   <div class="fld"><i aria-hidden="true">👤</i><input id="u" class="in" type="text" placeholder="رقم ID" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="رقم ID" inputmode="numeric" dir="ltr"><button type="button" id="login-mode-toggle" class="eye" style="position:static;flex:0 0 auto;width:auto;min-width:48px;padding:0 9px;font-size:11px;white-space:nowrap" aria-label="التبديل بين ID والهاتف">ID ⇄ هاتف</button></div>
   <input id="reg-phone" class="in hide" type="tel" dir="ltr" inputmode="tel" autocomplete="off" placeholder="رقم الهاتف (اختياري)" aria-label="رقم الهاتف">
@@ -879,7 +898,7 @@ function openPasswordResetDialog(){
  overlay.style.cssText='position:fixed;inset:0;z-index:1000001;background:#090414ed;display:flex;align-items:center;justify-content:center;padding:18px;direction:rtl';
  overlay.innerHTML=`<div class="card" style="width:min(100%,420px);background:#1b1030;border:1px solid #a855f7;box-shadow:0 18px 60px #000b">
  <div class="row" style="justify-content:space-between"><b style="font-size:18px">استعادة كلمة المرور</b><button id="pr-close" class="btn o s">إغلاق</button></div>
- <p class="mu">أدخل رقم ID الخاص بحسابك. سيصل طلبك إلى مسؤول ميجو لايف للمراجعة.</p>
+ <p class="mu">أدخل رقم ID الخاص بحسابك. سيصل طلبك إلى مسؤول موج للمراجعة.</p>
  <input id="pr-uid" class="in" inputmode="numeric" dir="ltr" placeholder="رقم ID" value="${esc($('#u').value.trim())}">
  <div id="pr-state" class="mu" style="min-height:38px;margin:8px 0">لن يتم تغيير كلمة المرور إلا بعد موافقة المسؤول.</div>
  <button id="pr-send" class="btn g w">إرسال طلب الاستعادة</button>
@@ -1149,7 +1168,7 @@ $('#bin').onclick=async()=>{
     applyServerUser(result.user,await hash(password));
     try { sessionStorage.removeItem('mygo_owner_code_pending'); } catch(_) {}
     e.textContent=''; start(); if(window.migoShowFirstRunPermissions) window.migoShowFirstRunPermissions();
-    if(reg)toast('تم إنشاء حسابك على خادم MigoLive · رقم ID: '+result.user.uid);
+    if(reg)toast('تم إنشاء حسابك على خادم MOWJ · رقم ID: '+result.user.uid);
   } catch(error) { e.textContent=error.message||'تعذر تسجيل الدخول'; }
   finally { $('#bin').disabled=false; $('#bin').textContent=oldLabel; }
 };
@@ -1173,7 +1192,7 @@ function render(){
   $('#mycoins').textContent=u.coins;
   $('#myrole').textContent=ROLEL[u.role]||'عضو';u.last=Date.now();{const unread=DB.notes.filter(n=>n.to===me&&!n.read),nn=unread.filter(n=>n.type!=='msg').length,mn=unread.filter(n=>n.type==='msg').length,nb=$('#nb'),mb=$('#msg-nb');nb.textContent=nn||'';nb.style.display=nn?'flex':'none';mb.textContent=mn||'';mb.style.display=mn?'flex':'none'}
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===(['owner','agent','agency','vip','friends','notes','invite','security'].includes(tab)?'me':tab)&&!room));
-  const m=$('#main');document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
+  const m=$('#main');m.dataset.section=tab;document.body.classList.toggle('inroom',!!room);document.body.classList.toggle('tabs-hidden',['owner','agent','agency','shipping','family'].includes(tab));
   ({rooms:rRooms,games:rGames,msgs:rMsgs,wallet:rWallet,me:rMe,owner:rOwner,agent:rAgent,shipping:rShipping,agency:rAgency,hostperf:rHostPerformance,vip:rVip,friends:rFriends,notes:rNotes,invite:rInvite,security:rSecurity,family:rFamily})[tab](m);
   let roomFloat=$('#room-float');
   if(room){
@@ -1186,7 +1205,7 @@ function render(){
     if(window.gsap&&!matchMedia('(prefers-reduced-motion:reduce)').matches){gsap.killTweensOf(m);gsap.killTweensOf(m.querySelectorAll('.card'));gsap.fromTo(m,{opacity:.92},{opacity:1,duration:.12,ease:'power1.out',clearProps:'opacity'})}}
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>nav(b.dataset.t));
-// تفعيل نافذة كود المالك من صقر شاشة تسجيل الدخول فقط: خمس نقرات.
+// تفعيل نافذة كود المالك من تاج شاشة تسجيل الدخول فقط: خمس نقرات.
 let loginEagleTaps=0,loginEagleTimer=null;
 function loginEagleTap(){
   loginEagleTaps++;
@@ -1200,7 +1219,7 @@ function showOwnerCodeDialog(){
   if($('#owner-code-overlay'))return;
   const overlay=document.createElement('div');overlay.id='owner-code-overlay';
   overlay.style.cssText='position:fixed;inset:0;z-index:1000000;background:#090414d9;display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl';
-  overlay.innerHTML=`<div class="card" style="width:min(100%,380px);background:#24133c;border:1px solid #d5a83c;box-shadow:0 20px 70px #0009"><div style="font-size:28px;text-align:center">🦅</div><h3 style="text-align:center;margin:8px 0 14px">تفعيل صلاحية المالك</h3><p class="mu" style="text-align:center">أدخل كود المالك للمتابعة</p><input id="owner-code-input" class="in" type="password" inputmode="text" dir="ltr" autocomplete="off" placeholder="كود المالك"><div id="owner-code-error" class="err" style="min-height:22px"></div><div class="row"><button id="owner-code-cancel" class="btn o grow">إلغاء</button><button id="owner-code-submit" class="btn g grow">تأكيد</button></div></div>`;
+  overlay.innerHTML=`<div class="card" style="width:min(100%,380px);background:#24133c;border:1px solid #d5a83c;box-shadow:0 20px 70px #0009"><div style="font-size:28px;text-align:center">👑</div><h3 style="text-align:center;margin:8px 0 14px">تفعيل صلاحية المالك</h3><p class="mu" style="text-align:center">أدخل كود المالك للمتابعة</p><input id="owner-code-input" class="in" type="password" inputmode="text" dir="ltr" autocomplete="off" placeholder="كود المالك"><div id="owner-code-error" class="err" style="min-height:22px"></div><div class="row"><button id="owner-code-cancel" class="btn o grow">إلغاء</button><button id="owner-code-submit" class="btn g grow">تأكيد</button></div></div>`;
   document.body.appendChild(overlay);
   const input=$('#owner-code-input');input.focus();
   const close=()=>overlay.remove();
@@ -1813,7 +1832,7 @@ function renderRoom(m){
     gd.querySelectorAll('[data-room-game]').forEach(b=>b.onclick=()=>{const k=b.dataset.roomGame;gd.remove();openGame(k)});
     gd.querySelector('#dok').onclick=()=>gd.remove();
   };
-  $('#shareRoom').onclick=async()=>{const shareText='انضم إلى غرفة '+r.name+' في ميجو لايف · ID: '+r.id;try{if(navigator.share)await navigator.share({title:r.name,text:shareText});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareText);toast('تم نسخ بيانات الغرفة للمشاركة')}else toast(shareText)}catch(e){if(e?.name!=='AbortError')toast('تعذر فتح المشاركة')}};
+  $('#shareRoom').onclick=async()=>{const shareText='انضم إلى غرفة '+r.name+' في موج · ID: '+r.id;try{if(navigator.share)await navigator.share({title:r.name,text:shareText});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareText);toast('تم نسخ بيانات الغرفة للمشاركة')}else toast(shareText)}catch(e){if(e?.name!=='AbortError')toast('تعذر فتح المشاركة')}};
   $('#inviteRoom').onclick=()=>$('#shareRoom').click();
   $('#onl').onclick=()=>showOnline(r);
   $('#hostMic').onclick=()=>{
@@ -2823,7 +2842,7 @@ function appUpdateOwnerHTML(){
  <div class="sp"></div><label class="mu" for="au-latest">أحدث إصدار</label><input class="in" id="au-latest" dir="ltr" placeholder="1.0.1" value="1.0.1">
  <label class="mu" for="au-min">الحد الأدنى المسموح به</label><input class="in" id="au-min" dir="ltr" placeholder="1.0.1" value="1.0.1">
  <label class="mu" for="au-url">رابط تنزيل APK الجديد (HTTPS)</label><input class="in" id="au-url" dir="ltr" inputmode="url" placeholder="https://.../MigoLive.apk">
- <label class="mu" for="au-msg">رسالة تظهر للمستخدمين</label><textarea class="in" id="au-msg" rows="3" maxlength="500">يتوفر تحديث جديد لتطبيق ميجو لايف. حدّث التطبيق للمتابعة.</textarea>
+ <label class="mu" for="au-msg">رسالة تظهر للمستخدمين</label><textarea class="in" id="au-msg" rows="3" maxlength="500">يتوفر تحديث جديد لتطبيق موج. حدّث التطبيق للمتابعة.</textarea>
  <button class="btn g w" id="au-save">حفظ ونشر إعدادات التحديث</button><div class="err" id="au-error" role="alert"></div>
  </div><div class="card"><b>تنبيه مهم</b><p class="mu">أندرويد لا يسمح للتطبيق بتثبيت APK بصمت من داخل التطبيق. سيظهر للمستخدم زر تنزيل، ثم يؤكد التثبيت بنفسه. لا تفعّل الإلزام قبل رفع ملف APK صحيح ووضع رابطه.</p><div id="au-state" class="mu">جارٍ تحميل إعدادات النظام…</div></div>`;
 }
@@ -2837,7 +2856,7 @@ async function appUpdateOwnerBind(m){
   $au('au-latest').value=p.latestVersion||'1.0.1';
   $au('au-min').value=p.minimumVersion||'1.0.1';
   $au('au-url').value=p.downloadUrl||'';
-  $au('au-msg').value=p.message||'يتوفر تحديث جديد لتطبيق ميجو لايف. حدّث التطبيق للمتابعة.';
+  $au('au-msg').value=p.message||'يتوفر تحديث جديد لتطبيق موج. حدّث التطبيق للمتابعة.';
   state.textContent=p.enabled?'التحديث الإجباري مفعّل · الحد الأدنى '+p.minimumVersion:'التحديث الإجباري متوقف حالياً';
  }catch(e){state.textContent='تعذر تحميل إعدادات النظام';}
  button.onclick=async()=>{
@@ -2917,7 +2936,7 @@ async function maintenanceOwnerBind(m){
 }
 
 function ownerVersionsHTML(){
- return `<section class="owner-control-hero"><span class="owner-control-icon">📦</span><div class="owner-control-title"><span class="owner-eyebrow">VERSION MANAGEMENT</span><h4>إدارة إصدارات ميجو لايف</h4><p>راقب الإصدارات التي اتصلت بالنظام، وحدد النسخ التي تريد إيقافها. الحظر يظهر للمستخدم شاشة التحديث عند اتصاله.</p></div></section>
+ return `<section class="owner-control-hero"><span class="owner-control-icon">📦</span><div class="owner-control-title"><span class="owner-eyebrow">VERSION MANAGEMENT</span><h4>إدارة إصدارات موج</h4><p>راقب الإصدارات التي اتصلت بالنظام، وحدد النسخ التي تريد إيقافها. الحظر يظهر للمستخدم شاشة التحديث عند اتصاله.</p></div></section>
  <div class="owner-control-stats"><div class="owner-control-stat"><span>إصدارات مرصودة</span><b id="ov-total">—</b></div><div class="owner-control-stat"><span>إصدارات محظورة</span><b id="ov-blocked">—</b></div><div class="owner-control-stat"><span>أحدث إصدار مرصود</span><b id="ov-latest" dir="ltr">—</b></div></div>
  <section class="card owner-control-card"><div class="owner-card-heading"><div><b>قائمة الإصدارات</b><p class="mu">حدد الحظر بجوار كل إصدار ثم احفظ التغييرات</p></div><span class="badge">تحكم المالك</span></div>
  <div id="ov-state" class="owner-inline-state">جارٍ تحميل سجل الإصدارات…</div><div class="row" style="gap:8px;margin:10px 0"><input class="in grow" id="ov-manual" dir="ltr" inputmode="decimal" placeholder="إضافة إصدار قديم مثل 1.2.3" style="margin:0"><button class="btn o s" id="ov-add">إضافة</button></div><div id="ov-list" class="owner-version-list"></div>
@@ -3139,7 +3158,7 @@ function ownerDashboardBind(m){
         try{
           const secure=window.isSecureContext===true;
           mark('secure',secure,'أمان الصفحة: '+(secure?'HTTPS / سياق آمن':'السياق غير آمن؛ يلزم HTTPS'));
-          if(!secure)throw new Error('يجب فتح ميجو لايف من عنوان HTTPS للسماح بالميكروفون');
+          if(!secure)throw new Error('يجب فتح موج من عنوان HTTPS للسماح بالميكروفون');
           const LK=window.LivekitClient;
           if(!LK||!LK.Room)throw new Error('مكتبة LiveKit لم تُحمّل؛ تحقق من الإنترنت أو مانع المحتوى');
           mark('sdk',true,'مكتبة LiveKit محمّلة');
@@ -3151,7 +3170,7 @@ function ownerDashboardBind(m){
           mark('mic',true,'تم منح إذن الميكروفون وفتح الالتقاط');
           mark('publish',true,'تم نشر مسار الميكروفون إلى غرفة LiveKit');
           await testRoom.localParticipant.setMicrophoneEnabled(false);micStarted=false;
-          summary.textContent='نجح اتصال WebRTC ونشر مسار الميكروفون. هذا يثبت الإرسال إلى LiveKit، لكنه لا يثبت استقبال صوت مشارك آخر؛ سنختبر ذلك بعده بين هاتفين داخل غرفة ميجو.';summary.style.color='#a3e635';
+          summary.textContent='نجح اتصال WebRTC ونشر مسار الميكروفون. هذا يثبت الإرسال إلى LiveKit، لكنه لا يثبت استقبال صوت مشارك آخر؛ سنختبر ذلك بعده بين هاتفين داخل غرفة موج.';summary.style.color='#a3e635';
         }catch(error){
           const message=String(error&&error.message||error||'خطأ غير معروف');
           if(!connected)mark('connection',false,'فشل الاتصال: '+message);
