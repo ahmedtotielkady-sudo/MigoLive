@@ -30,11 +30,11 @@ router.get("/catalog",async(req,res,next)=>{try{
  res.set("Cache-Control","no-store");
  const [items,owned,user]=await Promise.all([
   catalog(),
-  StorePurchase.find({userId:req.auth.sub,$or:[{expiresAt:null},{expiresAt:{$exists:false}},{expiresAt:{$gt:new Date()}}]}).select("itemId").lean(),
+  StorePurchase.find({userId:req.auth.sub,$or:[{expiresAt:null},{expiresAt:{$exists:false}},{expiresAt:{$gt:new Date()}}]}).select("itemId expiresAt").lean(),
   User.findById(req.auth.sub).select("role").lean()
  ]);
  const withDurations=items.map(x=>({...x,durationOptions:durationOptions(x.price)}));
- res.json({ok:true,items:withDurations.filter(x=>x.active),allItems:user&&user.role==="owner"?withDurations:undefined,owned:[...new Set(owned.map(x=>x.itemId))],durationDiscounts:DURATION_DISCOUNTS});
+ res.json({ok:true,items:withDurations.filter(x=>x.active),allItems:user&&user.role==="owner"?withDurations:undefined,owned:[...new Set(owned.map(x=>x.itemId))],permanentOwned:[...new Set(owned.filter(x=>!x.expiresAt).map(x=>x.itemId))],durationDiscounts:DURATION_DISCOUNTS});
 }catch(e){next(e)}});
 
 router.get("/inventory",async(req,res,next)=>{try{
