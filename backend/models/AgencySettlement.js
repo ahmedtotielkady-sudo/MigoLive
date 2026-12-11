@@ -12,7 +12,11 @@ const agencySettlementSchema = new mongoose.Schema({
   giftCoins: { type: Number, required: true, min: 0 },
   giftCount: { type: Number, required: true, min: 0 },
   hostBreakdown: [{
-    uid: Number, name: String, giftCoins: Number, giftCount: Number
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    uid: Number, name: String, giftCoins: Number, giftCount: Number,
+    targetCoins: { type: Number, min: 0, default: 0 },
+    salaryUsd: { type: Number, min: 0, default: 0 },
+    agencySalaryUsd: { type: Number, min: 0, default: 0 }
   }]
 }, { timestamps: true, versionKey: false });
 
