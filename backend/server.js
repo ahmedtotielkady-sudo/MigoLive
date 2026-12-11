@@ -156,11 +156,12 @@ async function start() {
   const GameRound = require("./models/GameRound");
   const RocketCrashRound = require("./models/RocketCrashRound");
   const GameState = require("./models/GameState");
+  const StorePurchase = require("./models/StorePurchase");
   // Permanently remove old room documents; personal v2 rooms are preserved.
   const { deleteLegacyRooms } = require("./utils/archive-legacy-rooms");
   const deletionResult = await deleteLegacyRooms(Room);
   console.log(`Legacy rooms deleted: ${deletionResult.deleted}`);
-  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), RoomActivity.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init(), Family.init(), FamilyNotification.init()]);
+  await Promise.all([Room.init(), MicLease.init(), RoomPresence.init(), RoomActivity.init(), GameRound.init(), RocketCrashRound.init(), GameState.init(), Agency.init(), AgencyMembership.init(), AgencyLedger.init(), HostAgencyTransfer.init(), AdminAuditLog.init(), Announcement.init(), Family.init(), FamilyNotification.init(), StorePurchase.init()]);
   const io = attachRealtime(httpServer, allowedOrigins);
   app.set("io", io);
   require("./utils/rocket-crash-settler").startRocketCrashSettler(io);
