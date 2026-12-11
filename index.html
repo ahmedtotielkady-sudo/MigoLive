@@ -820,12 +820,19 @@ body.auth-screen #auth .mowj-screen>.scene circle[fill="#fff6c0"]:nth-of-type(2n
 }
 @media(prefers-reduced-motion:reduce){body.auth-screen #auth .mowj-logo,body.auth-screen #auth .mowj-sparks i,body.auth-screen #auth .mowj-login,body.auth-screen #auth .mowj-screen:before,body.auth-screen #auth .mowj-screen>.scene *{animation:none!important}}
 </style>
+<style id="mowj-soundwave-motion-v10b">
+body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path{transform-box:fill-box;transform-origin:center;animation:mowjWave 850ms ease-in-out infinite alternate}
+body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path:nth-child(2n){animation-delay:-420ms}
+body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path:nth-child(3n){animation-duration:620ms}
+@keyframes mowjWave{from{transform:scaleY(.48);opacity:.55}to{transform:scaleY(1.12);opacity:1}}
+@media(prefers-reduced-motion:reduce){body.auth-screen #auth .mowj-logo g[stroke="#2dff8f"] path{animation:none!important}}
+</style>
 </head>
 <body class="auth-screen">
 
 <section id="auth" class="scr">
   <div class="mowj-screen">
-    <div class="mowj-sparks" id="sparks" aria-hidden="true"></div>
+    <div class="mowj-sparks" id="sparks" aria-hidden="true"><i style="--left:8%;--size:2px;--duration:7s;--delay:-0s;--drift:-35px"></i><i style="--left:45%;--size:3px;--duration:8s;--delay:-1.37s;--drift:-6px"></i><i style="--left:82%;--size:4px;--duration:9s;--delay:-2.74s;--drift:23px"></i><i style="--left:19%;--size:5px;--duration:10s;--delay:-4.11s;--drift:-18px"></i><i style="--left:56%;--size:2px;--duration:11s;--delay:-5.48s;--drift:11px"></i><i style="--left:93%;--size:3px;--duration:12s;--delay:-6.8500000000000005s;--drift:-30px"></i><i style="--left:30%;--size:4px;--duration:7s;--delay:-8.22s;--drift:-1px"></i><i style="--left:67%;--size:5px;--duration:8s;--delay:-9.59s;--drift:28px"></i><i style="--left:4%;--size:2px;--duration:9s;--delay:-10.96s;--drift:-13px"></i><i style="--left:41%;--size:3px;--duration:10s;--delay:-0.33000000000000185s;--drift:16px"></i><i style="--left:78%;--size:4px;--duration:11s;--delay:-1.700000000000001s;--drift:-25px"></i><i style="--left:15%;--size:5px;--duration:12s;--delay:-3.0700000000000003s;--drift:4px"></i><i style="--left:52%;--size:2px;--duration:7s;--delay:-4.440000000000001s;--drift:33px"></i><i style="--left:89%;--size:3px;--duration:8s;--delay:-5.810000000000002s;--drift:-8px"></i><i style="--left:26%;--size:4px;--duration:9s;--delay:-7.18s;--drift:21px"></i><i style="--left:63%;--size:5px;--duration:10s;--delay:-8.55s;--drift:-20px"></i></div>
     <svg class="scene" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <defs>
     <radialGradient id="lamp"><stop offset="0" stop-color="#fff6c0"/><stop offset=".5" stop-color="#ffc844" stop-opacity=".8"/><stop offset="1" stop-color="#ffc844" stop-opacity="0"/></radialGradient>
