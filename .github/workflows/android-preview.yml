@@ -90,6 +90,20 @@ jobs:
           cp migolive-back-navigation.js www/migolive-back-navigation.js
           cp api-bridge.js www/api-bridge.js
           cp voice-room.js www/voice-room.js
+          # Include the dedicated MOWJ section artwork in Capacitor's webDir.
+          mkdir -p www/assets/backgrounds
+          test -d assets/backgrounds
+          cp -R assets/backgrounds/. www/assets/backgrounds/
+          for image in \
+            mowj-login.svg mowj-home.svg mowj-voice-rooms.svg mowj-games.svg \
+            mowj-wallet.svg mowj-gifts.svg mowj-vip.svg mowj-agencies.svg \
+            mowj-control-panel.svg mowj-profile.svg; do
+            test -s "www/assets/backgrounds/$image" || {
+              echo "Missing MOWJ background in Android web assets: $image"
+              exit 1
+            }
+          done
+          echo "Verified all 10 MOWJ section backgrounds in www/assets/backgrounds"
           python3 - <<'PY'
           from pathlib import Path
           p = Path('www/index.html')
