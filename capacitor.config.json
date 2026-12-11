@@ -1,6 +1,6 @@
 {
-  "appId": "com.migolive.second",
-  "appName": "MOWJ",
+  "appId": "com.mowj.live",
+  "appName": "موج",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
