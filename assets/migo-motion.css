@@ -457,3 +457,221 @@ button:active .migo-svg-icon,.owner-menu-item:active .migo-svg-icon{transform:tr
 @media(prefers-reduced-motion:reduce){.migo-svg-icon{transition:none!important;animation:none!important}}
 
 
+
+
+/* MOWJ app-wide identity: match the emerald / champagne login screen.
+   Scoped to the app interior; authentication and full-screen game canvases stay untouched. */
+:root{
+  --mowj-emerald:#00b95a;
+  --mowj-emerald-bright:#20df78;
+  --mowj-forest:#032d1d;
+  --mowj-forest-deep:#031b12;
+  --mowj-gold:#f4ca55;
+  --mowj-gold-light:#ffedb0;
+  --mowj-glass:rgba(5,76,45,.72);
+  --mowj-glass-border:rgba(190,239,210,.72);
+  --mowj-shadow:0 12px 30px rgba(0,0,0,.24);
+}
+body:not(.auth-screen):not(.game-active){
+  color:#f5fff8!important;
+  background:
+    radial-gradient(ellipse at 50% -12%,rgba(0,190,88,.24),transparent 48%),
+    radial-gradient(ellipse at 100% 70%,rgba(244,202,85,.075),transparent 34%),
+    linear-gradient(155deg,#063b27 0%,#032819 48%,#02170f 100%)!important;
+}
+body:not(.auth-screen):not(.game-active) #app,
+body:not(.auth-screen):not(.game-active) #main,
+body:not(.auth-screen):not(.game-active) .main,
+body:not(.auth-screen):not(.game-active) .scr{
+  background:transparent!important;color:#f5fff8!important;
+}
+body:not(.auth-screen):not(.game-active) .top{
+  background:linear-gradient(110deg,rgba(3,48,29,.88),rgba(5,83,48,.62))!important;
+  border-bottom:1px solid rgba(244,202,85,.18);
+}
+body:not(.auth-screen):not(.game-active) .top .coin,
+body:not(.auth-screen):not(.game-active) .coin{
+  color:#ffebaa!important;border:1px solid rgba(244,202,85,.55)!important;
+  background:linear-gradient(130deg,rgba(244,202,85,.17),rgba(0,185,90,.15))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.13),0 4px 13px rgba(0,0,0,.18)!important;
+}
+body:not(.auth-screen):not(.game-active) .in,
+body:not(.auth-screen):not(.game-active) input,
+body:not(.auth-screen):not(.game-active) select,
+body:not(.auth-screen):not(.game-active) textarea{
+  color:#f5fff8!important;
+  border:1.5px solid var(--mowj-glass-border)!important;
+  border-radius:24px!important;
+  background:linear-gradient(115deg,rgba(255,255,255,.12),rgba(0,91,52,.34))!important;
+  box-shadow:inset 0 1px 7px rgba(255,255,255,.07),0 5px 15px rgba(0,0,0,.14)!important;
+}
+body:not(.auth-screen):not(.game-active) .in::placeholder,
+body:not(.auth-screen):not(.game-active) input::placeholder,
+body:not(.auth-screen):not(.game-active) textarea::placeholder{color:rgba(231,246,236,.64)!important}
+body:not(.auth-screen):not(.game-active) .in:focus,
+body:not(.auth-screen):not(.game-active) input:focus,
+body:not(.auth-screen):not(.game-active) select:focus,
+body:not(.auth-screen):not(.game-active) textarea:focus{
+  border-color:var(--mowj-gold)!important;
+  box-shadow:0 0 0 3px rgba(244,202,85,.12),0 0 18px rgba(0,223,120,.16)!important;
+  outline:none!important;
+}
+body:not(.auth-screen):not(.game-active) .btn,
+body:not(.auth-screen):not(.game-active) .btn.g,
+body:not(.auth-screen):not(.game-active) #room-float-mini{
+  color:#fff!important;font-weight:800!important;
+  border:1.8px solid var(--mowj-gold)!important;border-radius:28px!important;
+  background:linear-gradient(180deg,#25d979 0%,#0ca451 52%,#056c39 100%)!important;
+  box-shadow:0 0 14px rgba(244,202,85,.24),0 7px 18px rgba(0,0,0,.23),inset 0 2px 6px rgba(255,255,255,.25)!important;
+  text-shadow:0 2px 3px rgba(0,0,0,.28);
+}
+body:not(.auth-screen):not(.game-active) .btn.o,
+body:not(.auth-screen):not(.game-active) .btn.gl,
+body:not(.auth-screen):not(.game-active) .pill,
+body:not(.auth-screen):not(.game-active) .auth-social-btn{
+  color:#effff4!important;border:1.5px solid rgba(190,239,210,.72)!important;
+  border-radius:24px!important;
+  background:linear-gradient(115deg,rgba(255,255,255,.12),rgba(0,95,55,.35))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.12),0 4px 12px rgba(0,0,0,.15)!important;
+}
+body:not(.auth-screen):not(.game-active) .btn.r{
+  color:#fff!important;border-color:rgba(255,150,150,.65)!important;
+  background:linear-gradient(180deg,#ff6666,#bd2525)!important;
+}
+body:not(.auth-screen):not(.game-active) .card,
+body:not(.auth-screen):not(.game-active) .owner-control-card,
+body:not(.auth-screen):not(.game-active) .owner-summary,
+body:not(.auth-screen):not(.game-active) .owner-control-hero,
+body:not(.auth-screen):not(.game-active) .room-title-card,
+body:not(.auth-screen):not(.game-active) .owner-version-row,
+body:not(.auth-screen):not(.game-active) .owner-device-row,
+body:not(.auth-screen):not(.game-active) .nt,
+body:not(.auth-screen):not(.game-active) .gt,
+body:not(.auth-screen):not(.game-active) .lucky-screen-card,
+body:not(.auth-screen):not(.game-active) .room-exit-card,
+body:not(.auth-screen):not(.game-active) .dlgc,
+body:not(.auth-screen):not(.game-active) .owner-menu-item,
+body:not(.auth-screen):not(.game-active) .owner-feature-item{
+  color:#f4fff7!important;
+  border:1px solid rgba(190,239,210,.22)!important;
+  border-radius:19px!important;
+  background:linear-gradient(145deg,rgba(5,79,47,.92),rgba(3,39,25,.96))!important;
+  box-shadow:var(--mowj-shadow),inset 0 1px rgba(255,255,255,.075)!important;
+  backdrop-filter:blur(13px);
+}
+body:not(.auth-screen):not(.game-active) .tabs{
+  background:rgba(2,35,22,.96)!important;
+  border-top:1px solid rgba(244,202,85,.48)!important;
+  box-shadow:0 -9px 26px rgba(0,0,0,.28)!important;
+  backdrop-filter:blur(18px);
+}
+body:not(.auth-screen):not(.game-active) .tabs button{color:rgba(225,244,232,.72)!important}
+body:not(.auth-screen):not(.game-active) .tabs button.on{
+  color:var(--mowj-gold-light)!important;
+  text-shadow:0 0 13px rgba(244,202,85,.36)!important;
+}
+body:not(.auth-screen):not(.game-active) .tabs button.on i{
+  filter:drop-shadow(0 0 8px rgba(244,202,85,.42))!important;
+}
+body:not(.auth-screen):not(.game-active) .pill.on{
+  color:#173321!important;border:1px solid var(--mowj-gold)!important;
+  background:linear-gradient(110deg,#f8df8b,#d6a832)!important;
+  box-shadow:0 4px 13px rgba(244,202,85,.2)!important;
+}
+body:not(.auth-screen):not(.game-active) .badge{
+  color:#18321f!important;border:1px solid rgba(255,237,176,.7)!important;
+  background:linear-gradient(120deg,#ffedb0,#e6b83d)!important;
+}
+body:not(.auth-screen):not(.game-active) .toast{
+  color:#f5fff8!important;border:1px solid rgba(244,202,85,.58)!important;
+  background:rgba(3,54,32,.97)!important;box-shadow:0 10px 28px rgba(0,0,0,.34)!important;
+}
+body:not(.auth-screen):not(.game-active) .dlg{background:rgba(0,15,9,.72)!important;backdrop-filter:blur(8px)}
+body:not(.auth-screen):not(.game-active) .dlg .dlgc{
+  border:1.5px solid rgba(244,202,85,.48)!important;
+  background:linear-gradient(150deg,#075032,#032719)!important;
+}
+body:not(.auth-screen):not(.game-active) .gg .gt{
+  border:1px solid rgba(244,202,85,.42)!important;
+  background:linear-gradient(150deg,rgba(7,91,53,.96),rgba(3,37,24,.98))!important;
+}
+body:not(.auth-screen):not(.game-active) .gi,
+body:not(.auth-screen):not(.game-active) .ic{
+  border:1px solid rgba(244,202,85,.48)!important;border-radius:17px!important;
+  background:linear-gradient(145deg,rgba(12,103,61,.95),rgba(2,42,26,.98))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.17),0 6px 15px rgba(0,0,0,.25)!important;
+}
+body:not(.auth-screen):not(.game-active) .owner-menu-icon{
+  filter:drop-shadow(0 3px 7px rgba(0,0,0,.28)) drop-shadow(0 0 8px rgba(244,202,85,.16))!important;
+}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon{
+  color:#b8f5cf!important;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.28)) drop-shadow(0 0 6px rgba(0,223,120,.18))!important;
+}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon .mi-main{stroke:#8cebb2!important}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon .mi-shine{stroke:#e7fff0!important}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon .mi-gold{stroke:#f4ca55!important}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon .mi-fill{fill:#0ca451!important;stroke:#08783f!important}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon .mi-white{fill:#f7fff9!important;stroke:#6fdda0!important}
+body:not(.auth-screen):not(.game-active) .migo-svg-icon .mi-gold-fill{fill:#f4ca55!important;stroke:#c28c20!important}
+body:not(.auth-screen):not(.game-active) .seat.on .av{
+  border:2px solid var(--mowj-gold)!important;
+  background:linear-gradient(145deg,#18c86c,#075a35)!important;
+  box-shadow:0 0 0 2px rgba(244,202,85,.15),0 0 19px rgba(0,223,120,.22)!important;
+}
+body:not(.auth-screen):not(.game-active) .seat.talk .av,
+body:not(.auth-screen):not(.game-active) .seat.on.talk .av{
+  box-shadow:0 0 0 3px rgba(0,223,120,.48),0 0 22px rgba(0,223,120,.3)!important;
+}
+body.inroom .mygo-room-stage{
+  border:1px solid rgba(244,202,85,.38)!important;border-radius:22px!important;
+  background:
+    radial-gradient(ellipse at 50% 100%,rgba(0,205,100,.22),transparent 55%),
+    linear-gradient(180deg,rgba(5,76,45,.97),rgba(2,28,18,.99))!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.08),0 12px 28px rgba(0,0,0,.3)!important;
+}
+body.inroom .mygo-room-stage:before{
+  background:
+    linear-gradient(72deg,transparent 12%,rgba(244,202,85,.10) 30%,transparent 43%),
+    linear-gradient(108deg,transparent 52%,rgba(0,223,120,.12) 68%,transparent 82%),
+    radial-gradient(ellipse at 50% 110%,rgba(244,202,85,.16),transparent 42%)!important;
+}
+body.inroom .room-title-card{
+  background:linear-gradient(135deg,rgba(7,86,51,.98),rgba(3,43,27,.98))!important;
+  border-color:rgba(244,202,85,.42)!important;
+}
+body.inroom .host-mic-seat{
+  background:linear-gradient(145deg,#167b4b,#073b27)!important;
+  border:2px solid rgba(244,202,85,.82)!important;
+  box-shadow:inset 0 2px 5px rgba(255,255,255,.15),0 8px 20px rgba(0,0,0,.34),0 0 18px rgba(0,223,120,.16)!important;
+}
+body.inroom .host-mic-seat.talking{
+  box-shadow:0 0 0 3px rgba(0,223,120,.24),0 0 24px rgba(0,223,120,.36),0 8px 20px rgba(0,0,0,.34)!important;
+}
+body.inroom .room-vip-badge{
+  color:#173321!important;background:linear-gradient(135deg,#ffedb0,#d8a832)!important;
+  border:1px solid rgba(255,239,190,.78)!important;
+}
+body:not(.auth-screen):not(.game-active) table th{color:var(--mowj-gold-light)!important}
+body:not(.auth-screen):not(.game-active) td,
+body:not(.auth-screen):not(.game-active) th{border-color:rgba(190,239,210,.16)!important}
+body:not(.auth-screen):not(.game-active) .mu,
+body:not(.auth-screen):not(.game-active) .sub{color:rgba(220,242,228,.72)!important}
+body:not(.auth-screen):not(.game-active) .err{color:#ff8c8c!important}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  body:not(.auth-screen):not(.game-active) .btn:hover{
+    filter:brightness(1.08)!important;transform:translateY(-1px);
+    box-shadow:0 0 19px rgba(244,202,85,.3),0 9px 20px rgba(0,0,0,.24),inset 0 2px 6px rgba(255,255,255,.27)!important;
+  }
+  body:not(.auth-screen):not(.game-active) .card:hover,
+  body:not(.auth-screen):not(.game-active) .owner-menu-item:hover,
+  body:not(.auth-screen):not(.game-active) .owner-feature-item:hover,
+  body:not(.auth-screen):not(.game-active) .gt:hover{
+    transform:translateY(-2px);border-color:rgba(244,202,85,.42)!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body:not(.auth-screen):not(.game-active) .btn,
+  body:not(.auth-screen):not(.game-active) .card,
+  body:not(.auth-screen):not(.game-active) .gt{transition:none!important}
+}
