@@ -3753,6 +3753,24 @@ body.auth-screen #auth .or{flex:0 0 auto!important;margin:12px 0!important}
 })();
 </script>
 
+<script id="mowj-remove-email-alias-field">
+/* Remove only the extra top email-alias field; keep the main phone/email/ID login field intact. */
+(function(){
+  const selector = '#auth input[placeholder*="بديل رقم الهاتف"]';
+  const removeAliasField = () => {
+    document.querySelectorAll(selector).forEach(input => {
+      const wrapper = input.closest('.fld') || input.parentElement;
+      if (wrapper && wrapper !== document.querySelector('#u') && !wrapper.contains(document.querySelector('#u'))) wrapper.remove();
+      else input.remove();
+    });
+  };
+  removeAliasField();
+  const root = document.getElementById('auth') || document.body;
+  if (root && window.MutationObserver) {
+    new MutationObserver(removeAliasField).observe(root, {childList:true, subtree:true});
+  }
+})();
+</script>
 </body>
 </html>
 
