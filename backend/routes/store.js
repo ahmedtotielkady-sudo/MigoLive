@@ -40,8 +40,9 @@ router.get("/catalog",async(req,res,next)=>{try{
 router.get("/inventory",async(req,res,next)=>{try{
  res.set("Cache-Control","no-store");
  const now=new Date();
- const purchases=await StorePurchase.find({userId:req.auth.sub,$or:[{expiresAt:null},{expiresAt:{$exists:false}},{expiresAt:{$gt:now}}]}).sort({createdAt:-1}).lean();
- res.json({ok:true,items:purchases.map(p=>({purchaseId:String(p._id),itemId:p.itemId,name:p.itemName,price:p.price,durationDays:p.durationDays||null,expiresAt:p.expiresAt||null,activated:p.activated!==false,createdAt:p.createdAt,permanent:!p.expiresAt}))});
+ const [purchases,items]=await Promise.all([StorePurchase.find({userId:req.auth.sub,$or:[{expiresAt:null},{expiresAt:{$exists:false}},{expiresAt:{$gt:now}}]}).sort({createdAt:-1}).lean(),catalog()]);
+ const byId=new Map(items.map(x=>[x.id,x]));
+ res.json({ok:true,items:purchases.map(p=>{const item=byId.get(p.itemId)||{};return {purchaseId:String(p._id),itemId:p.itemId,name:p.itemName,type:item.type||"decoration",icon:item.icon||"🎁",style:item.style||"default",price:p.price,durationDays:p.durationDays||null,expiresAt:p.expiresAt||null,activated:p.activated!==false,createdAt:p.createdAt,permanent:!p.expiresAt}})});
 }catch(e){next(e)}});
 
 router.post("/inventory/:purchaseId/activate",async(req,res,next)=>{try{
