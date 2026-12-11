@@ -5,6 +5,9 @@ const StorePurchaseSchema = new mongoose.Schema({
   itemId: { type: String, required: true },
   itemName: { type: String, required: true },
   price: { type: Number, required: true, min: 1 },
+  durationDays: { type: Number, enum: [1, 3, 15, 30], default: 30 },
+  expiresAt: { type: Date, default: null, index: true },
+  activated: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now }
 }, { versionKey: false });
 StorePurchaseSchema.index({ userId: 1, itemId: 1 }, { unique: true });
