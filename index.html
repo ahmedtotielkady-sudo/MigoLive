@@ -2649,211 +2649,22 @@ function rHostPerformance(m){
     try{
       const salary=await api('/host-performance/salary');
       const balance=Number(salary.balanceUsd)||0,history=Array.isArray(salary.transactions)?salary.transactions:[];
+      const earned=Number(salary.lifetimeEarnedUsd)||0,withdrawn=Number(salary.lifetimeWithdrawnUsd)||0;
       salaryBox.innerHTML='<b>💵 راتبي بالدولار</b>'+
-        '<div class="sec" style="margin-top:10px"><div class="card grow" style="border-color:var(--gd)"><div class="mu">💵 الرصيد المتاح للسحب</div><b style="font-size:25px;color:var(--gd)">
+        '<div class="sec" style="margin-top:10px"><div class="card grow" style="border-color:var(--gd)"><div class="mu">💵 الرصيد المتاح للسحب</div><b style="font-size:25px;color:var(--gd)">$'+balance.toFixed(2)+'</b></div>'+
+        '<div class="card grow"><div class="mu">🏆 إجمالي الراتب المكتسب</div><b style="font-size:21px">$'+earned.toFixed(2)+'</b></div>'+
+        '<div class="card grow"><div class="mu">إجمالي المسحوبات</div><b style="font-size:21px">$'+withdrawn.toFixed(2)+'</b></div></div>'+
+        '<div class="card" style="border-color:var(--gd)"><b>🪙 تحويل الراتب إلى عملات</b><p class="mu" style="margin:7px 0 12px">سعر التحويل: 1 دولار = 45 جنيهًا · كل 1,000 عملة = 25 جنيهًا · تحصل على 1,800 عملة لكل دولار.</p>'+
+        '<div class="row" style="justify-content:space-between;margin-bottom:7px"><label class="mu" for="host-salary-amount">المبلغ المراد تحويله بالدولار</label><span class="badge">حد العملية $5</span></div><input class="in" id="host-salary-amount" type="number" min="0.01" max="'+Math.min(balance,5).toFixed(2)+'" step="0.01" inputmode="decimal" placeholder="من 0.01 إلى '+Math.min(balance,5).toFixed(2)+' دولار">'+
+        '<div class="sec" style="margin:0 0 10px"><button class="btn o s grow" type="button" data-salary-preset="1">$1</button><button class="btn o s grow" type="button" data-salary-preset="2">$2</button><button class="btn o s grow" type="button" data-salary-preset="5">$5</button></div>'+
+        '<div class="card" style="background:rgba(0,200,83,.08);margin:0 0 10px"><div class="mu">معاينة التحويل</div><div class="row" style="justify-content:space-between;margin-top:7px"><span>ما يعادل بالجنيه</span><b id="host-salary-egp">— ج.م</b></div><div class="row" style="justify-content:space-between;margin-top:7px"><span>العملات التي ستضاف</span><b id="host-salary-coins" style="color:var(--gd)">— 🪙</b></div></div>'+
+        '<div class="mu" id="host-salary-preview">أدخل المبلغ لمعاينة التحويل.</div><button class="btn g w" id="host-salary-withdraw" type="button" disabled>تحويل الراتب إلى عملات</button><div class="mu" id="host-salary-message" role="status" aria-live="polite"></div></div>'+
         '<b>سجل الراتب والسحب</b>'+
         (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
       const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message'),egpNode=salaryBox.querySelector('#host-salary-egp'),coinsNode=salaryBox.querySelector('#host-salary-coins');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100),valid=Number.isFinite(value)&&cents>=1&&Math.abs(value-cents/100)<0.000001&&cents<=500&&cents<=Math.round(balance*100);submit.disabled=!valid;if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';egpNode.textContent='— ج.م';coinsNode.textContent='— 🪙';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';egpNode.textContent='— ج.م';coinsNode.textContent='— 🪙';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';egpNode.textContent='— ج.م';coinsNode.textContent='— 🪙';return}egpNode.textContent=fmt(cents*45/100)+' ج.م';coinsNode.textContent=fmt(cents*18)+' عملة';preview.textContent='المتاح للسحب: 
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+balance.toFixed(2)+'</b></div>'+
-        '<div class="card grow"><div class="mu">🏆 إجمالي الراتب المكتسب</div><b style="font-size:21px">
-        '<b>سجل الراتب والسحب</b>'+
-        (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
-      const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100);if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل المبلغ لمعرفة عدد العملات.';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية هو 5 دولارات.';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)+' · المتاح $'+balance.toFixed(2)};
+      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100),valid=Number.isFinite(value)&&cents>=1&&Math.abs(value-cents/100)<0.000001&&cents<=500&&cents<=Math.round(balance*100);submit.disabled=!valid;if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';egpNode.textContent='— ج.م';coinsNode.textContent='— 🪙';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';egpNode.textContent='— ج.م';coinsNode.textContent='— 🪙';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';egpNode.textContent='— ج.م';coinsNode.textContent='— 🪙';return}egpNode.textContent=fmt(cents*45/100)+' ج.م';coinsNode.textContent=fmt(cents*18)+' عملة';preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)};
       amount.oninput=updatePreview;
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+(Number(salary.lifetimeEarnedUsd)||0).toFixed(2)+'</b><div class="mu">إجمالي المسحوبات: 
-        '<b>سجل الراتب والسحب</b>'+
-        (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
-      const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100);if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل المبلغ لمعرفة عدد العملات.';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية هو 5 دولارات.';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)+' · المتاح $'+balance.toFixed(2)};
-      amount.oninput=updatePreview;
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+(Number(salary.lifetimeWithdrawnUsd)||0).toFixed(2)+'</div></div></div>'+
-        '<div class="card" style="border-color:var(--gd)"><b>🪙 تحويل الراتب إلى عملات</b><p class="mu" style="margin:7px 0 12px">سعر التحويل: 1 دولار = 45 جنيهًا · كل 1,000 عملة = 25 جنيهًا · تحصل على 1,800 عملة لكل دولار.</p>'+
-        '<div class="row" style="justify-content:space-between;margin-bottom:7px"><label class="mu" for="host-salary-amount">المبلغ المراد تحويله بالدولار</label><span class="badge">حد العملية $5</span></div><input class="in" id="host-salary-amount" type="number" min="0.01" max="'+Math.min(balance,5).toFixed(2)+'" step="0.01" inputmode="decimal" placeholder="من 0.01 إلى '+Math.min(balance,5).toFixed(2)+' دولار">'+
-        '<div class="sec" style="margin:0 0 10px"><button class="btn o s grow" type="button" data-salary-preset="1">$1</button><button class="btn o s grow" type="button" data-salary-preset="2">$2</button><button class="btn o s grow" type="button" data-salary-preset="5">$5</button></div>'+
-        '<div class="card" style="background:rgba(0,200,83,.08);margin:0 0 10px"><div class="mu">معاينة التحويل</div><div class="row" style="justify-content:space-between;margin-top:7px"><span>ما يعادل بالجنيه</span><b id="host-salary-egp">— ج.م</b></div><div class="row" style="justify-content:space-between;margin-top:7px"><span>العملات التي ستضاف</span><b id="host-salary-coins" style="color:var(--gd)">— 🪙</b></div></div>'+
-        '<div class="mu" id="host-salary-preview">أدخل المبلغ لمعاينة التحويل.</div><button class="btn g w" id="host-salary-withdraw" type="button" disabled>تحويل الراتب إلى عملات</button><div class="mu" id="host-salary-message" role="status" aria-live="polite"></div></div>'+
-        '<b>سجل الراتب والسحب</b>'+
-        (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
-      const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100);if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل المبلغ لمعرفة عدد العملات.';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية هو 5 دولارات.';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)+' · المتاح $'+balance.toFixed(2)};
-      amount.oninput=updatePreview;
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+balance.toFixed(2)+' · الحد الأقصى لهذه العملية $5'};
-      amount.oninput=updatePreview;
-      salaryBox.querySelectorAll('[data-salary-preset]').forEach(button=>button.onclick=()=>{const value=Math.min(Number(button.dataset.salaryPreset),balance,5);amount.value=value>0?value.toFixed(2):'';updatePreview()});
-      updatePreview();
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+balance.toFixed(2)+'</b></div>'+
-        '<div class="card grow"><div class="mu">🏆 إجمالي الراتب المكتسب</div><b style="font-size:21px">
-        '<b>سجل الراتب والسحب</b>'+
-        (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
-      const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100);if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل المبلغ لمعرفة عدد العملات.';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية هو 5 دولارات.';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)+' · المتاح $'+balance.toFixed(2)};
-      amount.oninput=updatePreview;
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+(Number(salary.lifetimeEarnedUsd)||0).toFixed(2)+'</b><div class="mu">إجمالي المسحوبات: 
-        '<b>سجل الراتب والسحب</b>'+
-        (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
-      const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100);if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل المبلغ لمعرفة عدد العملات.';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية هو 5 دولارات.';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)+' · المتاح $'+balance.toFixed(2)};
-      amount.oninput=updatePreview;
-      submit.onclick=async()=>{
-        const value=Number(amount.value),cents=Math.round(value*100);
-        if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
-        if(cents>500){message.textContent='الحد الأقصى لكل عملية سحب هو 5 دولارات.';return}
-        if(cents>Math.round(balance*100)){message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}
-        const coins=cents*18;
-        if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
-        submit.disabled=true;message.textContent='جارٍ تنفيذ التحويل بأمان…';
-        try{
-          const result=await api('/host-performance/salary/withdraw',{method:'POST',headers:{'Idempotency-Key':makeSalaryKey()},body:JSON.stringify({amountUsd:cents/100})});
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
-          if(U())U().coins=Number(result.coins)||U().coins;
-          const coinNode=document.getElementById('mycoins');if(coinNode)coinNode.textContent=fmt(U().coins);
-          window.dispatchEvent(new Event('migo:wallet-updated'));
-          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')window.MigoWallet.refresh().catch(()=>{});
-          await loadSalary();
-        }catch(error){message.textContent=error.message||'تعذر تحويل الراتب.'}
-        finally{submit.disabled=false}
-      };
-    }catch(error){salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>'}
-  };
-+(Number(salary.lifetimeWithdrawnUsd)||0).toFixed(2)+'</div></div></div>'+
-        '<div class="card" style="border-color:var(--gd)"><b>🪙 تحويل الراتب إلى عملات</b><p class="mu" style="margin:7px 0 12px">سعر التحويل: 1 دولار = 45 جنيهًا · كل 1,000 عملة = 25 جنيهًا · تحصل على 1,800 عملة لكل دولار.</p>'+
-        '<div class="row" style="justify-content:space-between;margin-bottom:7px"><label class="mu" for="host-salary-amount">المبلغ المراد تحويله بالدولار</label><span class="badge">حد العملية $5</span></div><input class="in" id="host-salary-amount" type="number" min="0.01" max="'+Math.min(balance,5).toFixed(2)+'" step="0.01" inputmode="decimal" placeholder="من 0.01 إلى '+Math.min(balance,5).toFixed(2)+' دولار">'+
-        '<div class="sec" style="margin:0 0 10px"><button class="btn o s grow" type="button" data-salary-preset="1">$1</button><button class="btn o s grow" type="button" data-salary-preset="2">$2</button><button class="btn o s grow" type="button" data-salary-preset="5">$5</button></div>'+
-        '<div class="card" style="background:rgba(0,200,83,.08);margin:0 0 10px"><div class="mu">معاينة التحويل</div><div class="row" style="justify-content:space-between;margin-top:7px"><span>ما يعادل بالجنيه</span><b id="host-salary-egp">— ج.م</b></div><div class="row" style="justify-content:space-between;margin-top:7px"><span>العملات التي ستضاف</span><b id="host-salary-coins" style="color:var(--gd)">— 🪙</b></div></div>'+
-        '<div class="mu" id="host-salary-preview">أدخل المبلغ لمعاينة التحويل.</div><button class="btn g w" id="host-salary-withdraw" type="button" disabled>تحويل الراتب إلى عملات</button><div class="mu" id="host-salary-message" role="status" aria-live="polite"></div></div>'+
-        '<b>سجل الراتب والسحب</b>'+
-        (history.map(item=>'<div class="row card"><div class="grow"><b>'+(item.kind==='earned'?'راتب تارجت مكتسب':'سحب راتب كعملات')+'</b><div class="mu">'+esc(item.description||'')+' · '+(item.createdAt?new Date(item.createdAt).toLocaleString('ar-EG'):'')+'</div></div><div style="text-align:end"><b>'+(item.kind==='earned'?'+':'−')+'$'+Number(item.amountUsd||0).toFixed(2)+'</b>'+(item.kind==='withdrawn'?'<div class="mu">🪙 '+fmt(item.coins||0)+'</div>':'')+'</div></div>').join('')||'<p class="mu">لا توجد حركات راتب حتى الآن.</p>');
-      const amount=salaryBox.querySelector('#host-salary-amount'),preview=salaryBox.querySelector('#host-salary-preview'),submit=salaryBox.querySelector('#host-salary-withdraw'),message=salaryBox.querySelector('#host-salary-message');
-      const updatePreview=()=>{const value=Number(amount.value),cents=Math.round(value*100);if(!Number.isFinite(value)||cents<1){preview.textContent='أدخل المبلغ لمعرفة عدد العملات.';return}if(cents>500){preview.textContent='الحد الأقصى لكل عملية هو 5 دولارات.';return}if(cents>Math.round(balance*100)){preview.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return}preview.textContent='ستحصل على '+fmt(cents*18)+' عملة مقابل $'+(cents/100).toFixed(2)+' · المتاح $'+balance.toFixed(2)};
-      amount.oninput=updatePreview;
+      salaryBox.querySelectorAll('[data-salary-preset]').forEach(button=>button.onclick=()=>{amount.value=Math.min(Number(button.dataset.salaryPreset),balance,5).toFixed(2);updatePreview()});
       submit.onclick=async()=>{
         const value=Number(amount.value),cents=Math.round(value*100);
         if(!Number.isFinite(value)||cents<1||Math.abs(value-cents/100)>0.000001){message.textContent='أدخل مبلغًا صحيحًا حتى منزلتين عشريتين.';return}
