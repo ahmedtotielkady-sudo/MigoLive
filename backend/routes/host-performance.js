@@ -145,9 +145,9 @@ router.post("/salary/withdraw", async (req, res) => {
     const raw = req.body && req.body.amountUsd;
     const amountUsd = Number(raw);
     const amountCents = Math.round(amountUsd * 100);
-    if (!Number.isFinite(amountUsd) || amountCents < 1 || amountCents > 100000000 ||
+    if (!Number.isFinite(amountUsd) || amountCents < 1 || amountCents > 500 ||
         Math.abs(amountUsd - amountCents / 100) > 0.000001) {
-      return res.status(400).json({ ok: false, message: "أدخل مبلغًا بالدولار حتى منزلتين عشريتين" });
+      return res.status(400).json({ ok: false, message: "الحد الأقصى للسحب في العملية الواحدة 5 دولارات، والمبلغ حتى منزلتين عشريتين" });
     }
     const key = String(req.get("idempotency-key") || "");
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(key)) {
