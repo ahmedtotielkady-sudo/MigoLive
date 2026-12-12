@@ -25,5 +25,6 @@ test("server enforces the five-dollar cap and converts cents atomically", () => 
   assert.match(route, /const creditedCoins = amountCents \* COINS_PER_USD_CENT/);
   assert.match(route, /session\.withTransaction/);
   assert.match(route, /idempotencyKey: salaryKey/);
+  assert.match(route, /findOne\(\{ userId: user\._id, idempotencyKey: salaryKey \}\)/);
   assert.match(route, /idempotencyKey: walletKey/);
 });
