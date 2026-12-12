@@ -6,7 +6,7 @@
   'use strict';
   const API = /^(https?:\/\/localhost|capacitor:\/\/localhost)$/i.test(location.origin) ? 'https://migolive-api-production.up.railway.app/api' : '/api';
   const TOKEN_KEY = 'migolive_token';
-  const DEVICE_KEY = 'migolive_device_id_v1';
+  const DEVICE_KEY = 'migolive_device_id';
   let deviceInfoPromise = null;
   async function deviceHeaders() {
     if (!deviceInfoPromise) deviceInfoPromise = (async () => {
