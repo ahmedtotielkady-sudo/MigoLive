@@ -2660,6 +2660,8 @@ function rHostPerformance(m){
   const makeSalaryKey=()=>window.crypto&&typeof window.crypto.randomUUID==='function'
     ?window.crypto.randomUUID().replace(/-/g,'')
     :'salary'+Date.now().toString(36)+Math.random().toString(36).slice(2,18);
+  let pendingSalaryKey=null;
+  let pendingSalaryCents=null;
   if(!api||!u){
     box.innerHTML='<p class="err">تعذر تحميل الأداء.</p>';
     salaryBox.innerHTML='<p class="err">الاتصال غير متاح.</p>';
@@ -2738,16 +2740,61 @@ function rHostPerformance(m){
           message.textContent='المبلغ أكبر من رصيد راتبك المتاح.';return;
         }
         const coins=cents*18;
+        if(pendingSalaryKey===null||pendingSalaryCents!==cents){pendingSalaryKey=makeSalaryKey();pendingSalaryCents=cents;}
         if(!confirm('تأكيد تحويل $'+(cents/100).toFixed(2)+' إلى '+fmt(coins)+' عملة؟ سيتم خصم المبلغ من رصيد راتبك وإضافة العملات إلى محفظتك.'))return;
         submit.disabled=true;
         message.textContent='جارٍ تنفيذ التحويل بأمان…';
         try{
           const result=await api('/host-performance/salary/withdraw',{
             method:'POST',
-            headers:{'Idempotency-Key':makeSalaryKey()},
+            headers:{'Idempotency-Key':pendingSalaryKey},
             body:JSON.stringify({amountUsd:cents/100})
           });
-          message.textContent='تم تحويل $'+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
+          message.textContent='تم تحويل           const currentUser=U();
+          if(currentUser&&Number.isFinite(Number(result.coins)))currentUser.coins=Number(result.coins);
+          const coinNode=document.getElementById('mycoins');
+          if(coinNode&&currentUser)coinNode.textContent=fmt(currentUser.coins);
+          window.dispatchEvent(new Event('migo:wallet-updated'));
+          if(window.MigoWallet&&typeof window.MigoWallet.refresh==='function')await window.MigoWallet.refresh().catch(()=>{});
+          await loadSalary();
+        }catch(error){
+          message.textContent=error.message||'تعذر تحويل الراتب.';
+          submit.disabled=false;
+        }
+      };
+      updatePreview();
+    }catch(error){
+      salaryBox.innerHTML='<b>💵 راتبي بالدولار</b><p class="err">'+esc(error.message||'تعذر تحميل رصيد الراتب')+'</p>';
+    }
+  };
+  const load=async()=>{
+    box.innerHTML='<p class="mu">جارٍ تحميل بيانات الشهر من الخادم…</p>';
+    try{
+      const result=await api('/host-performance/me?month='+encodeURIComponent(picker.value||month));
+      const totals=result.totals||{},host=result.host||{},agency=result.agency||{},days=result.days||[];
+      const rows='<tr style="font-weight:700;background:rgba(124,58,237,.07)"><td>الإجمالي</td><td>'+fmt(totals.activeDays||0)+'</td><td>'+fmt(totals.hours||0)+'</td><td>'+fmt(totals.receivedGiftCoins||0)+'</td></tr>'+
+        (days.length?days.map(day=>'<tr><td>'+esc(String(day.date||'').slice(5))+'</td><td>'+fmt(day.active?1:0)+'</td><td>'+fmt(day.hours||0)+'</td><td>'+fmt(day.receivedGiftCoins||0)+'</td></tr>').join(''):'<tr><td colspan="4" class="mu">لا يوجد نشاط استضافة مسجل في هذا الشهر.</td></tr>');
+      m.querySelector('#host-performance-name').textContent=host.name||u.name||'المضيف';
+      const avatarNode=m.querySelector('#host-performance-avatar');
+      if(avatarNode&&host.avatar){avatarNode.src=host.avatar;avatarNode.hidden=false;}
+      else if(avatarNode){avatarNode.hidden=true;}
+      m.querySelector('#host-performance-id').textContent='ID - '+(host.uid||u.uid||'—');
+      m.querySelector('#host-performance-agency').textContent='الوكالة: '+(agency.name||'غير مرتبط بوكالة مضيفين')+(agency.code?' · '+agency.code:'');
+      box.innerHTML=
+        '<div class="sec"><div class="card grow"><div class="mu">الأيام السارية</div><b style="font-size:22px">'+fmt(totals.activeDays||0)+'</b></div><div class="card grow"><div class="mu">ساعات الاستضافة الفعلية</div><b style="font-size:22px">'+fmt(totals.hours||0)+'</b></div></div>'+
+        '<div class="sec"><div class="card grow"><div class="mu">العملات المستلمة من الهدايا</div><b style="font-size:22px">🎁 '+fmt(totals.receivedGiftCoins||0)+'</b></div><div class="card grow"><div class="mu">عدد الهدايا</div><b style="font-size:22px">'+fmt(totals.receivedGiftCount||0)+'</b></div></div>'+
+        '<div class="tbw"><table><thead><tr><th>التاريخ</th><th>الأيام السارية</th><th>ساعات الغرفة</th><th>العملات المستلمة</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+        '<div class="mu" style="margin-top:8px">يُحسب الوقت من جلسات التواجد الفعلية داخل الغرف كمضيف، ويُغلق تلقائياً بعد انتهاء نبض الاتصال.</div>';
+    }catch(error){
+      box.innerHTML='<p class="err">'+esc(error.message||'تعذر تحميل الأداء الشهري')+'</p>';
+    }
+  };
+  picker.addEventListener('change',load);
+  load();
+  loadSalary();
+}+Number(result.withdrawnUsd).toFixed(2)+' وإضافة '+fmt(result.creditedCoins)+' عملة.';
+          pendingSalaryKey=null;
+          pendingSalaryCents=null;
           const currentUser=U();
           if(currentUser&&Number.isFinite(Number(result.coins)))currentUser.coins=Number(result.coins);
           const coinNode=document.getElementById('mycoins');
