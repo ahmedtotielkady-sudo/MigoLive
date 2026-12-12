@@ -94,6 +94,10 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp host-performance-ui.js www/host-performance-ui.js
+          test -s www/host-performance-ui.js
+          node --check www/host-performance-ui.js
+          grep -q '<script src="host-performance-ui.js"></script>' www/index.html
           cp migolive-back-navigation.js www/migolive-back-navigation.js
           cp api-bridge.js www/api-bridge.js
           cp voice-room.js www/voice-room.js
