@@ -164,7 +164,7 @@ router.post("/salary/withdraw", async (req, res) => {
         const error = new Error("الحساب غير موجود"); error.status = 404; throw error;
       }
       await requireActiveHost(user._id, session);
-      const prior = await HostSalaryTransaction.findOne({ idempotencyKey: salaryKey }).session(session).lean();
+      const prior = await HostSalaryTransaction.findOne({ userId: user._id, idempotencyKey: salaryKey }).session(session).lean();
       if (prior) {
         if (prior.kind !== "withdrawn" || prior.amountCents !== amountCents) {
           const error = new Error("معرّف العملية مستخدم لطلب مختلف"); error.status = 409; throw error;
