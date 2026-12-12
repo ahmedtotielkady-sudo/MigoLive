@@ -11,7 +11,8 @@ test("host salary withdrawal page clearly caps each withdrawal at five dollars",
   assert.match(html, /Math\.min\(balance,5\)\.toFixed\(2\)/);
   assert.match(html, /الحد الأقصى لكل عملية سحب هو 5 دولارات/);
   assert.match(html, /if\(cents>500\)\{preview\.textContent=/);
-  assert.match(html, /if\(cents>500\)\{message\.textContent=/);
+  assert.match(html, /if\(cents>500\)\{preview\.textContent=/);
+  assert.match(html, /cents>500\|\|cents>Math\.round\(balance\*100\)\)\{updatePreview\(\);return\}/);
 });
 
 test("host salary conversion preview uses the agreed 1800 coins per dollar", () => {
