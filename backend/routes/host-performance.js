@@ -101,8 +101,10 @@ router.get("/me", async (req, res) => {
 
 const SALARY_USD_TO_EGP = 45;
 const COIN_PRICE_EGP_PER_1000 = 25;
-const COINS_PER_USD_CENT = SALARY_USD_TO_EGP * 1000 / (COIN_PRICE_EGP_PER_1000 * 100);
-if (COINS_PER_USD_CENT !== 18) throw new Error("Invalid host salary conversion configuration");
+const COINS_PER_USD_CENT = 18;
+if (SALARY_USD_TO_EGP * 1000 / (COIN_PRICE_EGP_PER_1000 * 100) !== COINS_PER_USD_CENT) {
+  throw new Error("Invalid host salary conversion configuration");
+}
 
 async function requireActiveHost(userId, session) {
   const membership = await AgencyMembership.findOne({ userId, memberType: "host", status: "active" }).session(session || null).lean();
