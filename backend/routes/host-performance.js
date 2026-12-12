@@ -101,8 +101,10 @@ router.get("/me", async (req, res) => {
 
 const SALARY_USD_TO_EGP = 45;
 const COIN_PRICE_EGP_PER_1000 = 25;
-const COINS_PER_USD_CENT = SALARY_USD_TO_EGP * 1000 / (COIN_PRICE_EGP_PER_1000 * 100);
-if (COINS_PER_USD_CENT !== 18) throw new Error("Invalid host salary conversion configuration");
+const COINS_PER_USD_CENT = 18;
+if (SALARY_USD_TO_EGP * 1000 / (COIN_PRICE_EGP_PER_1000 * 100) !== COINS_PER_USD_CENT) {
+  throw new Error("Invalid host salary conversion configuration");
+}
 
 async function requireActiveHost(userId, session) {
   const membership = await AgencyMembership.findOne({ userId, memberType: "host", status: "active" }).session(session || null).lean();
@@ -145,9 +147,9 @@ router.post("/salary/withdraw", async (req, res) => {
     const raw = req.body && req.body.amountUsd;
     const amountUsd = Number(raw);
     const amountCents = Math.round(amountUsd * 100);
-    if (!Number.isFinite(amountUsd) || amountCents < 1 || amountCents > 100000000 ||
+    if (!Number.isFinite(amountUsd) || amountCents < 1 || amountCents > 500 ||
         Math.abs(amountUsd - amountCents / 100) > 0.000001) {
-      return res.status(400).json({ ok: false, message: "أدخل مبلغًا بالدولار حتى منزلتين عشريتين" });
+      return res.status(400).json({ ok: false, message: "الحد الأقصى للسحب في العملية الواحدة 5 دولارات، والمبلغ حتى منزلتين عشريتين" });
     }
     const key = String(req.get("idempotency-key") || "");
     if (!/^[A-Za-z0-9_-]{16,100}$/.test(key)) {
