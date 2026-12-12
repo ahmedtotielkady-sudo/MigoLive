@@ -203,11 +203,12 @@ test("agency charge UI reuses the same idempotency key after an uncertain retry"
 
 test("agency settlement resets the selected counter repeatedly within one calendar period", () => {
   const route = fs.readFileSync(path.join(root, "routes", "agencies.js"), "utf8");
+  const settlementModel = fs.readFileSync(path.join(root, "models", "AgencySettlement.js"), "utf8");
   assert.match(route, /periodStart: \{ \$gte: window\.start, \$lt: window\.end \}/);
   assert.match(route, /const counterFrom = latest && latest\.settledAt > window\.start \? latest\.settledAt : window\.start/);
   assert.match(route, /agencyGiftSnapshot\(userIds, counterFrom, now, session\)/);
   assert.match(route, /periodStart: counterFrom, periodEnd: now/);
-  assert.match(route, /unique: true/);
+  assert.match(settlementModel, /unique: true/);
 });
 
 test("agency settlement UI does not call an undefined key helper", () => {
