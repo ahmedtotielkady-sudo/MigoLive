@@ -6,7 +6,8 @@
   "scripts": {
     "build:cloudflare": "node scripts/build-cloudflare.js",
     "android:sync": "cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "dev:preview": "npx --yes live-server --host=0.0.0.0 --port=4173 --no-browser"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.3",
